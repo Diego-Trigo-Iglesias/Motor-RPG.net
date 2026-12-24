@@ -14,7 +14,7 @@ public sealed class CombatEngineTests
     {
         var player = Player.Create("Hero", CharacterClass.Warrior);
         var enemy = Enemy.Random(1);
-        var round = _engine.SimulateRound(player, enemy);
+        var round = _engine.SimulateRound(player, enemy, PlayerAction.Attack);
 
         Assert.True(round.PlayerDamage >= 0);
         Assert.True(round.EnemyDamage >= 0);
@@ -33,7 +33,7 @@ public sealed class CombatEngineTests
 
         for (int i = 0; i < 50; i++)
         {
-            var round = _engine.SimulateRound(player, enemy);
+            var round = _engine.SimulateRound(player, enemy, PlayerAction.Attack);
             Assert.True(round.PlayerDamage >= 0);
             Assert.True(round.EnemyDamage >= 0);
         }
@@ -47,7 +47,7 @@ public sealed class CombatEngineTests
         var initialPlayerHp = player.CurrentHp;
         var initialEnemyHp = enemy.CurrentHp;
 
-        var round = _engine.SimulateRound(player, enemy);
+        var round = _engine.SimulateRound(player, enemy, PlayerAction.Attack);
         _engine.ApplyRound(player, enemy, round);
 
         Assert.True(player.CurrentHp <= initialPlayerHp);
