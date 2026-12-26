@@ -5,6 +5,7 @@ on:
     branches: [master]
     paths:
       - 'src/**'
+      - 'Directory.Build.props'
       - '.github/workflows/gh-pages.yml'
 
 jobs:
@@ -30,6 +31,8 @@ jobs:
           dotnet publish src/TextRPG.Web/TextRPG.Web.csproj \
             -c Release \
             -o publish-output
+          # Sin este archivo, Pages ignora las carpetas que empiezan por "_" (_framework)
+          touch publish-output/wwwroot/.nojekyll
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
