@@ -12,3 +12,7 @@ obj/
 ## OS
 .DS_Store
 Thumbs.db
+
+## Salida de dotnet publish
+publish/
+publish-output/
