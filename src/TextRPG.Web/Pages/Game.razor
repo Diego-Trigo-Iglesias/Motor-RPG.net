@@ -46,7 +46,7 @@
     @* Travel *@
     @if (Renderer.CurrentScreen == WebRenderer.Screen.Travel)
     {
-        <TravelPanel CurrentLocationId="Renderer.LocationId"
+        <TravelPanel CurrentLocationId="@Renderer.LocationId"
                      OnTravelTo="DoTravelTo"
                      OnBack="BackToMain" />
     }
@@ -195,7 +195,7 @@
             Renderer.PrintStatus(_state.Player);
             Renderer.PrintLocation(_state.CurrentLocation);
             Renderer.SetScreen(WebRenderer.Screen.MainMenu);
-            Renderer.MarkupLine("Partida cargada automáticamente.");
+            Renderer.MarkupLine("Partida cargada.");
             return true;
         }
         catch { return false; }
@@ -226,13 +226,11 @@
         {
             await JS.InvokeVoidAsync("TextRPG.Renderer.init", "gameCanvas", 2);
             _hasSavedGame = await JS.InvokeAsync<bool>("TextRPG.Renderer.hasSave");
-            var loaded = await TryAutoLoad();
-            if (!loaded)
-            {
-                Renderer.PrintTitle();
-            }
-            await JS.InvokeVoidAsync("TextRPG.Renderer.focusGame");
+            Renderer.PrintTitle();
+            StateHasChanged();
         }
+        // El botón pulsado desaparece al cambiar de pantalla y se lleva el foco del teclado
+        await JS.InvokeVoidAsync("TextRPG.Renderer.focusGame");
         await PushRenderState();
     }
 
@@ -278,6 +276,7 @@
     {
         switch (key)
         {
+            case "1":
             case "Enter":
             case " ":
                 await DoStartNewGame();
@@ -701,6 +700,7 @@
         Renderer.Clear();
         Renderer.PrintTitle();
         await DeleteAutoSave();
+        _hasSavedGame = false;
         await PushRenderState();
     }
 
