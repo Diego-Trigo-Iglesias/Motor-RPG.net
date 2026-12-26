@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Compila la solución y ejecuta los tests
+        run: dotnet test TextRPG.sln -c Release
+      - name: Compila la demo web # no forma parte de TextRPG.sln
+        run: dotnet build src/TextRPG.Web/TextRPG.Web.csproj -c Release
