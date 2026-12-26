@@ -71,19 +71,14 @@ public class Enemy
     public int ApplyOffense(int baseDamage)
     {
         // Boss carga 2 turnos (daño reducido), desata al 3ro
+        int damage = baseDamage;
         if (Behavior == EnemyBehavior.Boss)
-        {
-            if (BossChargeCounter is 2 or 1)
-                return Math.Max(1, baseDamage / 2); // Cargando
-            if (BossChargeCounter == 0)
-                return baseDamage * 3; // Aliento de dragón
-        }
+            damage = BossChargeCounter == 0
+                ? baseDamage * 3                // Aliento de dragón
+                : Math.Max(1, baseDamage / 2);  // Cargando
 
-        // Berserker enfurecido
-        if (Behavior is EnemyBehavior.Berserker or EnemyBehavior.Boss && IsEnraged)
-            return (int)(baseDamage * 1.5);
-
-        return baseDamage;
+        // La furia (Berserker o Boss) se suma a lo anterior
+        return IsEnraged ? (int)(damage * 1.5) : damage;
     }
 
     /// <summary>Avanza el contador de carga del Boss. Se llama después de aplicar daño.</summary>

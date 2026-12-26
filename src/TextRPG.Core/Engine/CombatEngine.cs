@@ -5,7 +5,10 @@ namespace TextRPG.Core.Engine;
 
 public sealed class CombatEngine : ICombatEngine
 {
-    private static readonly Random Rng = Random.Shared;
+    private readonly Random _rng;
+
+    /// <param name="rng">Generador de azar; los tests pasan uno fijo para obtener rondas deterministas.</param>
+    public CombatEngine(Random? rng = null) => _rng = rng ?? Random.Shared;
 
     //   SIMULACIÓN POR RONDA (nuevo: con PlayerAction)
     /// <summary>Simula una ronda completa aplicando la acción del jugador,
@@ -17,22 +20,22 @@ public sealed class CombatEngine : ICombatEngine
         bool isHeavy = action == PlayerAction.HeavyAttack;
 
         //  2. Calcular daño del jugador 
-        var rawPlayerDamage = Math.Max(1, player.TotalAttack - enemy.Defense + Rng.Next(-2, 4));
+        var rawPlayerDamage = Math.Max(1, player.TotalAttack - enemy.Defense + _rng.Next(-2, 4));
         if (isHeavy)
             rawPlayerDamage = (int)(rawPlayerDamage * GameConstants.HeavyAttackMultiplier);
         if (player.IsDefending)
             rawPlayerDamage = (int)(rawPlayerDamage * GameConstants.DefendAttackReduction);
 
-        var isCritical  = Rng.Next(100) < GameConstants.CritChance;
-        var enemyDodge  = Rng.Next(100) < GameConstants.EnemyEvasionChance;
-        var playerDodge = Rng.Next(100) < GameConstants.PlayerEvasionChance;
+        var isCritical  = _rng.Next(100) < GameConstants.CritChance;
+        var enemyDodge  = _rng.Next(100) < GameConstants.EnemyEvasionChance;
+        var playerDodge = _rng.Next(100) < GameConstants.PlayerEvasionChance;
 
         // Aplicar defensa del enemigo (escudo)
         int playerDamage = enemyDodge ? 0 : (isCritical ? rawPlayerDamage * 2 : rawPlayerDamage);
         playerDamage = enemy.ApplyDefense(playerDamage);
 
         //  3. Calcular daño del enemigo 
-        var rawEnemyDamage = Math.Max(1, enemy.Attack - player.TotalDefense + Rng.Next(-2, 4));
+        var rawEnemyDamage = Math.Max(1, enemy.Attack - player.TotalDefense + _rng.Next(-2, 4));
 
         // Aplicar ofensa del enemigo (berserker, boss charge)
         rawEnemyDamage = enemy.ApplyOffense(rawEnemyDamage);
@@ -53,6 +56,9 @@ public sealed class CombatEngine : ICombatEngine
         }
 
         //  5. Avanzar estado del enemigo 
+        // El mensaje y el resultado describen el golpe de ESTA ronda: usan el contador previo.
+        // enemy.BossChargeCounter ya avanzado indica a la UI lo que hará en la siguiente.
+        int bossCharge = enemy.BossChargeCounter;
         enemy.AdvanceBossCharge();
 
         //  6. Verificar enfurecimiento 
@@ -63,7 +69,7 @@ public sealed class CombatEngine : ICombatEngine
         int poisonDamage = player.ApplyPoisonDamage();
 
         //  8. Construir mensaje de comportamiento 
-        string behaviorMsg = BuildBehaviorMessage(enemy, player);
+        string behaviorMsg = BuildBehaviorMessage(enemy, bossCharge);
 
         //  9. Icono de comportamiento 
         string behaviorIcon = GetBehaviorIcon(enemy);
@@ -76,8 +82,8 @@ public sealed class CombatEngine : ICombatEngine
             IsCritical: isCritical,
             PoisonDamage: poisonDamage,
             ShieldActive: enemy.Behavior == EnemyBehavior.Shielded && enemy.ShieldTurns > 0,
-            BossChargeCounter: enemy.Behavior == EnemyBehavior.Boss ? enemy.BossChargeCounter : 0,
-            BossIsUnleashing: enemy.Behavior == EnemyBehavior.Boss && enemy.BossChargeCounter == 0,
+            BossChargeCounter: enemy.Behavior == EnemyBehavior.Boss ? bossCharge : 0,
+            BossIsUnleashing: enemy.Behavior == EnemyBehavior.Boss && bossCharge == 0,
             BehaviorMessage: behaviorMsg
         )
         {
@@ -103,7 +109,7 @@ public sealed class CombatEngine : ICombatEngine
     }
 
     // ══════════════════════════════════════════════════
-    //   SIMULACIÓN COMPLETA (usado por Web legacy)
+    //   SIMULACIÓN COMPLETA (usada en los tests)
     // ══════════════════════════════════════════════════
 
     public CombatResult SimulateFull(Player player, Enemy enemy)
@@ -127,12 +133,12 @@ public sealed class CombatEngine : ICombatEngine
     //   HELPERS
     // ══════════════════════════════════════════════════
 
-    private static string BuildBehaviorMessage(Enemy enemy, Player player)
+    private static string BuildBehaviorMessage(Enemy enemy, int bossCharge)
     {
         if (enemy.Behavior == EnemyBehavior.Shielded && enemy.ShieldTurns > 0)
             return enemy.ShieldTurns == 2
                 ? "El escudo del enemigo brilla con energía oscura..."
-                : "El escundo del enemigo comienza a agrietarse...";
+                : "El escudo del enemigo comienza a agrietarse...";
 
         if (enemy.Behavior == EnemyBehavior.Venomous && enemy.AppliedPoisonThisTurn)
             return "El veneno corre por tus venas! (-" + GameConstants.PoisonDamagePerTurn + " HP por " + GameConstants.PoisonDuration + " turnos)";
@@ -140,17 +146,14 @@ public sealed class CombatEngine : ICombatEngine
         if (enemy.Behavior == EnemyBehavior.Berserker && enemy.IsEnraged)
             return "╔══ EL BERSERKER ENFURECE! ══╗";
 
+        // La furia del jefe la anuncia la UI con CombatRound.EnemyIsEnraged.
         if (enemy.Behavior == EnemyBehavior.Boss)
-        {
-            if (enemy.BossChargeCounter == 2)
-                return "El Dragón Ancestral comienza a cargar su aliento...";
-            if (enemy.BossChargeCounter == 1)
-                return "El Dragón acumula energía...  PREPARA TU DEFENSA!";
-            if (enemy.BossChargeCounter == 0)
-                return "╔══ ¡¡ALIENTO DE DRAGÓN ANCESTRAL!! ══╗";
-            if (enemy.IsEnraged)
-                return "╔══ EL DRAGÓN ESTÁ ENFURECIDO! ══╗";
-        }
+            return bossCharge switch
+            {
+                2 => "El Dragón Ancestral comienza a cargar su aliento...",
+                1 => "El Dragón acumula energía...  PREPARA TU DEFENSA!",
+                _ => "╔══ ¡¡ALIENTO DE DRAGÓN ANCESTRAL!! ══╗"
+            };
 
         return "";
     }
