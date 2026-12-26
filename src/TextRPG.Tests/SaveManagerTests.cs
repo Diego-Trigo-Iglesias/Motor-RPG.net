@@ -92,6 +92,33 @@ public sealed class SaveManagerTests : IDisposable
         Assert.Null(result);
     }
 
+    [Theory]
+    [InlineData("{ \"Player\": { \"Name\": ")]
+    [InlineData("{}")]
+    public void Load_ShouldThrow_WhenSaveIsCorrupted(string content)
+    {
+        File.WriteAllText(Path.Combine(_tempDir, "broken.json"), content);
+
+        Assert.Throws<InvalidDataException>(() => _saveManager.Load("broken"));
+    }
+
+    [Fact]
+    public void Save_ShouldReplaceThePreviousSave_WithoutLeavingTempFiles()
+    {
+        _saveManager.Save(_testState, "slot");
+        _testState.TotalBattles = 99;
+        _saveManager.Save(_testState, "slot");
+
+        Assert.Equal(99, _saveManager.Load("slot")!.TotalBattles);
+        Assert.Single(Directory.GetFiles(_tempDir));
+    }
+
+    [Fact]
+    public void Save_ShouldThrow_WhenSlotNameHasNoValidChars()
+    {
+        Assert.Throws<ArgumentException>(() => _saveManager.Save(_testState, "<>:/?"));
+    }
+
     [Fact]
     public void Load_ShouldThrow_WhenSlotNameEmpty()
     {

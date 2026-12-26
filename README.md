@@ -80,7 +80,6 @@ TextRPG.sln
 ├── TextRPG.Core/                -- Librería compartida
 │   ├── Models/                  -- Player, Enemy, Location, GameState
 │   ├── Engine/                  -- CombatEngine, ICombatEngine
-│   ├── Services/                -- Shop, Travel, Exploration, Heal, Inventory
 │   ├── PixelArt/                -- Sprite data + animations (48×48, 32×32, 16×16)
 │   ├── SaveSystem/              -- ISaveManager, SaveManager (JSON)
 │   ├── Rendering/               -- IRenderer, IconPalette
@@ -89,7 +88,7 @@ TextRPG.sln
 │
 ├── TextRPG.Web/                 -- Demo para GitHub Pages (Blazor WASM)
 ├── TextRPG.Tests/               -- Tests unitarios
-└── docs/                        -- GitHub Pages output
+└── docs/                        -- Compilación de la demo que sirve GitHub Pages
 ```
 
 ---
@@ -100,24 +99,29 @@ TextRPG.sln
 dotnet test
 ```
 
-44 tests que cubren:
-- **Combate**: simulación de rondas, críticos, esquivas, victoria/derrota
+Cubren:
+- **Combate**: simulación de rondas, victoria/derrota y comportamientos de los enemigos (escudo, veneno, furia, ciclo del jefe)
+- **Acciones**: tienda, equipo, pociones y mazmorra
 - **Jugador**: creación por clase, level up, curación, experiencia
 - **Saves**: guardado/carga JSON, múltiples slots, archivos corruptos
+
+GitHub Actions los ejecuta en cada push a `master` y en cada pull request.
 
 ---
 
 ## GitHub Pages
 
-La demo web (v1.0.0-demo) se despliega desde la rama `master` usando la carpeta `/docs`.
+- **Lo que se sirve hoy**: la carpeta `docs/` de la rama `master`, una compilación subida a mano. No se actualiza sola.
+- **Lo que genera el workflow** `gh-pages.yml`: con cada cambio en `src/` pasa los tests, compila la demo y la sube a la carpeta `docs/` de la rama `gh-pages`.
 
-Para publicar cambios manualmente:
+Para que la demo se actualice sola, cuando el workflow haya terminado bien: **Settings > Pages > Branch: `gh-pages`, folder: `/docs`**. Comprueba después que la demo carga; entonces ya se puede borrar `docs/` de `master`.
+
+Mientras no se cambie ese ajuste, la demo se actualiza a mano:
+
 ```bash
 dotnet publish src/TextRPG.Web -c Release -o publish
-# Copiar publish/wwwroot/* a docs/
+# Copiar publish/wwwroot/* a docs/ (sin borrar docs/.nojekyll)
 ```
-
-Configuración en **Settings > Pages**: Branch `master`, folder `/docs`.
 
 ---
 
@@ -133,4 +137,4 @@ Configuración en **Settings > Pages**: Branch `master`, folder `/docs`.
 
 ## Licencia
 
-MIT
+[MIT](LICENSE)
