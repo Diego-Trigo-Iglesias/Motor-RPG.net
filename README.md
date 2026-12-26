@@ -87,8 +87,7 @@ TextRPG.sln
 │   └── Enums/                   -- CharacterClass
 │
 ├── TextRPG.Web/                 -- Demo para GitHub Pages (Blazor WASM)
-├── TextRPG.Tests/               -- Tests unitarios
-└── docs/                        -- Compilación de la demo que sirve GitHub Pages
+└── TextRPG.Tests/               -- Tests unitarios
 ```
 
 ---
@@ -111,17 +110,7 @@ GitHub Actions los ejecuta en cada push a `master` y en cada pull request.
 
 ## GitHub Pages
 
-- **Lo que se sirve hoy**: la carpeta `docs/` de la rama `master`, una compilación subida a mano. No se actualiza sola.
-- **Lo que genera el workflow** `gh-pages.yml`: con cada cambio en `src/` pasa los tests, compila la demo y la sube a la carpeta `docs/` de la rama `gh-pages`.
-
-Para que la demo se actualice sola, cuando el workflow haya terminado bien: **Settings > Pages > Branch: `gh-pages`, folder: `/docs`**. Comprueba después que la demo carga; entonces ya se puede borrar `docs/` de `master`.
-
-Mientras no se cambie ese ajuste, la demo se actualiza a mano:
-
-```bash
-dotnet publish src/TextRPG.Web -c Release -o publish
-# Copiar publish/wwwroot/* a docs/ (sin borrar docs/.nojekyll)
-```
+La demo se actualiza sola: con cada cambio en `src/`, el workflow `gh-pages.yml` pasa los tests, compila la demo y la sube a la carpeta `docs/` de la rama `gh-pages`, que es la que sirve GitHub Pages.
 
 ---
 
