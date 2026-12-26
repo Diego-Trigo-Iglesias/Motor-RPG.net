@@ -518,10 +518,18 @@ public sealed class Game : IDisposable
     private void EjecutarCarga(int index)
     {
         var slotName = $"slot_{index + 1}";
-        var loaded = _saveManager.Load(slotName);
+        GameState? loaded = null;
+        try
+        {
+            loaded = _saveManager.Load(slotName);
+            if (loaded == null) _saveMsg = "Esa partida no existe.";
+        }
+        catch (InvalidDataException) { _saveMsg = "La partida está dañada y no se puede cargar."; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { _saveMsg = "No se pudo leer el archivo de la partida."; }
+
         if (loaded == null)
         {
-            _saveMsg = "No se pudo cargar la partida.";
             Menus.ShowLoad(_ren, _saveSlots, _saveMsg);
             return;
         }
