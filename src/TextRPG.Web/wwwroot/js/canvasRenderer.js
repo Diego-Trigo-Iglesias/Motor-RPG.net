@@ -1143,10 +1143,8 @@
     //  FOCUS / PERSISTENCE
     // ═══════════════════════════════════════════════════════════════════════════════
     function focusGame() {
-        const container = document.querySelector('.game-container');
-        if (container) {
-            container.focus();
-            canvas.addEventListener('click', () => container.focus());
+        if (document.activeElement === document.body) {
+            document.querySelector('.game-container')?.focus({ preventScroll: true });
         }
     }
 
