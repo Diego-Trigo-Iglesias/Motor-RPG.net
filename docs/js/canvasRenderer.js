@@ -8,7 +8,11 @@
     let scale = 1;
     let animTime = 0, lastTime = 0;
     let state = null;
-    let animState = { atk: 0, hit: 0, shakeX: 0, shakeY: 0, flash: 0, breath: 0 };
+    let animState = { atk: 0, hit: 0, shakeX: 0, shakeY: 0, flash: 0, breath: 0, hitPlayer: 0, crit: 0 };
+    // Partículas de combate (chispas, sangre, polvo)
+    let particles = [];
+    // Barra de vida animada (valor fantasma al recibir daño)
+    let hpGhost = {};
     // Travel animation state (3D tunnel)
     let travelState = { active: false, fromLoc: 'village', toLoc: 'village', progress: 0, duration: 1.8 };
     let nextState = null;
@@ -49,6 +53,80 @@
     function rgb(r, g, b, a) {
         if (a !== undefined) return `rgba(${r|0},${g|0},${b|0},${a})`;
         return `rgb(${r|0},${g|0},${b|0})`;
+    }
+
+    // ── Partículas y efectos de luz ───────────────────────────────────────────
+    function spawnParticles(x, y, count, colors, speed, life, gravity) {
+        if (reduceMotion) count = Math.min(count, 4);
+        for (let i = 0; i < count; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const sp = speed * (0.35 + Math.random() * 0.75);
+            particles.push({
+                x: x, y: y,
+                vx: Math.cos(a) * sp,
+                vy: Math.sin(a) * sp - speed * 0.25,
+                life: life * (0.6 + Math.random() * 0.6),
+                max: life,
+                size: 1.5 + Math.random() * 2.5,
+                color: colors[(Math.random() * colors.length) | 0],
+                grav: gravity === undefined ? 260 : gravity
+            });
+        }
+        if (particles.length > 160) particles.splice(0, particles.length - 160);
+    }
+
+    function spawnCombatBurst(isCrit) {
+        const cols = isCrit
+            ? [[255, 220, 80], [255, 160, 40], [255, 255, 220], [230, 70, 40]]
+            : [[255, 255, 255], [200, 220, 255], [255, 210, 120], [255, 110, 80]];
+        spawnParticles(580, 135, isCrit ? 38 : 16, cols, isCrit ? 240 : 150, isCrit ? 0.8 : 0.55, 320);
+        spawnParticles(120, 140, isCrit ? 12 : 6, [[255, 120, 100], [255, 200, 140]], 110, 0.5, 280);
+    }
+
+    function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.life -= dt;
+            if (p.life <= 0) { particles.splice(i, 1); continue; }
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += p.grav * dt;
+            p.vx *= 0.98;
+        }
+    }
+
+    function drawParticles() {
+        for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            const t = Math.max(0, Math.min(1, p.life / p.max));
+            const s = Math.max(1, Math.round(p.size * t));
+            offCtx.fillStyle = rgb(p.color[0], p.color[1], p.color[2], t);
+            offCtx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+        }
+    }
+
+    function drawRadialGlow(cx, cy, radius, r, g, b, alpha) {
+        if (radius <= 0 || alpha <= 0) return;
+        const grd = offCtx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+        grd.addColorStop(0, rgb(r, g, b, alpha));
+        grd.addColorStop(0.5, rgb(r, g, b, alpha * 0.35));
+        grd.addColorStop(1, rgb(r, g, b, 0));
+        offCtx.fillStyle = grd;
+        offCtx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+    }
+
+    function drawShadow(cx, cy, rx, ry, alpha) {
+        offCtx.fillStyle = rgb(0, 0, 0, alpha === undefined ? 0.35 : alpha);
+        offCtx.beginPath();
+        offCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        offCtx.fill();
+    }
+
+    function textShadow(text, x, y, color, shadow) {
+        offCtx.fillStyle = shadow || 'rgba(0,0,0,0.7)';
+        offCtx.fillText(text, x + 1, y + 1);
+        offCtx.fillStyle = color;
+        offCtx.fillText(text, x, y);
     }
 
     function init(canvasId, pixelScale) {
@@ -108,11 +186,17 @@
         if (state && state.screen === 'Combat' && s.screen === 'Combat' && s.combatRound !== state.combatRound) {
             animState.atk = 0.3;
             animState.hit = 0.5;
+            animState.hitPlayer = 0.5;
+            animState.crit = s.animations && s.animations.isCritical ? 1 : 0;
+            spawnCombatBurst(s.animations && s.animations.isCritical);
             if (!reduceMotion) {
                 animState.shakeX = s.animations.isCritical ? 10 : 4;
                 animState.shakeY = s.animations.isCritical ? 6 : 2;
                 animState.flash = s.animations.isCritical ? 0.8 : 0.35;
             }
+        }
+        if (state && state.screen !== 'Victory' && s.screen === 'Victory') {
+            spawnParticles(W / 2, 170, 30, [[255, 220, 80], [255, 250, 200], [255, 170, 50]], 210, 0.9, 160);
         }
         if (state && state.screen !== 'Combat' && s.screen === 'Combat' && !reduceMotion) {
             animState.shakeX = 2; animState.shakeY = 1; animState.flash = 0.2;
@@ -132,7 +216,10 @@
         if (animState.shakeX > 0) animState.shakeX *= 0.92;
         if (animState.shakeY > 0) animState.shakeY *= 0.92;
         if (animState.flash > 0) animState.flash = Math.max(0, animState.flash - dt * 3);
+        if (animState.hitPlayer > 0) animState.hitPlayer = Math.max(0, animState.hitPlayer - dt);
+        if (animState.crit > 0) animState.crit = Math.max(0, animState.crit - dt);
         animState.breath += dt * 2.5;
+        updateParticles(dt);
 
         render();
         ctx.drawImage(offscreen, 0, 0);
@@ -182,14 +269,23 @@
 
         if (state.screen === 'Combat' || state.screen === 'Victory' || state.screen === 'Defeat') {
             drawCombat();
+            drawParticles();
             // Combat red tint
-            offCtx.fillStyle = 'rgba(200,30,30,0.18)';
-            offCtx.fillRect(0, 0, W, H);
+            offCtx.fillStyle = 'rgba(200,30,30,0.16)';
+            offCtx.fillRect(-20, -20, W + 40, H + 40);
         } else {
             drawMainScene();
+            drawParticles();
         }
 
         offCtx.restore();
+
+        // Viñeta radial cinematográfica
+        const vg = offCtx.createRadialGradient(W / 2, H * 0.46, H * 0.32, W / 2, H * 0.5, W * 0.70);
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(1, 'rgba(0,0,0,0.52)');
+        offCtx.fillStyle = vg;
+        offCtx.fillRect(0, 0, W, H);
 
         if (animState.flash > 0 && !reduceMotion) {
             let c = state.animations && state.animations.isCritical ? [255, 200, 50] : [255, 255, 255];
@@ -215,6 +311,8 @@
             case 'dungeon': drawBgDungeon(); break;
             default: bgGrad([10, 14, 28], [16, 20, 38]); break;
         }
+        // Capa de atmósfera animada (nubes, luces, partículas, niebla)
+        drawAtmosphere(loc);
         // Foreground depth layer
         drawForeground(loc);
     }
@@ -276,6 +374,230 @@
                     fillRect(dx + 2, H - 8, 4, 4, 55, 45, 40, 0.45);
                 }
                 break;
+        }
+
+        // Detalles de primer plano por localización
+        if (loc === 'village') {
+            for (let i = 0; i < 26; i++) {
+                let gx = (i * 47 + 9) % W;
+                let sway = Math.sin(animTime * 1.5 + i) * 2;
+                fillRect(gx + sway, H - 24, 2, 10 + (i % 3) * 5, 26, 52, 26, 0.7);
+            }
+        } else if (loc === 'forest') {
+            for (let i = 0; i < 16; i++) {
+                let fx = (i * 59 + 14) % W;
+                let fh = 20 + (i % 4) * 12;
+                for (let k = 0; k < 5; k++) {
+                    let ang = Math.sin(animTime * 1.2 + i + k) * 3;
+                    fillRect(fx + k * 4 - 8 + ang, H - fh - k * 2, 3, fh, 10, 46, 18, 0.75);
+                }
+            }
+        } else if (loc === 'cave') {
+            for (let i = 0; i < 10; i++) {
+                let rx = (i * 83 + 5) % W;
+                let rs = 16 + (i % 3) * 10;
+                fillCircle(rx, H + 8, rs, rgb(18, 14, 12, 0.85));
+                fillCircle(rx - 4, H + 4, rs - 6, rgb(34, 28, 24, 0.5));
+            }
+        } else if (loc === 'ruins') {
+            for (let i = 0; i < 18; i++) {
+                let gx = (i * 61 + 7) % W;
+                let sway = Math.sin(animTime * 1.1 + i) * 2;
+                fillRect(gx + sway, H - 22 - (i % 3) * 6, 2, 18, 38, 80, 32, 0.6);
+                fillRect(gx + 3, H - 16 - (i % 2) * 5, 1, 12, 52, 100, 44, 0.45);
+            }
+        } else if (loc === 'delta') {
+            for (let i = 0; i < 20; i++) {
+                let rx = (i * 53 + 11) % W;
+                let rl = 16 + (i % 4) * 10;
+                let sway = Math.sin(animTime * 1.4 + i * 1.3) * 2.5;
+                fillRect(rx + sway, H - 18 - rl, 2, rl, 34, 54, 28, 0.75);
+                fillCircle(rx + sway, H - 20 - rl, 2.5, rgb(70, 52, 26, 0.8));
+            }
+        } else if (loc === 'dungeon') {
+            for (let i = 0; i < 12; i++) {
+                let dx = (i * 67 + 20) % W;
+                fillRect(dx, H - 8, 7, 8, 28, 20, 30, 0.75);
+                let glow = 0.35 + Math.sin(animTime * 2 + i) * 0.2;
+                fillRect(dx + 2, H - 3, 3, 1, 255, 140, 40, glow);
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════════
+    //  ATMÓSFERA — capas vivas: nubes, luces, motas, niebla, rayos (parallax)
+    // ═══════════════════════════════════════════════════════════════════════════════
+    function drawAtmosphere(loc) {
+        switch (loc) {
+            case 'village': {
+                drawCloudLayer(34, 0.10, [130, 118, 170], 4);
+                drawCloudLayer(70, 0.07, [118, 104, 158], 7);
+                // Halos cálidos de ventanas y faroles del camino
+                for (let i = 0; i < 6; i++) {
+                    let wx = 146 + i * 128;
+                    let wy = H - 73;
+                    let fl = 0.75 + Math.sin(animTime * 2.4 + i * 1.7) * 0.15 + Math.sin(animTime * 7.3 + i) * 0.06;
+                    drawRadialGlow(wx, wy, 30, 255, 190, 90, 0.11 * fl);
+                }
+                for (let i = 0; i < 4; i++) {
+                    let lx = 66 + i * 212;
+                    let lh = 26;
+                    fillRect(lx, H - 64, 3, lh, 38, 28, 20, 0.9);
+                    fillRect(lx - 4, H - 68, 11, 5, 54, 42, 30, 0.95);
+                    fillRect(lx - 3, H - 67, 9, 1, 88, 70, 48, 0.8);
+                    let fl2 = 0.72 + Math.sin(animTime * 4 + i * 2.1) * 0.28;
+                    fillRect(lx, H - 63, 3, 4, 255, 210, 110, 0.9 * fl2);
+                    drawRadialGlow(lx + 1.5, H - 60, 32, 255, 180, 80, 0.17 * fl2);
+                }
+                drawMotes(20, [255, 226, 170], 0.14, 0.6);
+                break;
+            }
+            case 'forest': {
+                drawCloudLayer(26, 0.10, [64, 120, 86], 3);
+                // Haces de luz filtrados entre las copas
+                for (let i = 0; i < 5; i++) {
+                    let lx = 60 + i * 160 + Math.sin(animTime * 0.4 + i) * 18;
+                    let a = 0.075 + Math.sin(animTime * 0.8 + i * 1.9) * 0.035;
+                    let g = offCtx.createLinearGradient(lx, 0, lx + 70, H * 0.85);
+                    g.addColorStop(0, rgb(190, 255, 200, a));
+                    g.addColorStop(1, rgb(190, 255, 200, 0));
+                    offCtx.fillStyle = g;
+                    offCtx.beginPath();
+                    offCtx.moveTo(lx, 0); offCtx.lineTo(lx + 26, 0);
+                    offCtx.lineTo(lx + 120, H); offCtx.lineTo(lx + 44, H);
+                    offCtx.closePath(); offCtx.fill();
+                }
+                drawMotes(26, [190, 255, 170], 0.2, 0.5);
+                drawFireflies(14, 0.9, [210, 255, 130]);
+                drawMistBand(H * 0.62, H * 0.16, [90, 150, 110], 0.10, 0.6);
+                break;
+            }
+            case 'cave': {
+                drawRadialGlow(W * 0.5, H * 0.42, 140, 80, 140, 220, 0.13 + Math.sin(animTime * 0.6) * 0.03);
+                drawDrips(10);
+                drawMotes(16, [140, 200, 240], 0.14, 0.4);
+                drawMistBand(H * 0.7, H * 0.2, [60, 90, 130], 0.10, 0.4);
+                break;
+            }
+            case 'ruins': {
+                drawCloudLayer(38, 0.11, [232, 170, 108], 5);
+                // Rayos del sol poniente
+                for (let i = 0; i < 4; i++) {
+                    let a = 0.055 + Math.sin(animTime * 0.5 + i * 1.4) * 0.025;
+                    let tipX = W / 2 + (i - 1.5) * 190;
+                    let g = offCtx.createLinearGradient(W / 2, 40, tipX, H);
+                    g.addColorStop(0, rgb(255, 212, 126, a));
+                    g.addColorStop(1, rgb(255, 212, 126, 0));
+                    offCtx.fillStyle = g;
+                    offCtx.beginPath();
+                    offCtx.moveTo(W / 2 - 12, 40); offCtx.lineTo(W / 2 + 16, 40);
+                    offCtx.lineTo(tipX + 70, H); offCtx.lineTo(tipX - 50, H);
+                    offCtx.closePath(); offCtx.fill();
+                }
+                drawMotes(26, [244, 214, 154], 0.18, 0.45);
+                drawFireflies(8, 0.8, [255, 214, 90]);
+                break;
+            }
+            case 'delta': {
+                drawCloudLayer(32, 0.09, [126, 116, 160], 3);
+                // Ondas concéntricas en el agua
+                for (let i = 0; i < 5; i++) {
+                    let rx = 110 + i * 150;
+                    let ry = H - 24 - (i % 2) * 7;
+                    let t = (animTime * 0.42 + i * 0.37) % 1;
+                    offCtx.strokeStyle = rgb(150, 224, 204, (1 - t) * 0.26);
+                    offCtx.lineWidth = 1;
+                    offCtx.beginPath();
+                    offCtx.ellipse(rx, ry, 8 + t * 28, 2 + t * 6, 0, 0, Math.PI * 2);
+                    offCtx.stroke();
+                }
+                drawMotes(16, [150, 224, 204], 0.12, 0.35);
+                drawMistBand(H * 0.55, H * 0.22, [96, 140, 128], 0.12, 0.35);
+                break;
+            }
+            case 'dungeon': {
+                // Antorchas en los pilares con parpadeo
+                for (let i = 0; i < 5; i++) {
+                    let tx = 40 + i * W / 4 + 38;
+                    let ty = H * 0.42;
+                    let fl = 0.65 + Math.sin(animTime * 8 + i * 2.4) * 0.2 + Math.sin(animTime * 17 + i) * 0.08;
+                    fillRect(tx - 3, ty + 4, 6, 10, 48, 38, 34, 0.9);
+                    fillRect(tx - 2, ty + 2, 4, 4, 72, 58, 46, 0.9);
+                    fillCircle(tx, ty - 2, 4 + Math.sin(animTime * 10 + i) * 1.2, rgb(255, 150, 40, 0.85 * fl));
+                    fillCircle(tx, ty - 5, 2.4 + Math.sin(animTime * 12 + i * 1.3) * 0.9, rgb(255, 232, 140, 0.9 * fl));
+                    drawRadialGlow(tx, ty - 2, 55 + Math.sin(animTime * 5 + i) * 6, 255, 130, 40, 0.16 * fl);
+                }
+                drawMotes(24, [255, 132, 52], 0.26, 0.8, true);
+                drawRadialGlow(W * 0.5, H - 10, 230, 220, 60, 20, 0.10 + Math.sin(animTime * 1.5) * 0.03);
+                break;
+            }
+        }
+    }
+
+    function drawCloudLayer(y, alpha, color, speed) {
+        const drift = (animTime * speed) % (W + 260);
+        for (let i = 0; i < 5; i++) {
+            const cx = ((i * 216 + drift + i * i * 37) % (W + 280)) - 140;
+            const cy = y + Math.sin(i * 1.7) * 10 + Math.sin(animTime * 0.3 + i) * 3;
+            fillCircle(cx, cy, 18 + (i % 2) * 6, rgb(color[0], color[1], color[2], alpha * 0.7));
+            fillCircle(cx + 26, cy - 5, 20, rgb(color[0], color[1], color[2], alpha));
+            fillCircle(cx + 54, cy + 2, 15, rgb(color[0], color[1], color[2], alpha * 0.8));
+            fillCircle(cx + 78, cy + 5, 11, rgb(color[0], color[1], color[2], alpha * 0.6));
+            fillCircle(cx - 16, cy + 4, 12, rgb(color[0], color[1], color[2], alpha * 0.55));
+        }
+    }
+
+    function drawMotes(count, color, alpha, speed, rising) {
+        for (let i = 0; i < count; i++) {
+            const bx = ((i * 173 + 31) % W);
+            const by = ((i * 97 + 41) % (H * 0.7)) + H * 0.12;
+            let px = bx + Math.sin(animTime * speed + i * 2.3) * 26;
+            let py = by + Math.cos(animTime * speed * 0.8 + i * 1.7) * 16;
+            if (rising) py = H - 20 - ((animTime * (22 + (i % 5) * 9) + i * 47) % (H * 0.85));
+            const tw = 0.5 + Math.sin(animTime * (1.2 + (i % 3) * 0.4) + i * 2.7) * 0.5;
+            const s = 1 + (i % 2);
+            fillCircle(px, py, s, rgb(color[0], color[1], color[2], alpha * (0.35 + 0.65 * tw)));
+        }
+    }
+
+    function drawFireflies(count, alpha, color) {
+        const c = color || [255, 224, 110];
+        for (let i = 0; i < count; i++) {
+            let px = W * 0.05 + (Math.sin(animTime * 0.55 + i * 2.4) * 0.5 + 0.5) * W * 0.9;
+            let py = H * 0.28 + (Math.cos(animTime * 0.45 + i * 3.1) * 0.5 + 0.5) * H * 0.5;
+            let a = alpha * (0.35 + Math.sin(animTime * 2 + i * 2.7) * 0.3);
+            if (a <= 0) continue;
+            fillCircle(px, py, 1.6 + Math.sin(animTime * 3 + i) * 0.6, rgb(c[0], c[1], c[2], a));
+            fillCircle(px, py, 5.5, rgb(c[0], c[1], c[2], a * 0.18));
+        }
+    }
+
+    function drawDrips(count) {
+        for (let i = 0; i < count; i++) {
+            const dx = ((i * 149 + 23) % W);
+            const t = (animTime * (0.3 + (i % 3) * 0.1) + i * 0.29) % 1;
+            const dy = t * (H - 80) + 16;
+            if (t < 0.92) fillRect(dx, dy, 1, 5, 160, 210, 240, 0.35);
+            if (t > 0.84) fillCircle(dx, H - 42, 3 + (t - 0.84) * 40, rgb(130, 190, 230, 0.12));
+        }
+    }
+
+    function drawMistBand(y, height, color, alpha, speed) {
+        const g = offCtx.createLinearGradient(0, y - height, 0, y + height);
+        g.addColorStop(0, rgb(color[0], color[1], color[2], 0));
+        g.addColorStop(0.5, rgb(color[0], color[1], color[2], alpha + Math.sin(animTime * speed) * 0.02));
+        g.addColorStop(1, rgb(color[0], color[1], color[2], 0));
+        offCtx.fillStyle = g;
+        offCtx.fillRect(0, y - height, W, height * 2);
+    }
+
+    function drawMountainRidge(baseY, height, color, offset, seed) {
+        const shift = ((offset % 140) + 140) % 140;
+        for (let i = -1; i < 9; i++) {
+            const x = i * 140 + shift + ((seed * 53) % 140);
+            const h = height * (0.55 + ((i + seed) % 5) * 0.13);
+            drawTriangle(x, baseY - h, x - 96, baseY, x + 96, baseY, color[0], color[1], color[2], 0.85);
+            drawTriangle(x - 4, baseY - h + 4, x + 2, baseY - h + 2, x + 2, baseY - h + h * 0.35, 240, 240, 255, 0.12);
         }
     }
 
@@ -375,6 +697,9 @@
     // ═══════════════════════════════════════════════════════════════════════════════
     function drawBgVillage() {
         bgGrad([18, 14, 35], [45, 30, 18]);
+        // Montañas lejanas en dos capas (perspectiva atmosférica)
+        drawMountainRidge(H - 126, 78, [38, 28, 52], animTime * 2.5, 3);
+        drawMountainRidge(H - 108, 56, [54, 40, 48], animTime * 5, 7);
         let g = offCtx.createLinearGradient(0, 0, 0, H / 3);
         g.addColorStop(0, 'rgba(30,25,55,0.4)');
         g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -458,6 +783,13 @@
         offCtx.fillStyle = g2;
         offCtx.fillRect(0, H / 3, W, H / 3);
 
+        // Copa superior enmarcando la escena
+        for (let i = 0; i < 15; i++) {
+            let cx = i * 62 + Math.sin(animTime * 0.3 + i) * 6;
+            fillCircle(cx, -6 + (i % 3) * 6, 34, rgb(4, 22, 8, 0.85));
+            fillCircle(cx + 24, 6 + (i % 4) * 5, 22, rgb(8, 32, 12, 0.7));
+        }
+
         // Árboles fondo
         let treeBg = [30, 100, 180, 280, 380, 480, 580, 680, 780, 880, 930];
         for (let tx of treeBg) {
@@ -540,6 +872,11 @@
         offCtx.fillStyle = g2;
         offCtx.fillRect(0, H / 4, W, H / 4);
 
+        // Techo rocoso y resplandor de la abertura
+        for (let i = 0; i < 16; i++) fillCircle(i * 56, -8 + (i % 3) * 8, 30, rgb(12, 10, 14, 0.75));
+        drawRadialGlow(W * 0.5, H * 0.42, 150, 40, 80, 140, 0.18);
+        for (let i = 0; i < 10; i++) fillCircle(i * 90 + 20, H * 0.42 + Math.sin(i) * 16, 24, rgb(30, 30, 34, 0.18));
+
         // Estalactitas
         let stalactites = [[30, 50], [80, 70], [140, 45], [210, 80], [280, 55],
             [350, 65], [420, 40], [490, 90], [560, 50], [630, 75],
@@ -598,6 +935,11 @@
         g1.addColorStop(1, 'rgba(0,0,0,0)');
         offCtx.fillStyle = g1;
         offCtx.fillRect(0, 0, W, H);
+
+        // Pirámide/templo lejano entre brumas
+        drawMountainRidge(H - 74, 46, [72, 50, 30], animTime * 2, 5);
+        drawTriangle(W / 2, H * 0.30, W * 0.36, H - 40, W * 0.64, H - 40, 74, 50, 34, 0.42);
+        drawTriangle(W / 2, H * 0.33, W * 0.42, H - 40, W * 0.58, H - 40, 96, 66, 42, 0.35);
 
         // Sol poniente
         offCtx.fillStyle = rgb(240, 180, 60, 0.08);
@@ -666,6 +1008,14 @@
         g1.addColorStop(1, 'rgba(0,0,0,0)');
         offCtx.fillStyle = g1;
         offCtx.fillRect(0, 0, W, H / 2);
+
+        // Estrellas tenues y línea de árboles lejana
+        for (let i = 0; i < 34; i++) {
+            let sx = (i * 137.5) % W;
+            let sy = (i * 53) % 120;
+            fillCircle(sx, sy, 1, rgb(220, 240, 230, 0.18 + Math.sin(animTime * 1.4 + i) * 0.14));
+        }
+        for (let i = 0; i < 13; i++) fillCircle(i * 70, H - 112 + Math.sin(i * 1.3) * 10, 38, rgb(10, 22, 18, 0.5));
 
         // Luna brumosa
         let mx = W - 100, my = 50;
@@ -773,6 +1123,15 @@
         offCtx.fillStyle = rg2;
         offCtx.fillRect(0, H * 3 / 4, W, H / 4);
 
+        // Muro de ladrillos de piedra
+        for (let by = 20; by < H - 70; by += 22) {
+            for (let bx = (Math.floor(by / 22) % 2) * 24 - 24; bx < W; bx += 48) {
+                fillRect(bx + 1, by + 1, 45, 19, 30, 22, 38, 0.35);
+                fillRect(bx + 1, by + 1, 45, 1, 58, 46, 64, 0.22);
+                fillRect(bx + 1, by + 19, 45, 1, 10, 6, 14, 0.3);
+            }
+        }
+
         // Pilares
         for (let i = 0; i < 5; i++) {
             let px = 40 + i * W / 4 + 30;
@@ -848,12 +1207,21 @@
         let p = Math.min(travelState.progress, 1);
         let cx = W / 2, cy = H / 2;
 
-        // Fondo oscuro
+        // Fondo oscuro con túnel de estrellas en perspectiva
         let bgG = offCtx.createLinearGradient(0, 0, 0, H);
         bgG.addColorStop(0, '#080a16');
         bgG.addColorStop(1, '#101226');
         offCtx.fillStyle = bgG;
         offCtx.fillRect(0, 0, W, H);
+        drawRadialGlow(cx, cy, 280, 120, 150, 255, 0.10);
+        for (let i = 0; i < 44; i++) {
+            let ang = i * 2.399963;
+            let dist = (animTime * (110 + (i % 5) * 42) + i * 47) % 380;
+            let stx = cx + Math.cos(ang) * dist * 1.5;
+            let sty = cy + Math.sin(ang) * dist * 0.85;
+            let sa = Math.max(0, 0.55 - dist / 760);
+            fillRect(stx, sty, 2, 2, 180, 210, 255, sa);
+        }
 
         // Posiciones animadas
         let fromX, fromY, fromW, fromH, fromAlpha;
@@ -933,22 +1301,75 @@
     //  Helpers 
     function drawTitle() {
         let cx = W / 2;
-        offCtx.fillStyle = rgb(255, 200, 50);
-        offCtx.font = 'bold 36px monospace';
+
+        // Resplandor central y polvo dorado flotante
+        drawRadialGlow(cx, 240, 330, 255, 200, 80, 0.12 + Math.sin(animTime * 1.5) * 0.03);
+        for (let i = 0; i < 24; i++) {
+            let px = ((i * 131 + 17) % W) + Math.sin(animTime * 0.5 + i) * 12;
+            let py = ((i * 71 + 26) % (H - 190)) + Math.cos(animTime * 0.6 + i * 1.3) * 8;
+            let a = 0.18 + Math.sin(animTime * 1.8 + i * 2.1) * 0.16;
+            if (a > 0) fillRect(px, py, 2, 2, 255, 226, 150, a);
+        }
+
+        // Título con degradado, sombra y contorno
         offCtx.textAlign = 'center';
-        offCtx.fillText('TEXTRPG', cx, 120);
+        offCtx.font = 'bold 52px monospace';
+        offCtx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+        offCtx.fillText('TEXTRPG', cx + 4, 112 + 4);
+        let tg = offCtx.createLinearGradient(0, 66, 0, 114);
+        tg.addColorStop(0, '#fff6c2');
+        tg.addColorStop(0.45, '#ffd440');
+        tg.addColorStop(1, '#a86a12');
+        offCtx.fillStyle = tg;
+        offCtx.fillText('TEXTRPG', cx, 112);
+        offCtx.lineWidth = 1;
+        offCtx.strokeStyle = 'rgba(50, 26, 8, 0.75)';
+        offCtx.strokeText('TEXTRPG', cx, 112);
 
-        offCtx.fillStyle = rgb(130, 140, 165);
-        offCtx.font = '16px monospace';
-        offCtx.fillText(L('RPG de Texto Premium', 'Premium Text RPG'), cx, 155);
+        // Adorno bajo el título
+        offCtx.fillStyle = rgb(255, 210, 90, 0.45);
+        offCtx.fillRect(cx - 150, 132, 300, 1);
+        offCtx.fillStyle = rgb(255, 232, 156, 0.85);
+        offCtx.fillRect(cx - 44, 131, 88, 2);
+        drawTriangle(cx, 124, cx - 9, 134, cx + 9, 134, 255, 220, 110, 0.9);
 
-        if (state.playerSprite) drawSprite(state.playerSprite, cx - 60, 180, 120, 120);
-        if (state.enemySprite) drawSprite(state.enemySprite, cx + 60 - 30, 200, 60, 60);
+        offCtx.font = '15px monospace';
+        offCtx.fillStyle = rgb(184, 194, 222);
+        offCtx.fillText(L('RPG de Texto Premium', 'Premium Text RPG'), cx, 158);
 
-        let pulse = 0.5 + Math.sin(animTime * 3) * 0.3;
-        offCtx.fillStyle = rgb(60, 75, 110, pulse);
+        // Personajes sobre pedestales de luz
+        let heroes = state.titleSprites && state.titleSprites.length ? state.titleSprites : (state.playerSprite ? [state.playerSprite] : []);
+        if (heroes.length) {
+            let gap = heroes.length === 3 ? 150 : 96;
+            let startX = cx - gap * (heroes.length - 1) / 2;
+            for (let i = 0; i < heroes.length; i++) {
+                let hx = startX + i * gap;
+                let bob = Math.sin(animTime * 2 + i * 1.4) * 4;
+                drawRadialGlow(hx, 300, 86, 255, 200, 110, 0.14 + Math.sin(animTime * 2 + i) * 0.03);
+                drawShadow(hx, 334, 42, 9, 0.4);
+                offCtx.fillStyle = rgb(255, 214, 140, 0.08);
+                offCtx.beginPath();
+                offCtx.ellipse(hx, 332, 54, 12, 0, 0, Math.PI * 2);
+                offCtx.fill();
+                drawSprite(heroes[i], hx - 56, 214 + bob, 112, 112);
+            }
+        }
+        if (state.enemySprite && !heroes.length) {
+            drawSprite(state.enemySprite, cx - 34, 220, 68, 68);
+        }
+
+        // Chispas ascendentes
+        for (let i = 0; i < 14; i++) {
+            let t = (animTime * (0.18 + (i % 3) * 0.05) + i * 0.21) % 1;
+            let sx = cx - 190 + ((i * 127) % 380) + Math.sin(animTime * 2 + i) * 8;
+            let sy = 356 - t * 210;
+            fillRect(sx, sy, 2, 2, 255, 226, 140, (1 - t) * 0.55);
+        }
+
+        let pulse = 0.6 + Math.sin(animTime * 3) * 0.35;
         offCtx.font = '14px monospace';
-        offCtx.fillText(L('Pulsa ENTER o haz clic para comenzar', 'Press ENTER or click to begin'), cx, 390);
+        offCtx.textAlign = 'center';
+        textShadow(L('Pulsa ENTER o haz clic para comenzar', 'Press ENTER or click to begin'), cx, 398, rgb(200, 212, 240, pulse));
     }
 
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -958,44 +1379,70 @@
         let cx = W / 2;
         let breath = Math.sin(animState.breath) * 3;
 
-        if (state.playerSprite) drawSprite(state.playerSprite, 60, 90 + breath, 120, 120);
+        // Plataforma de luz y sombra bajo el héroe
+        drawRadialGlow(120, 198, 82, 255, 208, 128, 0.11 + Math.sin(animTime * 1.4) * 0.02);
+        drawShadow(120, 214, 42, 9, 0.4);
+        if (state.playerSprite) {
+            offCtx.fillStyle = rgb(255, 214, 140, 0.08 + Math.sin(animTime * 2) * 0.02);
+            offCtx.beginPath();
+            offCtx.ellipse(120, 212, 56, 13, 0, 0, Math.PI * 2);
+            offCtx.fill();
+            drawSprite(state.playerSprite, 60, 90 + breath, 120, 120);
+        }
+        // Aro de habilidad lista
+        if ((state.skillUses || 0) > 0) {
+            let pulse = 0.32 + Math.sin(animTime * 2.5) * 0.18;
+            offCtx.strokeStyle = rgb(120, 200, 255, pulse);
+            offCtx.lineWidth = 2;
+            offCtx.beginPath();
+            offCtx.ellipse(120, 212, 52 + Math.sin(animTime * 2.5) * 3, 11, 0, 0, Math.PI * 2);
+            offCtx.stroke();
+        }
 
-        offCtx.fillStyle = rgb(255, 200, 50);
         offCtx.font = 'bold 14px monospace';
         offCtx.textAlign = 'center';
-        offCtx.fillText(state.playerName || '', 120, 230);
+        textShadow(state.playerName || '', 120, 236, rgb(255, 210, 90));
 
         if (state.hpBar) {
-            drawHpBar(40, 240, 160, 14, state.hpBar.current, state.hpBar.max, COLORS.hpGreen);
+            drawHpBar(40, 244, 160, 14, state.hpBar.current, state.hpBar.max, COLORS.hpGreen);
             offCtx.fillStyle = rgb(10, 14, 24, 0.85);
             offCtx.font = 'bold 10px monospace';
             offCtx.textAlign = 'center';
-            offCtx.fillText(Math.max(0, state.hpBar.current) + '/' + state.hpBar.max + ' HP', 120, 251);
+            offCtx.fillText(Math.max(0, state.hpBar.current) + '/' + state.hpBar.max + ' HP', 120, 255);
         }
 
-        if (state.locationSprite) drawSprite(state.locationSprite, W - 140, 20, 100, 50);
+        // Emblema de localización en panel enmarcado
+        offCtx.fillStyle = rgb(8, 10, 22, 0.58);
+        offCtx.fillRect(W - 152, 14, 140, 62);
+        offCtx.strokeStyle = rgb(96, 114, 152, 0.55);
+        offCtx.lineWidth = 1;
+        offCtx.strokeRect(W - 152.5, 14.5, 140, 62);
+        if (state.locationSprite) drawSprite(state.locationSprite, W - 142, 20, 100, 50);
 
-        offCtx.fillStyle = rgb(255, 200, 50);
-        offCtx.font = '14px monospace';
+        offCtx.font = 'bold 14px monospace';
         offCtx.textAlign = 'left';
-        offCtx.fillText(state.locationName || '', W - 200, 14);
-        offCtx.fillStyle = rgb(100, 100, 120);
+        textShadow(state.locationName || '', W - 148, 92, rgb(255, 210, 90));
         offCtx.font = '11px monospace';
         let desc = state.locationDesc || '';
         if (desc.length > 60) desc = desc.substring(0, 60) + '...';
-        offCtx.fillText(desc, W - 200, 32);
+        textShadow(desc, W - 148, 108, rgb(160, 170, 194));
 
-        offCtx.fillStyle = rgb(130, 140, 165);
+        // Panel de estadísticas
+        offCtx.fillStyle = rgb(8, 10, 22, 0.55);
+        offCtx.fillRect(W - 178, 234, 170, 104);
+        offCtx.strokeStyle = rgb(96, 114, 152, 0.45);
+        offCtx.strokeRect(W - 178.5, 234.5, 170, 104);
         offCtx.font = '12px monospace';
         offCtx.textAlign = 'right';
-        offCtx.fillText('Lv.' + (state.playerLevel || 1) + ' ' + (state.playerClass || ''), W - 10, 250);
-        offCtx.fillText('ATK:' + (state.playerAtk || 0) + ' DEF:' + (state.playerDef || 0), W - 10, 266);
-        offCtx.fillText('EXP:' + (state.playerExp || 0) + '/' + (state.playerExpNext || 0), W - 10, 282);
-        offCtx.fillText(L('Oro:', 'Gold:') + (state.playerGold || 0), W - 10, 298);
+        let statX = W - 14;
+        textShadow('Lv.' + (state.playerLevel || 1) + ' ' + (state.playerClass || ''), statX, 252, rgb(186, 204, 238));
+        textShadow('ATK:' + (state.playerAtk || 0) + ' DEF:' + (state.playerDef || 0), statX, 268, rgb(148, 160, 186));
+        textShadow('EXP:' + (state.playerExp || 0) + '/' + (state.playerExpNext || 0), statX, 284, rgb(148, 160, 186));
+        textShadow(L('Oro:', 'Gold:') + (state.playerGold || 0), statX, 300, rgb(255, 214, 96));
         offCtx.font = '10px monospace';
-        offCtx.fillText(L('Semilla: ', 'Seed: ') + (state.seed || 0) + (state.isDaily ? ' 🎯' : ''), W - 10, 314);
+        textShadow(L('Semilla: ', 'Seed: ') + (state.seed || 0) + (state.isDaily ? ' 🎯' : ''), statX, 316, rgb(124, 136, 162));
         if (state.isInDungeon) {
-            offCtx.fillText(L('Antorcha: ', 'Torch: ') + (state.dungeonTorch || 0) + ' · ' + (state.dungeonRoom || ''), W - 10, 328);
+            textShadow(L('Antorcha: ', 'Torch: ') + (state.dungeonTorch || 0) + ' · ' + (state.dungeonRoom || ''), statX, 330, rgb(255, 170, 100));
         }
     }
 
@@ -1006,31 +1453,94 @@
         let atkP = animState.atk > 0 ? Math.sin(animState.atk / 0.3 * Math.PI) : 0;
         let aOff = atkP * 30;
         let hOff = animState.hit > 0 ? Math.sin(animState.hit / 0.5 * Math.PI * 1.5) * 15 : 0;
+        let hitP = animState.hit > 0 ? Math.sin(animState.hit / 0.5 * Math.PI) : 0;
+        let pHitP = animState.hitPlayer > 0 ? Math.sin(animState.hitPlayer / 0.5 * Math.PI) : 0;
         let breath = Math.sin(animState.breath) * 3;
 
         let px = 120, py = 80;
         let ex = 580, ey = 80;
 
-        // Player
+        // Suelo de arena con perspectiva, losas y runas tenues
+        let floor = offCtx.createLinearGradient(0, 192, 0, H - 110);
+        floor.addColorStop(0, 'rgba(10, 12, 24, 0)');
+        floor.addColorStop(0.35, 'rgba(22, 26, 44, 0.5)');
+        floor.addColorStop(1, 'rgba(6, 8, 16, 0.85)');
+        offCtx.fillStyle = floor;
+        offCtx.fillRect(0, 192, W, H - 302);
+        for (let i = 0; i < 9; i++) {
+            let lx = 18 + i * 92;
+            let ly = 348 + (i % 2) * 16;
+            fillRect(lx, ly, 72, 5, 64, 76, 108, 0.10);
+            fillRect(lx + 4, ly + 9, 58, 3, 64, 76, 108, 0.06);
+        }
+        for (let i = 0; i < 6; i++) {
+            let rx = 66 + i * 132;
+            let ra = 0.10 + Math.sin(animTime * 1.6 + i) * 0.05;
+            fillRect(rx, 300, 16, 2, 120, 190, 255, ra);
+            fillRect(rx + 7, 293, 2, 16, 120, 190, 255, ra);
+        }
+
+        // Aro de habilidad lista (jugador)
+        if ((state.skillUses || 0) > 0) {
+            let pulse = 0.3 + Math.sin(animTime * 2.5) * 0.18;
+            offCtx.strokeStyle = rgb(120, 200, 255, pulse);
+            offCtx.lineWidth = 2;
+            offCtx.beginPath();
+            offCtx.ellipse(px, 214, 52 + Math.sin(animTime * 2.5) * 3, 11, 0, 0, Math.PI * 2);
+            offCtx.stroke();
+        }
+
+        // Sombra y plataforma de luz del jugador
+        drawShadow(px, 214, 44, 9, 0.42);
+        drawRadialGlow(px, 184, 80, 255, 210, 130, 0.08);
+        offCtx.fillStyle = rgb(255, 214, 140, 0.06);
+        offCtx.beginPath();
+        offCtx.ellipse(px, 212, 56, 12, 0, 0, Math.PI * 2);
+        offCtx.fill();
+
+        // Player: estela de ataque, estiramiento y reacción al golpe
         if (state.playerSprite) {
+            let pShake = pHitP > 0 ? Math.sin(animState.hitPlayer * 46) * 6 : 0;
+            if (atkP > 0.15) {
+                offCtx.save();
+                offCtx.globalAlpha = 0.22 * atkP;
+                drawSprite(state.playerSprite, px - 60 + aOff * 0.45 - 14, py + breath, 120, 120);
+                drawSprite(state.playerSprite, px - 60 + aOff * 0.7 - 6, py + breath, 120, 120);
+                offCtx.restore();
+            }
             offCtx.save();
-            offCtx.translate(aOff, 0);
+            offCtx.translate(aOff + pShake, 0);
+            if (atkP > 0.1) {
+                let stretch = 1 + atkP * 0.05;
+                offCtx.translate(px, py + 120);
+                offCtx.scale(stretch, 2 - stretch);
+                offCtx.translate(-px, -(py + 120));
+            }
             drawSprite(state.playerSprite, px - 60, py + breath, 120, 120);
             offCtx.restore();
+            if (pHitP > 0.05) drawSpriteFlash(state.playerSprite, px - 60 + pShake, py + breath, 120, 120, 255, 70, 60, pHitP * 0.7);
         }
 
-        // Enemy
+        // Sombra y resplandor del enemigo
+        drawShadow(ex, 212, 46, 9, 0.42);
+        drawRadialGlow(ex, 186, 92, 255, 90, 70, 0.10 + (animState.crit > 0 ? 0.10 * animState.crit : 0));
+
+        // Enemy: respiración, squash al recibir golpe y destello
         if (state.enemySprite) {
-            let hf = animState.hit > 0 ? Math.sin(animState.hit * 30) * 0.4 + 0.6 : 1;
+            let eb = Math.sin(animState.breath + 1.3) * 3;
             offCtx.save();
             offCtx.translate(hOff, 0);
-            offCtx.globalAlpha = hf;
-            drawSprite(state.enemySprite, ex - 40, ey, 80, 80);
+            offCtx.translate(ex, 162);
+            offCtx.scale(1 + hitP * 0.07, 1 - hitP * 0.09);
+            offCtx.translate(-ex, -162);
+            offCtx.globalAlpha = hitP > 0 ? 0.78 + 0.22 * (1 - hitP) : 1;
+            drawSprite(state.enemySprite, ex - 44, ey + eb, 88, 88);
             offCtx.globalAlpha = 1;
             offCtx.restore();
+            if (hitP > 0.05) drawSpriteFlash(state.enemySprite, ex - 44 + hOff, ey + eb, 88, 88, 255, 255, 255, hitP * 0.8);
         }
 
-        // Attack effect
+        // Efecto de ataque
         if (animState.atk > 0.12 && state.effectSprite) {
             let aa = Math.min((animState.atk - 0.12) / 0.18, 1);
             offCtx.save();
@@ -1039,17 +1549,17 @@
             let rot = Math.sin(animTime * 30) * 0.4;
             offCtx.translate(ex, ey + 40);
             offCtx.rotate(rot);
-            drawSprite(state.effectSprite, -40, -40, 80, 80);
+            let es = 96 + (1 - aa) * 26;
+            drawSprite(state.effectSprite, -es / 2, -es / 2, es, es);
             offCtx.restore();
+            drawRadialGlow(ex, ey + 40, 84, 255, 220, 140, 0.16 * aa);
         }
 
-        // Names
-        offCtx.fillStyle = rgb(225, 230, 240);
+        // Names con sombra
         offCtx.font = 'bold 12px monospace';
         offCtx.textAlign = 'center';
-        offCtx.fillText(state.playerName || '', px, py + 130);
-        offCtx.fillStyle = rgb(240, 70, 70);
-        offCtx.fillText(state.enemyName || '', ex, ey + 90);
+        textShadow(state.playerName || '', px, py + 130, rgb(230, 236, 248));
+        textShadow(state.enemyName || '', ex, ey + 90, rgb(245, 92, 88));
 
         // HP bars
         if (state.playerHpBar) drawHpBar(px - 60, py + 137, 120, 10, state.playerHpBar.current, state.playerHpBar.max, COLORS.hpGreen);
@@ -1058,33 +1568,38 @@
         // Intención del enemigo: qué hará en la próxima ronda
         if (state.enemyIntent) {
             let danger = state.enemyIntent.indexOf('Aliento') >= 0 || state.enemyIntent.indexOf('BREATH') >= 0 || state.enemyIntent.indexOf('Breath') >= 0;
-            offCtx.fillStyle = danger ? rgb(255, 110, 60) : rgb(170, 195, 230);
+            offCtx.fillStyle = rgb(8, 10, 22, 0.55);
+            offCtx.fillRect(ex - 100, ey + 110, 200, 16);
             offCtx.font = (danger ? 'bold ' : '') + '10px monospace';
             offCtx.textAlign = 'center';
-            offCtx.fillText(L('Intención: ', 'Intent: ') + state.enemyIntent, ex, ey + 120);
+            textShadow(L('Intención: ', 'Intent: ') + state.enemyIntent, ex, ey + 122, danger ? rgb(255, 120, 66) : rgb(180, 202, 236));
         }
 
         // Round counter
-        offCtx.fillStyle = rgb(130, 140, 165);
+        offCtx.fillStyle = rgb(8, 10, 22, 0.5);
+        offCtx.fillRect(W / 2 - 44, 186, 88, 20);
         offCtx.font = '11px monospace';
         offCtx.textAlign = 'center';
-        offCtx.fillText(L('Ronda ', 'Round ') + (state.combatRound || 0), W / 2, 200);
+        textShadow(L('Ronda ', 'Round ') + (state.combatRound || 0), W / 2, 200, rgb(170, 182, 208));
 
         // Habilidad de clase disponible
         if (state.skillName) {
-            offCtx.fillStyle = (state.skillUses || 0) > 0 ? rgb(170, 220, 255) : rgb(110, 115, 135);
             offCtx.font = '10px monospace';
-            offCtx.fillText(state.skillName + ': ' + (state.skillUses || 0) + L(' uso', ' use'), px, py + 160);
+            offCtx.textAlign = 'center';
+            textShadow(state.skillName + ': ' + (state.skillUses || 0) + L(' uso', ' use'), px, py + 162, (state.skillUses || 0) > 0 ? rgb(170, 224, 255) : rgb(116, 122, 144));
         }
 
-        // Oscuridad: antorcha apagada
+        // Oscuridad: antorcha apagada (viñeta alrededor del héroe)
         if (state.darkness) {
-            offCtx.fillStyle = rgb(20, 10, 35, 0.35);
-            offCtx.fillRect(0, 0, W, H);
-            offCtx.fillStyle = rgb(190, 150, 255);
+            let dg = offCtx.createRadialGradient(px, 140, 24, px, 140, 380);
+            dg.addColorStop(0, 'rgba(36, 18, 58, 0.16)');
+            dg.addColorStop(0.5, 'rgba(16, 8, 30, 0.52)');
+            dg.addColorStop(1, 'rgba(6, 2, 14, 0.82)');
+            offCtx.fillStyle = dg;
+            offCtx.fillRect(-20, -20, W + 40, H + 40);
             offCtx.font = 'bold 11px monospace';
             offCtx.textAlign = 'center';
-            offCtx.fillText(L('🌑 A OSCURAS (-25% daño)', '🌑 IN THE DARK (-25% damage)'), W / 2, 218);
+            textShadow(L('🌑 A OSCURAS (-25% daño)', '🌑 IN THE DARK (-25% damage)'), W / 2, 222, rgb(196, 156, 255));
         }
     }
 
@@ -1099,15 +1614,17 @@
         if (!sprite || !sprite.pixels || sprite.width <= 0 || sprite.height <= 0) return '';
         let cached = _spriteKeyCache.get(sprite);
         if (cached !== undefined) return cached;
-        let key = sprite.width + 'x' + sprite.height;
-        let sampled = 0;
-        for (let i = 0; i < sprite.pixels.length && sampled < 50; i++) {
-            let p = sprite.pixels[i];
-            if (p && p.a > 0) {
-                key += '-' + (p.r|0) + ',' + (p.g|0) + ',' + (p.b|0);
-                sampled++;
-            }
+        // Hash FNV-1a muestreando ~256 píxeles: única por contenido y calculada una sola vez
+        let hash = 2166136261;
+        const total = sprite.pixels.length;
+        const step = Math.max(1, Math.floor(total / 256));
+        for (let i = 0; i < total; i += step) {
+            const p = sprite.pixels[i];
+            if (!p) continue;
+            hash ^= ((p.r | 0) & 255) | (((p.g | 0) & 255) << 8) | (((p.b | 0) & 255) << 16) | (((p.a | 0) & 255) << 24);
+            hash = Math.imul(hash, 16777619) >>> 0;
         }
+        let key = sprite.width + 'x' + sprite.height + '-' + hash.toString(36);
         _spriteKeyCache.set(sprite, key);
         return key;
     }
@@ -1134,7 +1651,7 @@
                     tc.fillRect(px, py, 1, 1);
                 }
             }
-            if (_spriteCache.size >= 32) {
+            if (_spriteCache.size >= 64) {
                 const firstKey = _spriteCache.keys().next().value;
                 _spriteCache.delete(firstKey);
             }
@@ -1144,19 +1661,88 @@
         offCtx.drawImage(tmp, x, y, w, h);
     }
 
+    // Silueta coloreada en caché para destellos de impacto
+    const _flashCache = new Map();
+    function drawSpriteFlash(sprite, x, y, w, h, r, g, b, alpha) {
+        if (!sprite || !sprite.pixels || alpha <= 0) return;
+        let baseKey = _getSpriteKey(sprite);
+        if (!baseKey) return;
+        let key = baseKey + '#' + r + ',' + g + ',' + b;
+        let tmp = _flashCache.get(key);
+        let sw = sprite.width, sh = sprite.height;
+        if (!tmp) {
+            tmp = document.createElement('canvas');
+            tmp.width = sw;
+            tmp.height = sh;
+            let tc = tmp.getContext('2d');
+            for (let py = 0; py < sh; py++) {
+                for (let px = 0; px < sw; px++) {
+                    let p = sprite.pixels[py * sw + px];
+                    if (!p || p.a === 0) continue;
+                    tc.fillStyle = rgb(r, g, b);
+                    tc.fillRect(px, py, 1, 1);
+                }
+            }
+            if (_flashCache.size >= 24) _flashCache.delete(_flashCache.keys().next().value);
+            _flashCache.set(key, tmp);
+        }
+        offCtx.save();
+        offCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        offCtx.imageSmoothingEnabled = false;
+        offCtx.drawImage(tmp, x, y, w, h);
+        offCtx.restore();
+    }
+
     // ═══════════════════════════════════════════════════════════════════════════════
     //  HP BAR
     // ═══════════════════════════════════════════════════════════════════════════════
     function drawHpBar(x, y, w, h, current, max, color) {
-        let pct = max > 0 ? current / max : 0;
-        let c = pct > 0.5 ? COLORS.hpGreen : pct > 0.25 ? COLORS.hpYellow : COLORS.hpRed;
-        offCtx.fillStyle = '#333';
+        const pct = Math.max(0, Math.min(1, max > 0 ? current / max : 0));
+        // Barra fantasma animada al recibir daño
+        const id = x + ':' + y + ':' + w;
+        let ghost = hpGhost[id];
+        if (ghost === undefined) ghost = pct;
+        else ghost += (pct - ghost) * 0.14;
+        if (Math.abs(ghost - pct) < 0.001) ghost = pct;
+        hpGhost[id] = ghost;
+        const base = pct > 0.5 ? [76, 224, 98] : pct > 0.25 ? [246, 200, 60] : [244, 76, 70];
+        const light = [Math.min(255, base[0] + 72), Math.min(255, base[1] + 72), Math.min(255, base[2] + 72)];
+        const dark = [Math.max(0, base[0] - 82), Math.max(0, base[1] - 82), Math.max(0, base[2] - 82)];
+        // Marco con fondo oscuro
+        offCtx.fillStyle = rgb(8, 10, 18, 0.92);
+        offCtx.fillRect(x - 2, y - 2, w + 4, h + 4);
+        offCtx.fillStyle = rgb(34, 40, 58, 0.95);
         offCtx.fillRect(x, y, w, h);
-        offCtx.fillStyle = rgb(c[0], c[1], c[2]);
-        offCtx.fillRect(x, y, Math.floor(w * pct), h);
-        offCtx.strokeStyle = '#888';
+        // Fantasma de daño
+        const ghostPct = Math.max(pct, ghost);
+        if (ghostPct > pct + 0.002) {
+            offCtx.fillStyle = rgb(255, 236, 200, 0.75);
+            offCtx.fillRect(x, y, Math.floor(w * ghostPct), h);
+        }
+        // Relleno con degradado vertical
+        const fw = Math.floor(w * pct);
+        if (fw > 0) {
+            let gr = offCtx.createLinearGradient(0, y, 0, y + h);
+            gr.addColorStop(0, rgb(light[0], light[1], light[2]));
+            gr.addColorStop(0.45, rgb(base[0], base[1], base[2]));
+            gr.addColorStop(1, rgb(dark[0], dark[1], dark[2]));
+            offCtx.fillStyle = gr;
+            offCtx.fillRect(x, y, fw, h);
+            offCtx.fillStyle = rgb(255, 255, 255, 0.22);
+            offCtx.fillRect(x, y, fw, 1);
+        }
+        // Divisiones
+        offCtx.fillStyle = rgb(0, 0, 0, 0.22);
+        for (let i = 1; i < 10; i++) {
+            let tx = x + Math.floor(w * i / 10);
+            offCtx.fillRect(tx, y, 1, h);
+        }
+        // Borde y brillo superior
+        offCtx.strokeStyle = rgb(124, 140, 174, 0.9);
         offCtx.lineWidth = 1;
-        offCtx.strokeRect(x, y, w, h);
+        offCtx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+        offCtx.fillStyle = rgb(255, 255, 255, 0.08);
+        offCtx.fillRect(x - 2, y - 2, w + 4, 1);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -1165,11 +1751,19 @@
     function drawLog() {
         if (!state.messages || state.messages.length === 0) return;
         let msgs = state.messages.slice(-6);
-        offCtx.fillStyle = rgb(10, 10, 20, 0.85);
+        // Panel con degradado y línea dorada superior
+        let lg = offCtx.createLinearGradient(0, H - 110, 0, H);
+        lg.addColorStop(0, 'rgba(8, 10, 22, 0.82)');
+        lg.addColorStop(0.18, 'rgba(8, 10, 22, 0.92)');
+        lg.addColorStop(1, 'rgba(4, 6, 14, 0.96)');
+        offCtx.fillStyle = lg;
         offCtx.fillRect(0, H - 110, W, 110);
-        offCtx.strokeStyle = '#333';
-        offCtx.lineWidth = 1;
-        offCtx.strokeRect(0, H - 110, W, 110);
+        let topLine = offCtx.createLinearGradient(0, 0, W, 0);
+        topLine.addColorStop(0, 'rgba(255, 210, 90, 0)');
+        topLine.addColorStop(0.5, 'rgba(255, 210, 90, 0.55)');
+        topLine.addColorStop(1, 'rgba(255, 210, 90, 0)');
+        offCtx.fillStyle = topLine;
+        offCtx.fillRect(0, H - 110, W, 1);
 
         offCtx.font = '11px monospace';
         offCtx.textAlign = 'left';
@@ -1183,8 +1777,14 @@
             else if (msg.includes('Misión') || msg.includes('Botín') || msg.includes('Semilla') || msg.includes('Antorcha') || msg.includes('Quest') || msg.includes('Loot') || msg.includes('Seed') || msg.includes('Torch')) color = [255, 210, 60];
             else if (msg.includes('esquiva') || msg.includes('Esquivas') || msg.includes('dodge') || msg.includes('Dodge') || msg.includes('Dodges')) color = [100, 200, 220];
             else if (msg.includes('Veneno') || msg.includes('VENENO') || msg.includes('Intención') || msg.includes('Poison') || msg.includes('POISON') || msg.includes('Intent')) color = [200, 150, 230];
-            offCtx.fillStyle = rgb(color[0], color[1], color[2]);
-            offCtx.fillText(msg, 10, H - 93 + i * 15);
+            let a = 0.6 + (msgs.length > 1 ? (i / (msgs.length - 1)) * 0.4 : 0.4);
+            let ly = H - 93 + i * 15;
+            offCtx.fillStyle = rgb(color[0], color[1], color[2], 0.85 * a);
+            offCtx.fillRect(8, ly - 7, 3, 8);
+            offCtx.fillStyle = rgb(0, 0, 0, 0.6);
+            offCtx.fillText(msg, 17, ly + 1);
+            offCtx.fillStyle = rgb(color[0], color[1], color[2], a);
+            offCtx.fillText(msg, 16, ly);
         }
     }
 
