@@ -53,8 +53,9 @@ public sealed class GameplayRulesTests
 
         Assert.Equal(50, enemy.ApplyDefense(100));
         Assert.Equal(GameConstants.ShieldDuration - 1, enemy.ShieldTurns);
-        Assert.Equal(100, enemy.ApplyDefense(100));
+        Assert.Equal(50, enemy.ApplyDefense(100));
         Assert.Equal(0, enemy.ShieldTurns);
+        Assert.Equal(100, enemy.ApplyDefense(100));
     }
 
     [Fact]

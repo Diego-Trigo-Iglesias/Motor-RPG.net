@@ -106,7 +106,7 @@ TextRPG.sln
 dotnet test
 ```
 
-68 tests que cubren:
+69 tests que cubren:
 - **Combate**: simulación de rondas, victoria/derrota y comportamientos de los enemigos (escudo, veneno, furia, ciclo del jefe)
 - **Reglas**: un enemigo que cae no contraataca, el escudo no gasta turnos con esquivas, el Ataque Fuerte no se esquiva, pasivas de clase e intención del jefe
 - **Acciones**: tienda, equipo, pociones, mazmorra y destinos de viaje válidos
