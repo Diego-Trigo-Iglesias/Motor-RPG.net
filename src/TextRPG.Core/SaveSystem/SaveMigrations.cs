@@ -14,6 +14,13 @@ public static class SaveMigrations
         gs.Player.Inventory ??= [];
         gs.Player.CompletedQuests ??= [];
 
+        // Los nombres y descripciones se regeneran con el idioma activo: una partida guardada
+        // en español se lee en inglés al cargarla, y viceversa.
+        RefreshItemText(gs.Player.Inventory);
+        RefreshItemText(gs.Player.EquippedWeapon);
+        RefreshItemText(gs.Player.EquippedArmor);
+        RefreshItemText(gs.Player.EquippedAmulet);
+
         if (string.IsNullOrWhiteSpace(gs.CurrentLocationId) || World.TryGet(gs.CurrentLocationId) == null)
             gs.CurrentLocationId = "village";
 
@@ -39,5 +46,18 @@ public static class SaveMigrations
 
         gs.SchemaVersion = GameState.CurrentSchemaVersion;
         return gs;
+    }
+
+    private static void RefreshItemText(List<Item> items)
+    {
+        foreach (var item in items) RefreshItemText(item);
+    }
+
+    private static void RefreshItemText(Item? item)
+    {
+        if (item == null || string.IsNullOrEmpty(item.Id)) return;
+        if (!ItemCatalog.TryGetById(item.Id, out var fresh)) return;
+        item.Name = fresh.Name;
+        item.Description = fresh.Description;
     }
 }

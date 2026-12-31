@@ -2,29 +2,30 @@
 @using TextRPG.Core.Enums
 @using TextRPG.Core.Models
 
+@{ var shopItems = ShopCatalog.Items; }
 <div class="menu-overlay">
     <div class="menu-box">
-        <div class="menu-title">Tienda (Oro: @(Player?.Gold ?? 0))</div>
-        @for (int idx = 0; idx < ShopCatalog.Items.Length; idx++)
+        <div class="menu-title">@Loc.F("Tienda (Oro: {0})", Player?.Gold ?? 0)</div>
+        @for (int idx = 0; idx < shopItems.Length; idx++)
         {
             int index = idx;
             <button class="menu-btn" @onclick="async () => await OnBuy.InvokeAsync(index)">@ShopCatalog.HtmlMenuItem(index + 1)</button>
         }
         @if (Inventory.Count > 0)
         {
-            <div class="inventory-section-title">VENTA (mitad de precio)</div>
+            <div class="inventory-section-title">@Loc.T("VENTA (mitad de precio)")</div>
             @for (int i = 0; i < Inventory.Count; i++)
             {
                 var item = Inventory[i];
                 int index = i;
                 int price = Math.Max(1, (int)(item.Price * GameConstants.SellPriceFraction));
                 <button class="menu-btn sell-btn" @onclick="async () => await OnSell.InvokeAsync(index)">
-                    Vender @item.Name (+@price oro) — @item.ToStatString()
+                    @Loc.F("Vender {0} (+{1} oro) — {2}", item.Name, price, item.ToStatString())
                 </button>
             }
         }
-        <button class="menu-btn" @onclick="async () => await OnBack.InvokeAsync()">[B] Salir</button>
-        <div class="help-bar">[1-@ShopCatalog.Items.Length] Comprar · [V] Vender 1er objeto · [B] Salir</div>
+        <button class="menu-btn" @onclick="async () => await OnBack.InvokeAsync()">@Loc.T("[B] Salir")</button>
+        <div class="help-bar">@Loc.F("[1-{0}] Comprar · [V] Vender 1er objeto · [B] Salir", shopItems.Length)</div>
     </div>
 </div>
 

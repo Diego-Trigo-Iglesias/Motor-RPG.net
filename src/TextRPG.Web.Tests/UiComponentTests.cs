@@ -1,4 +1,5 @@
 using Bunit;
+using TextRPG.Core;
 using TextRPG.Core.Enums;
 using TextRPG.Core.Models;
 using TextRPG.Web.Pages;
@@ -143,5 +144,37 @@ public sealed class UiComponentTests : TestContext
 
         cut.FindAll("button").First(b => b.TextContent.Contains("Importar partida")).Click();
         Assert.Equal("{\"Player\":{}}", imported);
+    }
+
+    [Fact]
+    public void UiComponents_UseEnglish_WhenLanguageIsEnglish()
+    {
+        var previous = Loc.Language;
+        try
+        {
+            Loc.SetLanguage(Loc.English);
+            var title = RenderComponent<TitleScreen>(p => p.Add(c => c.HasSavedGame, true));
+            Assert.Contains("Start Adventure", title.Markup);
+            Assert.Contains("Continue game", title.Markup);
+            Assert.Contains("Daily challenge", title.Markup);
+
+            var player = Player.Create("Hero", CharacterClass.Warrior);
+            player.Inventory.Add(ItemCatalog.PotionSmall);
+            var enemy = new Enemy { Name = "Goblin", MaxHp = 30, CurrentHp = 30, Attack = 5 };
+
+            var combat = RenderComponent<CombatPanel>(p => p
+                .Add(c => c.Mode, CombatPanel.CombatMode.Fighting)
+                .Add(c => c.Player, player)
+                .Add(c => c.Enemy, enemy));
+
+            Assert.Contains("Attack", combat.Markup);
+            Assert.Contains("Heavy attack", combat.Markup);
+            Assert.Contains("Use potion", combat.Markup);
+            Assert.Contains("Flee", combat.Markup);
+        }
+        finally
+        {
+            Loc.SetLanguage(previous);
+        }
     }
 }

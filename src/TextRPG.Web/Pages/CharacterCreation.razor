@@ -3,30 +3,30 @@
 
 <div class="menu-overlay">
     <div class="menu-box character-box">
-        <div class="menu-title">Crea tu personaje</div>
-        <div class="input-label">Nombre del héroe</div>
+        <div class="menu-title">@Loc.T("Crea tu personaje")</div>
+        <div class="input-label">@Loc.T("Nombre del héroe")</div>
         @* Sin stopPropagation, escribir 1, 2 o 3 en el nombre elegiría una clase *@
         <input class="game-input" @bind:get="HeroName" @bind:set="HeroNameChanged.InvokeAsync" @bind:event="oninput"
-               @onkeydown:stopPropagation="true" maxlength="@GameConstants.MaxNameLength" placeholder="Escribe un nombre..." />
+               @onkeydown:stopPropagation="true" maxlength="@GameConstants.MaxNameLength" placeholder="@(Loc.T("Escribe un nombre..."))" />
         @if (IsDailyChallenge)
         {
-            <div class="daily-note">🎯 Reto diario: semilla @DailySeed (misma mazmorra para todo el mundo hoy)</div>
+            <div class="daily-note">@Loc.F("🎯 Reto diario: semilla {0} (misma mazmorra para todo el mundo hoy)", DailySeed)</div>
         }
         else
         {
-            <div class="input-label">Semilla (opcional)</div>
+            <div class="input-label">@Loc.T("Semilla (opcional)")</div>
             <input class="game-input" @bind:get="SeedText" @bind:set="SeedTextChanged.InvokeAsync" @bind:event="oninput"
-                   @onkeydown:stopPropagation="true" inputmode="numeric" maxlength="9" placeholder="Aleatoria si se deja vacía" />
+                   @onkeydown:stopPropagation="true" inputmode="numeric" maxlength="9" placeholder="@(Loc.T("Aleatoria si se deja vacía"))" />
         }
-        <div class="input-label">Selecciona una clase:</div>
+        <div class="input-label">@Loc.T("Selecciona una clase:")</div>
         <div class="class-list">
-            <button class="menu-btn class-btn warrior-btn" @onclick="() => HandleClassSelect(CharacterClass.Warrior)">[1] Guerrero — Tanque y resistencia · Embestida</button>
-            <button class="menu-btn class-btn mage-btn" @onclick="() => HandleClassSelect(CharacterClass.Mage)">[2] Mago — Alto daño, frágil · Misil arcano</button>
-            <button class="menu-btn class-btn rogue-btn" @onclick="() => HandleClassSelect(CharacterClass.Rogue)">[3] Pícaro — Equilibrado, evasión · Puñalada trapera</button>
+            <button class="menu-btn class-btn warrior-btn" @onclick="() => HandleClassSelect(CharacterClass.Warrior)">@Loc.T("[1] Guerrero — Tanque y resistencia · Embestida")</button>
+            <button class="menu-btn class-btn mage-btn" @onclick="() => HandleClassSelect(CharacterClass.Mage)">@Loc.T("[2] Mago — Alto daño, frágil · Misil arcano")</button>
+            <button class="menu-btn class-btn rogue-btn" @onclick="() => HandleClassSelect(CharacterClass.Rogue)">@Loc.T("[3] Pícaro — Equilibrado, evasión · Puñalada trapera")</button>
         </div>
         @if (IsDailyChallenge)
         {
-            <div class="help-bar">🎯 Reto diario activo · Elige clase con [1-3]</div>
+            <div class="help-bar">@Loc.T("🎯 Reto diario activo · Elige clase con [1-3]")</div>
         }
     </div>
 </div>

@@ -1,10 +1,10 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.2.0
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.3.0
 
 Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
 
-La primera parte documenta la auditoría de la versión 1.0.0 y su corrección en la 1.1.0. La sección **Iteración 1.2.0** recoge la implementación de la hoja de ruta (puntos 1–9), el único bug nuevo que encontraron los tests de interfaz y lo que queda pendiente.
+La primera parte documenta la auditoría de la versión 1.0.0 y su corrección en la 1.1.0. La sección **Iteración 1.2.0** recoge la implementación de la hoja de ruta (puntos 1–9) y el único bug nuevo que encontraron los tests de interfaz. La sección **Iteración 1.3.0** recoge la internacionalización es/en (punto 10) y la limitación de verificación visual.
 
 ## Resumen
 
@@ -175,7 +175,20 @@ Implementada en la rama `feat/roadmap-v1.2.0` (PR #23) sin hallazgos críticos n
 - **Corrección:** copiar el índice a una variable local (`int index = idx;`) antes de crear el botón, y usarlo en `OnBuy.InvokeAsync(index)`. El test ajusta además el aviso de oscuridad al texto real del componente ("Antorcha apagada").
 - **Lección:** los tests de componente sí cazan bugs de flujo que xUnit no cubre; el punto 8 de la hoja de ruta (bUnit) ya ha amortizado su coste.
 
-## Trabajo pendiente (no incluido en 1.2.0)
+## Iteración 1.3.0 (internacionalización es/en, punto 10)
+
+Implementada en la rama `feat/i18n-v1.3.0` sin regresiones: todos los textos del dominio, la web y el escritorio se resolvieron con `Loc.T`/`Loc.F` usando el texto español como clave y diccionarios ingleses por área (`LocEnglishCore`, `LocEnglishWeb`, `LocEnglishDesktop`), de modo que el comportamiento en español y los tests previos no cambian.
+
+- **Dominio:** `src/TextRPG.Core/Localization/` (`Loc`, `LocEnglish` y diccionarios); catálogos convertidos en propiedades que recrean objetos con el idioma activo (`ItemCatalog`, `QuestCatalog`, `World.Locations`, `Enemy.Templates`, `ShopCatalog.Items`); `Enemy.IntentText`, `Player.SkillName`/`SkillDescription`, `GameActions`, `CombatEngine` y `SaveMigrations` localizados (`TryGetById` re-traduce objetos guardados).
+- **Web:** `WebRenderer`, componentes Razor y `Game.razor` localizados; botón `🌐 Español / English`, tecla `L` y persistencia en `localStorage['TextRPG_lang']`; `canvasRenderer.js` con `L`, `getLanguage`, `setLanguageAndReload` y colores del log bilingües.
+- **Escritorio:** `Menus.cs`, `Actions.cs`, `GameRenderer.cs`, `UIElements.cs` y `Game.cs` localizados; idioma inicial desde `CultureInfo.CurrentUICulture` y tecla `L` en el título.
+- **Tests:** `LocalizationTests` (13 casos) y test bUnit de título/combate en inglés → **110 tests de dominio + 7 bUnit**.
+
+### Limitación de verificación
+
+No existe SDK .NET en el entorno de desarrollo ni navegador controlable, por lo que la compilación, los tests y el despliegue se validan en GitHub Actions y la revisión visual/manual de la interfaz (Raylib y canvas) queda pendiente de una pasada humana tras el despliegue.
+
+## Trabajo pendiente (actualizado tras 1.3.0)
 
 | Idea | Estado | Motivo / dónde encaja |
 |------|--------|-----------------------|
@@ -184,9 +197,9 @@ Implementada en la rama `feat/roadmap-v1.2.0` (PR #23) sin hallazgos críticos n
 | Habilidades activas por clase | **Hecho en 1.2.0** | `CombatEngine.SimulateRound` + acción [4] en ambas interfaces |
 | Guardado con versión de formato y migraciones | **Hecho en 1.2.0** | `SchemaVersion = 2` + `SaveMigrations.Normalize` + copia de seguridad web |
 | Efectos de sonido | **Hecho en 1.2.0** | WebAudio en web; `SoundFx` (Raylib) en escritorio; tecla M |
-| Pruebas de UI con bUnit | **Hecho en 1.2.0** | 6 tests en `src/TextRPG.Web.Tests`, en CI |
+| Pruebas de UI con bUnit | **Hecho en 1.2.0 / ampliado en 1.3.0** | 7 tests en `src/TextRPG.Web.Tests`, en CI |
 | Pruebas Playwright del canvas (teclado, derrota, carga en mazmorra) | **Pendiente** | bUnit cubre componentes Razor; falta extremo a extremo en navegador real (no disponible en este entorno) |
 | Balance con simulación Monte Carlo (antorcha, élites, botín, jefe) | **Pendiente** | Los valores nuevos usan constantes y están testeados en casos límite, pero no se han medido con datos |
-| Internacionalización es/en (punto 10 de la hoja de ruta) | **Pendiente** | Plan documentado en [COMPARATIVA.md](COMPARATIVA.md) §6 |
+| Internacionalización es/en (punto 10 de la hoja de ruta) | **Hecho en 1.3.0** | `Loc` + diccionarios por área; cambio con `L` en web y escritorio; detalle en [COMPARATIVA.md](COMPARATIVA.md) §6 |
 
-*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **97 tests de dominio** (`TextRPG.Tests`) y los **6 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente audio, copia de seguridad y salas de mazmorra).*
+*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **110 tests de dominio** (`TextRPG.Tests`, 13 de ellos de localización) y los **7 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente idioma, audio, copia de seguridad y salas de mazmorra).*

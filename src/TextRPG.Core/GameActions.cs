@@ -14,48 +14,49 @@ public static class GameActions
     /// <summary>Intenta comprar un item de la tienda.</summary>
     public static BuyResult BuyItem(Player p, int idx)
     {
-        if (idx < 0 || idx >= ShopCatalog.Items.Length)
-            return new BuyResult(false, null, "Índice inválido.");
+        var items = ShopCatalog.Items;
+        if (idx < 0 || idx >= items.Length)
+            return new BuyResult(false, null, Loc.T("Índice inválido."));
 
-        var item = ShopCatalog.Items[idx];
+        var item = items[idx];
         if (p.Gold < item.Price)
-            return new BuyResult(false, item, "No tienes suficiente oro.");
+            return new BuyResult(false, item, Loc.T("No tienes suficiente oro."));
 
         p.Gold -= item.Price;
 
         if (Player.SlotFor(item.Type) != EquipmentSlot.None)
         {
             p.Equip(item);
-            return new BuyResult(true, item, "Has equipado: " + item.Name + ".");
+            return new BuyResult(true, item, Loc.F("Has equipado: {0}.", item.Name));
         }
 
         p.Inventory.Add(item);
-        return new BuyResult(true, item, "Has comprado: " + item.Name + " (en inventario).");
+        return new BuyResult(true, item, Loc.F("Has comprado: {0} (en inventario).", item.Name));
     }
 
     /// <summary>Intenta curar al jugador en el curandero.</summary>
     public static HealResult Heal(Player p)
     {
         if (p.Gold < GameConstants.HealCost)
-            return new HealResult(false, "Necesitas " + GameConstants.HealCost + " oro.");
+            return new HealResult(false, Loc.F("Necesitas {0} oro.", GameConstants.HealCost));
 
         p.Gold -= GameConstants.HealCost;
         p.Heal(p.MaxHp);
-        return new HealResult(true, "HP completamente restaurado.");
+        return new HealResult(true, Loc.T("HP completamente restaurado."));
     }
 
     /// <summary>Viaja a una localización. Ignora destinos inexistentes o el lugar actual.</summary>
     public static string TravelTo(GameState gs, string destId)
     {
         if (destId == gs.CurrentLocationId)
-            return "Ya estás en " + gs.CurrentLocation.Name + ".";
+            return Loc.F("Ya estás en {0}.", gs.CurrentLocation.Name);
 
         var dest = World.TryGet(destId);
         if (dest == null)
-            return "Ese destino no existe.";
+            return Loc.T("Ese destino no existe.");
 
         gs.CurrentLocationId = destId;
-        return "Viajando a " + dest.Name + "...";
+        return Loc.F("Viajando a {0}...", dest.Name);
     }
 
     /// <summary>Usa una poción del inventario si hay disponible.</summary>
@@ -63,11 +64,11 @@ public static class GameActions
     {
         var potion = p.Inventory.FirstOrDefault(item => item.HealAmount > 0);
         if (potion == null)
-            return (false, "No tienes pociones en el inventario.", null);
+            return (false, Loc.T("No tienes pociones en el inventario."), null);
 
         p.Heal(potion.HealAmount);
         p.Inventory.Remove(potion);
-        return (true, "Usaste " + potion.Name + "! +" + potion.HealAmount + " HP.", potion);
+        return (true, Loc.F("Usaste {0}! +{1} HP.", potion.Name, potion.HealAmount), potion);
     }
 
     /// <summary>Indica si el jugador tiene al menos una poción usable.</summary>
@@ -87,33 +88,33 @@ public static class GameActions
     {
         var item = p.Inventory.FirstOrDefault(i => i.Id == itemId);
         if (item == null)
-            return new CombatItemResult(false, "No tienes ese objeto.", 0);
+            return new CombatItemResult(false, Loc.T("No tienes ese objeto."), 0);
 
         if (item.CuresPoison)
         {
             if (p.PoisonTurnsRemaining <= 0)
-                return new CombatItemResult(false, "No estás envenenado: el antídoto no se gasta.", 0);
+                return new CombatItemResult(false, Loc.T("No estás envenenado: el antídoto no se gasta."), 0);
             p.Inventory.Remove(item);
             p.PoisonTurnsRemaining = 0;
             p.PoisonDamagePerTurn = 0;
-            return new CombatItemResult(true, "Usas " + item.Name + ": el veneno desaparece.", 0);
+            return new CombatItemResult(true, Loc.F("Usas {0}: el veneno desaparece.", item.Name), 0);
         }
 
         if (item.DirectDamage > 0)
         {
             p.Inventory.Remove(item);
             enemy.CurrentHp = Math.Max(0, enemy.CurrentHp - item.DirectDamage);
-            return new CombatItemResult(true, "Lanzas " + item.Name + ": " + item.DirectDamage + " de daño directo a " + enemy.Name + ".", item.DirectDamage);
+            return new CombatItemResult(true, Loc.F("Lanzas {0}: {1} de daño directo a {2}.", item.Name, item.DirectDamage, enemy.Name), item.DirectDamage);
         }
 
         if (item.HealAmount > 0)
         {
             p.Heal(item.HealAmount);
             p.Inventory.Remove(item);
-            return new CombatItemResult(true, "Usas " + item.Name + ": +" + item.HealAmount + " HP.", 0);
+            return new CombatItemResult(true, Loc.F("Usas {0}: +{1} HP.", item.Name, item.HealAmount), 0);
         }
 
-        return new CombatItemResult(false, item.Name + " no se puede usar en combate.", 0);
+        return new CombatItemResult(false, Loc.F("{0} no se puede usar en combate.", item.Name), 0);
     }
 
     // ══════════════════════════════════════════════════
@@ -124,27 +125,27 @@ public static class GameActions
     public static SellResult SellItem(Player p, int index)
     {
         if (index < 0 || index >= p.Inventory.Count)
-            return new SellResult(false, null, 0, "Índice inválido.");
+            return new SellResult(false, null, 0, Loc.T("Índice inválido."));
 
         var item = p.Inventory[index];
         int price = Math.Max(1, (int)(item.Price * GameConstants.SellPriceFraction));
         p.Inventory.RemoveAt(index);
         p.Gold += price;
-        return new SellResult(true, item, price, "Vendes " + item.Name + " por " + price + " oro.");
+        return new SellResult(true, item, price, Loc.F("Vendes {0} por {1} oro.", item.Name, price));
     }
 
     /// <summary>Equipa un objeto del inventario.</summary>
     public static EquipResult EquipFromInventory(Player p, int index)
     {
         if (index < 0 || index >= p.Inventory.Count)
-            return new EquipResult(false, "Índice inválido.");
+            return new EquipResult(false, Loc.T("Índice inválido."));
 
         var item = p.Inventory[index];
         if (Player.SlotFor(item.Type) == EquipmentSlot.None)
-            return new EquipResult(false, item.Name + " no se puede equipar.");
+            return new EquipResult(false, Loc.F("{0} no se puede equipar.", item.Name));
 
         p.Equip(item);
-        return new EquipResult(true, "Equipas " + item.Name + ".");
+        return new EquipResult(true, Loc.F("Equipas {0}.", item.Name));
     }
 
     /// <summary>Desequipa la ranura indicada y devuelve el objeto al inventario.</summary>
@@ -158,10 +159,10 @@ public static class GameActions
             _ => null
         };
         if (item == null)
-            return new EquipResult(false, "No hay nada equipado en esa ranura.");
+            return new EquipResult(false, Loc.T("No hay nada equipado en esa ranura."));
 
         p.Unequip(slot);
-        return new EquipResult(true, "Desequipas " + item.Name + ".");
+        return new EquipResult(true, Loc.F("Desequipas {0}.", item.Name));
     }
 
     // ══════════════════════════════════════════════════
@@ -223,19 +224,19 @@ public static class GameActions
     /// <summary>Nombre visible de una sala.</summary>
     public static string GetRoomName(DungeonRoomType room) => room switch
     {
-        DungeonRoomType.Rest => "Sala de descanso",
-        DungeonRoomType.Treasure => "Cámara del tesoro",
-        DungeonRoomType.Elite => "Guarida de élite",
-        _ => "Salón común"
+        DungeonRoomType.Rest => Loc.T("Sala de descanso"),
+        DungeonRoomType.Treasure => Loc.T("Cámara del tesoro"),
+        DungeonRoomType.Elite => Loc.T("Guarida de élite"),
+        _ => Loc.T("Salón común")
     };
 
     /// <summary>Descripción del efecto de una sala.</summary>
     public static string GetRoomDescription(DungeonRoomType room) => room switch
     {
-        DungeonRoomType.Rest => "Recuperas un 25% de HP y +" + GameConstants.RestTorchRestore + " de antorcha antes del combate",
-        DungeonRoomType.Treasure => "Encuentras oro extra antes del combate",
-        DungeonRoomType.Elite => "Enemigo más fuerte (x1,2), recompensas x1,5",
-        _ => "Combate estándar"
+        DungeonRoomType.Rest => Loc.F("Recuperas un 25% de HP y +{0} de antorcha antes del combate", GameConstants.RestTorchRestore),
+        DungeonRoomType.Treasure => Loc.T("Encuentras oro extra antes del combate"),
+        DungeonRoomType.Elite => Loc.T("Enemigo más fuerte (x1,2), recompensas x1,5"),
+        _ => Loc.T("Combate estándar")
     };
 
     /// <summary>Aplica el efecto inmediato de la sala elegida para el piso actual.</summary>
@@ -249,18 +250,18 @@ public static class GameActions
                 int heal = Math.Max(1, (int)(p.MaxHp * GameConstants.RestHealFraction));
                 p.Heal(heal);
                 gs.DungeonTorch = Math.Min(GameConstants.MaxTorch, gs.DungeonTorch + GameConstants.RestTorchRestore);
-                return "Descansas en la sala de descanso: recuperas " + heal + " HP y rellenas la antorcha (+" + GameConstants.RestTorchRestore + ").";
+                return Loc.F("Descansas en la sala de descanso: recuperas {0} HP y rellenas la antorcha (+{1}).", heal, GameConstants.RestTorchRestore);
 
             case DungeonRoomType.Treasure:
                 int gold = GameConstants.TreasureBaseGold + GameConstants.TreasureGoldPerFloor * gs.DungeonFloor;
                 p.Gold += gold;
-                return "Encuentras un cofre en la cámara del tesoro: +" + gold + " oro.";
+                return Loc.F("Encuentras un cofre en la cámara del tesoro: +{0} oro.", gold);
 
             case DungeonRoomType.Elite:
-                return "La guarida de élite huele a peligro: el enemigo es más fuerte, pero dará mejores recompensas.";
+                return Loc.T("La guarida de élite huele a peligro: el enemigo es más fuerte, pero dará mejores recompensas.");
 
             default:
-                return "Cruzas el salón común sin incidentes.";
+                return Loc.T("Cruzas el salón común sin incidentes.");
         }
     }
 
@@ -287,7 +288,7 @@ public static class GameActions
         if (gs.DungeonRoom == DungeonRoomType.Elite && gs.DungeonFloor < GameConstants.DungeonFloorCount)
         {
             double scale = GameConstants.EliteEnemyScale;
-            enemy.Name = "Élite · " + enemy.Name;
+            enemy.Name = Loc.F("Élite · {0}", enemy.Name);
             enemy.MaxHp = (int)Math.Round(enemy.MaxHp * scale);
             enemy.CurrentHp = enemy.MaxHp;
             enemy.Attack = (int)Math.Round(enemy.Attack * scale);
@@ -300,12 +301,12 @@ public static class GameActions
     /// <summary>Obtiene el nombre del piso actual de la mazmorra.</summary>
     public static string GetDungeonFloorName(int floor) => floor switch
     {
-        1 => "Entrada de la Mazmorra",
-        2 => "Salón de los Escudos",
-        3 => "Cámara de las Telarañas",
-        4 => "Foso del Berserker",
-        5 => "Trono del Dragón",
-        _ => "Piso " + floor
+        1 => Loc.T("Entrada de la Mazmorra"),
+        2 => Loc.T("Salón de los Escudos"),
+        3 => Loc.T("Cámara de las Telarañas"),
+        4 => Loc.T("Foso del Berserker"),
+        5 => Loc.T("Trono del Dragón"),
+        _ => Loc.F("Piso {0}", floor)
     };
 
     /// <summary>Verifica si el jugador ha cumplido la condición de victoria.</summary>
@@ -414,7 +415,7 @@ public static class GameActions
         player.CurrentHp = player.MaxHp;
 
         return new DefeatOutcome(wasInDungeon, goldLost, player.MaxHp,
-            "Has caído en combate... Despiertas en la aldea con las fuerzas recuperadas. Pierdes " + goldLost + " de oro.");
+            Loc.F("Has caído en combate... Despiertas en la aldea con las fuerzas recuperadas. Pierdes {0} de oro.", goldLost));
     }
 
     // ══════════════════════════════════════════════════
@@ -443,7 +444,7 @@ public static class GameActions
     /// <summary>Crea un jugador y el estado inicial del juego.</summary>
     public static GameState CreatePlayer(string name, CharacterClass cls, int? seed = null, bool daily = false)
     {
-        var n = string.IsNullOrWhiteSpace(name) ? "Héroe" : name;
+        var n = string.IsNullOrWhiteSpace(name) ? Loc.T("Héroe") : name;
         var gs = new GameState
         {
             Player = Player.Create(n, cls),

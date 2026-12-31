@@ -2,7 +2,7 @@
 
 <div class="menu-overlay">
     <div class="menu-box">
-        <div class="menu-title">Viajar</div>
+        <div class="menu-title">@Loc.T("Viajar")</div>
         @{
             int i = 1;
             foreach (var loc in World.Locations.Where(l => l.Id != CurrentLocationId))
@@ -11,8 +11,8 @@
                 <button class="menu-btn" @onclick="async () => await OnTravelTo.InvokeAsync(locId)">[@(i++)] @loc.Name</button>
             }
         }
-        <button class="menu-btn" @onclick="async () => await OnBack.InvokeAsync()">[B] Volver</button>
-        <div class="help-bar">[1-N] Elegir destino · [B] Volver</div>
+        <button class="menu-btn" @onclick="async () => await OnBack.InvokeAsync()">@Loc.T("[B] Volver")</button>
+        <div class="help-bar">@Loc.T("[1-N] Elegir destino · [B] Volver")</div>
     </div>
 </div>
 
