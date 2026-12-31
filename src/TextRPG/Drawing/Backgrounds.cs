@@ -35,6 +35,9 @@ public static class Backgrounds
         //  Capa de profundidad media (siluetas existentes) 
         // (dibujado dentro de cada función)
 
+        //  Capa de atmósfera animada (nubes, luces, motas) — 1.4.0 
+        DrawAtmosphere(sw, sh, locId);
+
         //  Primer plano (foreground) 
         // Vegetación / suelo en primer plano para efecto 3D de profundidad
         DrawForeground(sw, sh, locId);
@@ -47,6 +50,98 @@ public static class Backgrounds
         DrawGradientH(sw - 80, 0, 80, sh, C(0, 0, 0, 0), C(0, 0, 0, 100));
 
         if (combat) DrawRectangle(0, 0, sw, sh, C(200, 30, 30, 45));
+    }
+
+    /// <summary>Capa de atmósfera animada: nubes a la deriva, halos de luz y motas flotantes.</summary>
+    private static void DrawAtmosphere(int sw, int sh, string locId)
+    {
+        float t = (float)GetTime();
+        switch (locId)
+        {
+            case "village":
+                for (int i = 0; i < 5; i++)
+                {
+                    float drift = (t * 6f + i * 170) % (sw + 220) - 110;
+                    int cy = 40 + i * 14 + (int)(MathF.Sin(i * 1.7f) * 8);
+                    DrawCircle((int)drift, cy, 22, C(130, 118, 170, 14));
+                    DrawCircle((int)drift + 26, cy - 4, 18, C(130, 118, 170, 16));
+                    DrawCircle((int)drift + 48, cy + 2, 14, C(130, 118, 170, 12));
+                }
+                for (int i = 0; i < 4; i++)
+                {
+                    int lx = 60 + i * sw / 4;
+                    float fl = 0.7f + MathF.Sin(t * 4f + i * 2.1f) * 0.3f;
+                    DrawCircle(lx, sh - 62, 26, C(255, 180, 80, (int)(38 * fl)));
+                    DrawCircle(lx, sh - 62, 12, C(255, 214, 120, (int)(70 * fl)));
+                }
+                break;
+            case "forest":
+                for (int i = 0; i < 5; i++)
+                {
+                    float lx = 60 + i * 150 + MathF.Sin(t * 0.4f + i) * 14;
+                    int a = 14 + (int)(MathF.Sin(t * 0.8f + i * 1.9f) * 8);
+                    DrawTriangle(((int)lx, 0), ((int)lx + 26, 0), ((int)lx + 118, sh), C(190, 255, 200, a));
+                    DrawTriangle(((int)lx + 26, 0), ((int)lx + 118, sh), ((int)lx + 44, sh), C(190, 255, 200, a));
+                }
+                for (int i = 0; i < 14; i++)
+                {
+                    float px = (MathF.Sin(t * 0.55f + i * 2.4f) * 0.5f + 0.5f) * sw * 0.9f + sw * 0.05f;
+                    float py = sh * 0.28f + (MathF.Cos(t * 0.45f + i * 3.1f) * 0.5f + 0.5f) * sh * 0.5f;
+                    int a = 90 + (int)(MathF.Sin(t * 2f + i * 2.7f) * 70);
+                    if (a > 0)
+                    {
+                        DrawCircle((int)px, (int)py, 2, C(210, 255, 130, a));
+                        DrawCircle((int)px, (int)py, 6, C(210, 255, 130, a / 5));
+                    }
+                }
+                break;
+            case "cave":
+                for (int i = 0; i < 14; i++)
+                {
+                    float px = (i * 173 + 31) % sw + MathF.Sin(t * 0.4f + i * 2.3f) * 22;
+                    float py = ((i * 97 + 41) % (int)(sh * 0.7f)) + sh * 0.12f + MathF.Cos(t * 0.32f + i * 1.7f) * 14;
+                    int a = 40 + (int)(MathF.Sin(t * 1.5f + i * 2.7f) * 30);
+                    if (a > 0) DrawCircle((int)px, (int)py, 2, C(140, 200, 240, a));
+                }
+                DrawCircle(sw / 2, sh * 2 / 5, 90, C(60, 110, 200, 18));
+                break;
+            case "ruins":
+                for (int i = 0; i < 4; i++)
+                {
+                    int a = 16 + (int)(MathF.Sin(t * 0.5f + i * 1.4f) * 8);
+                    int tipX = sw / 2 + (i - 2) * 170;
+                    DrawTriangle((sw / 2 - 10, 40), (sw / 2 + 18, 40), (tipX + 70, sh), C(255, 212, 126, a));
+                    DrawTriangle((sw / 2 + 18, 40), (tipX + 70, sh), (tipX - 50, sh), C(255, 212, 126, a));
+                }
+                break;
+            case "delta":
+                for (int i = 0; i < 5; i++)
+                {
+                    float phase = (t * 0.42f + i * 0.37f) % 1f;
+                    int rx = 110 + i * 150;
+                    int ry = sh - 24 - (i % 2) * 7;
+                    DrawCircle(rx, ry, 8 + phase * 26, C(150, 224, 204, (int)((1 - phase) * 28)));
+                }
+                break;
+            case "dungeon":
+                for (int i = 0; i < 5; i++)
+                {
+                    int tx = 40 + i * sw / 4 + 38;
+                    int ty = sh * 2 / 5;
+                    float fl = 0.65f + MathF.Sin(t * 8f + i * 2.4f) * 0.2f;
+                    DrawCircle(tx, ty, 42, C(255, 130, 40, (int)(36 * fl)));
+                    DrawCircle(tx, ty - 2, 12, C(255, 150, 40, (int)(90 * fl)));
+                    DrawCircle(tx, ty - 5, 4, C(255, 232, 140, (int)(140 * fl)));
+                }
+                for (int i = 0; i < 16; i++)
+                {
+                    float sx = (MathF.Sin(t * 2f + i * 2.4f) * 0.5f + 0.5f) * sw;
+                    int sy = (int)(sh - (t * (38 + (i % 5) * 12) + i * 47) % (sh * 0.85f));
+                    int a = 70 - (int)((float)sy / sh * 40);
+                    if (a > 0) DrawCircle((int)sx, sy, 2, C(255, 150, 40, a));
+                }
+                break;
+        }
     }
 
     /// <summary>Dibuja elementos de primer plano (foreground) para efecto de profundidad 3D.</summary>

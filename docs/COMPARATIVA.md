@@ -1,6 +1,6 @@
 # Comparativa con otros RPG y análisis de mejoras
 
-Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.3.0, que añade la internacionalización es/en (punto 10) y completa los diez puntos de la hoja de ruta original. Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
+Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.3.0 (internacionalización es/en, punto 10) y la versión 1.4.0, una mejora visual profunda de sprites, animaciones, fondos y UI guiada por proyectos de pixel art y render 2D referenciados al final. Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
 
 ## 1. Dónde está TextRPG en el panorama
 
@@ -39,26 +39,27 @@ TextRPG es un **RPG por turnos de un solo personaje**, con combate 1 contra 1, s
 
 ## 3. Matriz de características
 
-| Capacidad | TextRPG 1.0.0 | TextRPG 1.1.0 | TextRPG 1.2.0 | TextRPG 1.3.0 (esta iteración) |
-|-----------|---------------|---------------|-------------------------------|------|
-| Combate por turnos 1v1 | Sí | Sí | Sí, con habilidad de clase | Igual |
-| Acciones tácticas | Atacar, Fuerte, Defender, Poción, Huir | Igual, con coste real en Ataque Fuerte (sin esquiva) | **8 acciones**: Atacar, Fuerte, Defender, Habilidad, Poción, Bomba, Antídoto y Huir | Igual |
-| Intención enemiga visible | Parcial (solo mensajes del jefe) | Sí (todos los enemigos; panel, canvas y escritorio) | Igual | Igual |
-| Identidad de clase | Solo estadísticas iniciales | Stats + pasiva (Mago +10 % crítico, Pícaro +10 % evasión) | **Stats + pasiva + habilidad activa** (1 uso por combate): Embestida aturde, Misil arcano ignora escudo/defensa/esquiva, Puñalada trapera crítico ×2 | Igual |
-| Efectos de estado | Veneno y escudo | Igual, se limpian al terminar el combate | Igual + aturdimiento enemigo y **oscuridad** (antorcha apagada: −25 % daño del héroe) | Igual |
-| Derrota | Bloqueo de partida (bug) | Reaparece en la aldea, pierde 25 % del oro y la mazmorra | Igual + registro de la puntuación en las marcas locales | Igual |
-| Guardado | Autoguardado web + slots escritorio | Igual, con carga correcta en mazmorra | **Esquema versionado (v2) con migración** + exportar/importar copia de seguridad en web | Igual |
-| Objetos | 5 (2 pociones, 3 equipo) | Igual | **7 en tienda** (+ Antídoto y Bomba), **botín al vencer** (25 %; el jefe garantiza Poción grande), **venta** a mitad de precio y equipar/desequipar desde el inventario | Igual |
-| Localizaciones | 6 | 6 | 6 | Igual |
-| Mazmorra | 5 pisos + jefe | Igual, con carga coherente | **Salas por piso** (normal, descanso, tesoro y élite; dos opciones deterministas por semilla), **antorcha** como recurso (100; −10 por piso, −15 por combate, +25 al descansar), piso récord | Igual |
-| Misiones | — | — | **3 misiones** con recompensa: Primera sangre (+25 oro), Explorador de la mazmorra (Poción grande al llegar al piso 3) y Cazador de dragones (+200 oro al ganar) | Igual |
-| Semilla y reto diario | — | — | **Semilla opcional** en la creación, **reto diario** (`yyyyMMdd`), puntuación (nivel ×100 + victorias ×10 + mejor piso ×50 + oro/10 + 500 si gana) y mejores marcas locales | Igual |
-| Sonido | No | No | **WebAudio sintetizado en web** (silencio persistente) y **Raylib en escritorio** (WAV en `Assets/`), tecla M | Igual |
-| Accesibilidad | Teclado básico | focus-visible, reduced-motion, más contraste, Esc/B coherente | Igual + teclas [1]–[8], [E], [V], [M] y botones de equipar/desequipar | Igual |
-| HUD | HP y stats parciales | HP numérico y EXP en el canvas | Igual + semilla, antorcha, aviso de oscuridad, habilidad y estado de silencio | Igual |
-| Tests | 58 de dominio | 69 de dominio | **97 de dominio + 6 bUnit** de componentes Razor en CI | **110 de dominio + 7 bUnit** (incluye 13 tests de localización) |
-| Idioma | Español | Español | Español | **Español / English** en dominio, web (canvas y componentes) y escritorio; cambio en caliente con `L`, persistencia en web |
-| Rendimiento web | Clonado doble del estado, clave de sprite por fotograma, menú fuera del lienzo | Corregido | Se mantiene | Igual |
+| Capacidad | TextRPG 1.0.0 | TextRPG 1.1.0 | TextRPG 1.2.0 | TextRPG 1.3.0 | TextRPG 1.4.0 (esta iteración) |
+|-----------|---------------|---------------|-------------------------------|------|------|
+| Combate por turnos 1v1 | Sí | Sí | Sí, con habilidad de clase | Igual | Igual |
+| Acciones tácticas | Atacar, Fuerte, Defender, Poción, Huir | Igual, con coste real en Ataque Fuerte (sin esquiva) | **8 acciones**: Atacar, Fuerte, Defender, Habilidad, Poción, Bomba, Antídoto y Huir | Igual | Igual |
+| Intención enemiga visible | Parcial (solo mensajes del jefe) | Sí (todos los enemigos; panel, canvas y escritorio) | Igual | Igual | Igual |
+| Identidad de clase | Solo estadísticas iniciales | Stats + pasiva (Mago +10 % crítico, Pícaro +10 % evasión) | **Stats + pasiva + habilidad activa** (1 uso por combate): Embestida aturde, Misil arcano ignora escudo/defensa/esquiva, Puñalada trapera crítico ×2 | Igual | Igual |
+| Efectos de estado | Veneno y escudo | Igual, se limpian al terminar el combate | Igual + aturdimiento enemigo y **oscuridad** (antorcha apagada: −25 % daño del héroe) | Igual | Igual |
+| Derrota | Bloqueo de partida (bug) | Reaparece en la aldea, pierde 25 % del oro y la mazmorra | Igual + registro de la puntuación en las marcas locales | Igual | Igual |
+| Guardado | Autoguardado web + slots escritorio | Igual, con carga correcta en mazmorra | **Esquema versionado (v2) con migración** + exportar/importar copia de seguridad en web | Igual | Igual |
+| Objetos | 5 (2 pociones, 3 equipo) | Igual | **7 en tienda** (+ Antídoto y Bomba), **botín al vencer** (25 %; el jefe garantiza Poción grande), **venta** a mitad de precio y equipar/desequipar desde el inventario | Igual | Igual |
+| Localizaciones | 6 | 6 | 6 | Igual | Igual |
+| Mazmorra | 5 pisos + jefe | Igual, con carga coherente | **Salas por piso** (normal, descanso, tesoro y élite; dos opciones deterministas por semilla), **antorcha** como recurso (100; −10 por piso, −15 por combate, +25 al descansar), piso récord | Igual | Igual |
+| Misiones | — | — | **3 misiones** con recompensa: Primera sangre (+25 oro), Explorador de la mazmorra (Poción grande al llegar al piso 3) y Cazador de dragones (+200 oro al ganar) | Igual | Igual |
+| Semilla y reto diario | — | — | **Semilla opcional** en la creación, **reto diario** (`yyyyMMdd`), puntuación (nivel ×100 + victorias ×10 + mejor piso ×50 + oro/10 + 500 si gana) y mejores marcas locales | Igual | Igual |
+| Sonido | No | No | **WebAudio sintetizado en web** (silencio persistente) y **Raylib en escritorio** (WAV en `Assets/`), tecla M | Igual | Igual |
+| Accesibilidad | Teclado básico | focus-visible, reduced-motion, más contraste, Esc/B coherente | Igual + teclas [1]–[8], [E], [V], [M] y botones de equipar/desequipar | Igual | Igual |
+| HUD | HP y stats parciales | HP numérico y EXP en el canvas | Igual + semilla, antorcha, aviso de oscuridad, habilidad y estado de silencio | Igual | **Barras con degradado y fantasma de daño, paneles enmarcados, registro con marcador de color** |
+| Tests | 58 de dominio | 69 de dominio | **97 de dominio + 6 bUnit** de componentes Razor en CI | **110 de dominio + 7 bUnit** (incluye 13 tests de localización) | **123 de dominio + 7 bUnit** (incluye 13 tests de pixel art) |
+| Idioma | Español | Español | Español | **Español / English** en dominio, web (canvas y componentes) y escritorio; cambio en caliente con `L`, persistencia en web | Igual |
+| Rendimiento web | Clonado doble del estado, clave de sprite por fotograma, menú fuera del lienzo | Corregido | Se mantiene | Igual | Clave de sprite con hash de contenido y caché de 64 sprites |
+| Apartado visual (sprites, animaciones, fondos, UI) | Sprites planos 48×48 / 16×16 y fondos de siluetas | Igual | Igual | Igual | **Sprites 64×64 y 32×32 con rampas, sombreado y contorno; 6 efectos multicolor; estela, squash & stretch, destellos y partículas de combate; fondos con capas de atmósfera, luces y viñeta radial; UI con degradados y título animado** |
 
 ## 4. Mejoras implementadas en esta iteración (1.1.0)
 
@@ -100,7 +101,20 @@ Se ha localizado todo el juego sin duplicar plantillas: el texto español es la 
 3. **Escritorio (Raylib)** — `Menus.cs`, `Core/Actions.cs`, `Rendering/GameRenderer.cs`, `Drawing/UIElements.cs` y `Game.cs` usan `Loc`; el idioma inicial sale de `CultureInfo.CurrentUICulture` y la tecla `L` alterna en la pantalla de título. El dibujo de sprites enemigos y el color del registro aceptan nombres e intenciones en inglés.
 4. **Tests y verificación** — nuevo `LocalizationTests` (13 casos: diccionario de dominio, normalización, evento de cambio, acciones y vuelta al español) y un test bUnit que renderiza título y combate en inglés; total **110 tests de dominio + 7 bUnit**. La ejecución en CI valida ambos. **No se ha podido verificar visualmente** la interfaz ni el canvas en un navegador real en este entorno (sin SDK .NET local ni navegador controlable): la compilación, los tests y el despliegue se validan en GitHub Actions.
 
-## 7. Hoja de ruta restante (no implementada)
+## 7. Mejoras implementadas en la iteración 1.4.0 (mejora visual profunda)
+
+La 1.4.0 se centró en el detalle gráfico tras revisar proyectos y guías de pixel art y render 2D (fuentes al final):
+
+1. **Sprites de personajes 64×64** — `PlayerSprites` pasa de 48×48 a 64×64 con paletas por rampas (rojo/acero/oro del Guerrero, azul/púrpura/oro del Mago, verde/cuero/acero del Pícaro), luz superior izquierda, contorno oscuro de 1 px (`SpriteHelpers.Outline`) y motivos propios: armadura, capa, escudo y espada; sombrero puntiagudo, barba, túnica estrellada y bastón con orbe; capucha, capa, correas y dagas gemelas.
+2. **Enemigos 32×32 y efectos multicolor** — Rata, Goblin, Esqueleto, Orco y Dragón rediseñados al doble de resolución con 15–24 colores, sombreado y contorno. Los 6 efectos de combate pasan a 20–24 px de ancho y 3–5 colores con degradado.
+3. **Helpers de dibujo** — `SpriteHelpers` usa los límites reales de cada sprite (ya no 48 fijo), añade `Ellipse`, `FillGrad` y `Outline`; `PixelColor` gana `Mix`, `Lighten`, `Darken` y `WithAlpha`.
+4. **Animación y render web** — `canvasRenderer.js`: partículas de combate por ronda (chispas doradas en críticos), estela y squash & stretch del héroe, squash y destello blanco del enemigo, sombras y halos radiales, viñeta radial, barra de vida con degradado/divisiones/fantasma de daño, registro con marcador y degradado, título con degradado y los tres héroes sobre pedestales, túnel de estrellas en el viaje. Caché de sprites con hash FNV y silueta coloreada.
+5. **Fondos con atmósfera** — capas lejanas (montañas, templos, copas, techos, muros de ladrillo) y una capa animada por localización: nubes a la deriva, haces de luz, niebla, ondas en el agua, antorchas con parpadeo, motas y brasas; detalles de primer plano (césped, helechos, rocas, juncos, losas).
+6. **Escritorio (Raylib)** — los sprites compartidos se actualizan solos; `Backgrounds.cs` añade `DrawAtmosphere` (nubes, luces, motas, brasas); `GameRenderer.cs` añade sombras elípticas y resplandores en el combate.
+7. **UI web** — capa CSS 1.4.0 con fondo radial, marco de lienzo con halo, paneles y botones con degradado/bisel/brillo, título con degradado; recursos versionados (`?v=140`).
+8. **Tests y verificación** — nuevo `PixelArtTests` (13 casos: tamaños, píxeles opacos, colores distintos, contorno, mapeo bilingüe, efectos, mezcla de color) hasta **123 tests de dominio + 7 bUnit**. El arte se validó con un previsualizador local que compone hojas PNG desde las coordenadas C#; al no haber SDK .NET local ni navegador controlable, la compilación y los tests se confirman en GitHub Actions y la revisión visual final (canvas y Raylib) queda para una pasada humana tras el despliegue.
+
+## 8. Hoja de ruta restante (no implementada)
 
 | Prioridad | Mejora | Por qué | Esfuerzo |
 |-----------|--------|---------|----------|
@@ -109,7 +123,7 @@ Se ha localizado todo el juego sin duplicar plantillas: el texto español es la 
 | 3 | **Más profundidad de construcción**: subclases, estados adicionales (quemadura, sangrado) y encuentros propios por localización | La construcción de personaje es el principal motor de rejugabilidad según Caves of Qud y Shattered PD | Medio |
 | 4 | **Música de fondo y remapeo de teclas** | Pulido de experiencia | Bajo |
 
-## 8. Fuentes consultadas
+## 9. Fuentes consultadas
 
 - Repositorios y métricas (API de GitHub, 31-12-2026): [00-Evan/shattered-pixel-dungeon](https://github.com/00-Evan/shattered-pixel-dungeon), [crawl/crawl](https://github.com/crawl/crawl), [BrogueCE/BrogueCE](https://github.com/BrogueCE/BrogueCE), [CleverRaven/Cataclysm-DDA](https://github.com/CleverRaven/Cataclysm-DDA), [FaronBracy/RogueSharp](https://github.com/FaronBracy/RogueSharp), [Thraka/SadConsole](https://github.com/Thraka/SadConsole), [raylib-cs/raylib-cs](https://github.com/raylib-cs/raylib-cs).
 - [Shattered Pixel Dungeon — ficha con características](https://pixeldungeon.fandom.com/wiki/Shattered_Pixel_Dungeon)
@@ -119,3 +133,4 @@ Se ha localizado todo el juego sin duplicar plantillas: el texto español es la 
 - [Rift Wizard — análisis sobre su diseño determinista](https://rankeno.com/games/rift-wizard-1778424948653)
 - [Darkest Dungeon — Stress, Torchlight, Camping and Retreat](https://gemelog.jp/en/games/darkest-dungeon/stress/)
 - [Caves of Qud — análisis de RPGFan](https://www.rpgfan.com/review/caves-of-qud/)
+- **Mejora visual 1.4.0:** [FireZenk/tiny-dungeon](https://github.com/FireZenk/tiny-dungeon) (lienzo 2D y máscara de luz), [MakePixel — pixel art shading](https://makepixel.ai/guide/pixel-art-shading/) (foco único, rampas y brillos), [Pixor — pixel art animation](https://pixor.art/learn/pixel-art-animation/) (poses clave y squash & stretch), [SpriteCook — techniques](https://www.spritecook.ai/learn/techniques) (perspectiva atmosférica y agua), [Animated pixel backgrounds](https://www.skillleaderboard.com/skill/mengto/animated-pixel-backgrounds) (capas vivas), [Raylib-cs postprocessing](https://github.com/meatcorps/Documentation/blob/main/docs/raylibcs/postprocessing.md) y [Ebb visual polish](https://a327ex.com/logs/ebb-visual-polish) (cielo, nubes y atmósfera)

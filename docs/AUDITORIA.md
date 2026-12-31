@@ -1,10 +1,10 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.3.0
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.4.0
 
 Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
 
-La primera parte documenta la auditoría de la versión 1.0.0 y su corrección en la 1.1.0. La sección **Iteración 1.2.0** recoge la implementación de la hoja de ruta (puntos 1–9) y el único bug nuevo que encontraron los tests de interfaz. La sección **Iteración 1.3.0** recoge la internacionalización es/en (punto 10) y la limitación de verificación visual.
+La primera parte documenta la auditoría de la versión 1.0.0 y su corrección en la 1.1.0. La sección **Iteración 1.2.0** recoge la implementación de la hoja de ruta (puntos 1–9) y el único bug nuevo que encontraron los tests de interfaz. La sección **Iteración 1.3.0** recoge la internacionalización es/en (punto 10). La sección **Iteración 1.4.0** recoge la mejora visual (sprites 64×64/32×32, animaciones, atmósfera y UI) y mantiene la limitación de verificación visual.
 
 ## Resumen
 
@@ -188,7 +188,21 @@ Implementada en la rama `feat/i18n-v1.3.0` sin regresiones: todos los textos del
 
 No existe SDK .NET en el entorno de desarrollo ni navegador controlable, por lo que la compilación, los tests y el despliegue se validan en GitHub Actions y la revisión visual/manual de la interfaz (Raylib y canvas) queda pendiente de una pasada humana tras el despliegue.
 
-## Trabajo pendiente (actualizado tras 1.3.0)
+## Iteración 1.4.0 (mejora visual)
+
+Implementada en la rama `feat/visual-v1.4.0`: el objetivo era dejar atrás el aspecto plano aumentando resolución, detalle, animación y riqueza de escenarios sin cambiar el dominio ni el sistema de localización.
+
+- **Sprites procedurales (`TextRPG.Core/PixelArt`):** héroes rediseñados a **64×64** (Guerrero, Mago y Pícaro con paletas por rampas, contorno de 1 px, sombreado y detalles propios) y enemigos a **32×32** (Rata, Goblin, Esqueleto, Orco y Dragón con brillos, armas y contorno). `SpriteHelpers` incorpora bounds dinámicos, `Ellipse`, `FillGrad`, `Outline` y `Tri` correcto; `PixelColor` añade `Mix`, `Lighten`, `Darken` y `WithAlpha`; `EffectSprites` pasa a efectos ASCII multicapa de 20–24 px (Slash, Crítico, Curación, Fuego, Esquiva, Victoria).
+- **Web (`canvasRenderer.js`, `WebRenderer.cs`):** partículas, crítico y golpe al jugador, barra de HP fantasma animada, caché de sprites por hash FNV-1a, túnel de estrellas al viajar, y una capa `drawAtmosphere` con nubes/halos, luz volumétrica, motas, luciérnagas, goteras, niebla, cordilleras y nieve/estrellas por localización. Escenas de título, combate, registro y menús enriquecidas (plataformas, sombras, glows, estelas, squash, paneles enmarcados, degradados y sombra de texto). `titleSprites` expone los tres héroes al canvas. CSS 1.4.0 con fondo radial, halo del canvas, títulos con degradado y estilos responsive y `prefers-reduced-motion`.
+- **Escritorio (Raylib):** `Backgrounds.DrawAtmosphere` añade nubes, halos, haces de luz, motas, ondas, antorchas y brasas por localización; `GameRenderer` dibuja sombras elípticas y glows circulares en combate.
+- **Tests:** nuevo `PixelArtTests` (13 casos): tamaño 64×64 de personajes, contorno y umbral de colores, `ForClass`, `ForName` bilingüe y 32×32 de enemigos, diseños distintos, efectos multicolor, `PixelColor` y bounds → **123 tests de dominio + 7 bUnit**.
+- **Documentación:** `README.md` (sección "Mejora visual (1.4.0)"), `docs/COMPARATIVA.md` (§7 con referencias de pixel art consultadas) y este documento.
+
+### Limitación de verificación
+
+El arte procedural se revisó con un previsualizador Node local (renderiza los sprites a PNG y cuenta colores/píxeles) y la sintaxis del canvas con `node --check`. La compilación C#, los tests y el despliegue se validan en GitHub Actions; el render real en Raylib y en navegador no se ha podido inspeccionar en este entorno y queda pendiente de una pasada humana tras el despliegue.
+
+## Trabajo pendiente (actualizado tras 1.4.0)
 
 | Idea | Estado | Motivo / dónde encaja |
 |------|--------|-----------------------|
@@ -201,5 +215,7 @@ No existe SDK .NET en el entorno de desarrollo ni navegador controlable, por lo 
 | Pruebas Playwright del canvas (teclado, derrota, carga en mazmorra) | **Pendiente** | bUnit cubre componentes Razor; falta extremo a extremo en navegador real (no disponible en este entorno) |
 | Balance con simulación Monte Carlo (antorcha, élites, botín, jefe) | **Pendiente** | Los valores nuevos usan constantes y están testeados en casos límite, pero no se han medido con datos |
 | Internacionalización es/en (punto 10 de la hoja de ruta) | **Hecho en 1.3.0** | `Loc` + diccionarios por área; cambio con `L` en web y escritorio; detalle en [COMPARATIVA.md](COMPARATIVA.md) §6 |
+| Mejora visual (sprites, animación, atmósfera, UI) | **Hecho en 1.4.0** | Sprites 64×64/32×32, partículas y atmósfera en canvas, sombras/glows en escritorio; detalle en [COMPARATIVA.md](COMPARATIVA.md) §7 |
+| Pruebas visuales automatizadas (capturas del canvas) | **Pendiente** | `PixelArtTests` cubre el arte procedural; falta comparar capturas reales del render (no hay navegador controlable en este entorno) |
 
-*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **110 tests de dominio** (`TextRPG.Tests`, 13 de ellos de localización) y los **7 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente idioma, audio, copia de seguridad y salas de mazmorra).*
+*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **123 tests de dominio** (`TextRPG.Tests`, 13 de localización y 13 de pixel art) y los **7 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente sprites, animaciones, atmósfera, idioma, audio, copia de seguridad y salas de mazmorra).*
