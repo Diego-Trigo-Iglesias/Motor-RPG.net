@@ -7,8 +7,8 @@
         <div class="menu-title">Tienda (Oro: @(Player?.Gold ?? 0))</div>
         @for (int idx = 0; idx < ShopCatalog.Items.Length; idx++)
         {
-            var item = ShopCatalog.Items[idx];
-            <button class="menu-btn" @onclick="async () => await OnBuy.InvokeAsync(idx)">@ShopCatalog.HtmlMenuItem(idx + 1)</button>
+            int index = idx;
+            <button class="menu-btn" @onclick="async () => await OnBuy.InvokeAsync(index)">@ShopCatalog.HtmlMenuItem(index + 1)</button>
         }
         @if (Inventory.Count > 0)
         {

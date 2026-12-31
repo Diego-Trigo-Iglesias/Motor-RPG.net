@@ -72,7 +72,7 @@ public sealed class UiComponentTests : TestContext
             .Add(c => c.Enemy, enemy));
 
         Assert.DoesNotContain("Misil arcano", cut.Markup);
-        Assert.Contains("A oscuras", cut.Markup);
+        Assert.Contains("Antorcha apagada", cut.Markup);
     }
 
     [Fact]
