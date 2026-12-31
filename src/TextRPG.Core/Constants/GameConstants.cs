@@ -33,6 +33,18 @@ public static class GameConstants
     /// <summary>Bonus de evasión del Pícaro (0-100).</summary>
     public const int RogueEvasionBonus = 10;
 
+    // -- Habilidades de clase --
+    /// <summary>Usos de la habilidad de clase por combate.</summary>
+    public const int SkillUsesPerCombat = 1;
+    /// <summary>Daño fijo extra del Misil arcano del Mago.</summary>
+    public const int MageSkillBonusDamage = 5;
+
+    // -- Botín y economía --
+    /// <summary>Probabilidad (0-100) de que un enemigo no jefe suelte un objeto.</summary>
+    public const int LootDropChance = 25;
+    /// <summary>Fracción del precio de compra que se recupera al vender.</summary>
+    public const double SellPriceFraction = 0.5;
+
     // -- Combate --
     /// <summary>Límite de rondas en combate antes de declarar empate.</summary>
     public const int MaxCombatRounds = 200;
@@ -85,6 +97,26 @@ public static class GameConstants
     public const int DungeonFloorCount = 5;
     /// <summary>Bonus de escalado por piso adicional (fracción).</summary>
     public const double DungeonFloorScaleBonus = 0.15;
+    /// <summary>Antorcha máxima al entrar en la mazmorra.</summary>
+    public const int MaxTorch = 100;
+    /// <summary>Antorcha que consume cada combate en la mazmorra.</summary>
+    public const int TorchPerCombat = 15;
+    /// <summary>Antorcha que consume bajar de piso.</summary>
+    public const int TorchPerFloor = 10;
+    /// <summary>Antorcha que recupera una sala de descanso.</summary>
+    public const int RestTorchRestore = 25;
+    /// <summary>Multiplicador de daño del jugador cuando la antorcha está apagada (oscuridad).</summary>
+    public const double DarknessAttackMultiplier = 0.75;
+    /// <summary>Escalado de stats de un enemigo en sala de élite.</summary>
+    public const double EliteEnemyScale = 1.2;
+    /// <summary>Multiplicador de recompensas (oro y EXP) de una sala de élite.</summary>
+    public const double EliteRewardMultiplier = 1.5;
+    /// <summary>Fracción del HP máximo que cura la sala de descanso.</summary>
+    public const double RestHealFraction = 0.25;
+    /// <summary>Oro base que da una sala del tesoro (más oro por piso).</summary>
+    public const int TreasureBaseGold = 20;
+    /// <summary>Oro extra por piso en una sala del tesoro.</summary>
+    public const int TreasureGoldPerFloor = 10;
 
     // -- Pantalla --
     /// <summary>Ancho de ventana (Desktop).</summary>

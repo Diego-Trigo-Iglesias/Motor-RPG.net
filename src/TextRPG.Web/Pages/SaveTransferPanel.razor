@@ -1,0 +1,32 @@
+@* Exportar / importar partida como texto JSON *@
+<div class="menu-overlay">
+    <div class="menu-box save-box">
+        <div class="menu-title">Copia de seguridad</div>
+        <div class="backup-help">
+            Copia el texto para guardarlo fuera del navegador, o pega aquí una copia y pulsa Importar.
+        </div>
+        @if (!string.IsNullOrEmpty(Message))
+        {
+            <div class="backup-message">@Message</div>
+        }
+        <textarea class="game-input save-textarea" rows="7" spellcheck="false"
+                  @bind:get="Json" @bind:set="JsonChanged.InvokeAsync" @bind:event="oninput"
+                  @onkeydown:stopPropagation="true"
+                  placeholder="Aquí aparecerá tu partida o pega una copia..."></textarea>
+        <button class="menu-btn" @onclick="async () => await OnCopy.InvokeAsync()">[1] Copiar texto</button>
+        <button class="menu-btn" @onclick="async () => await OnDownload.InvokeAsync()">[2] Descargar archivo</button>
+        <button class="menu-btn start-btn" @onclick="async () => await OnImport.InvokeAsync(Json)">[3] Importar partida</button>
+        <button class="menu-btn" @onclick="async () => await OnBack.InvokeAsync()">[B] Volver</button>
+        <div class="help-bar">[1] Copiar · [2] Descargar · [3] Importar · [B] Volver</div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Json { get; set; } = "";
+    [Parameter] public EventCallback<string> JsonChanged { get; set; }
+    [Parameter] public string Message { get; set; } = "";
+    [Parameter] public EventCallback OnCopy { get; set; }
+    [Parameter] public EventCallback OnDownload { get; set; }
+    [Parameter] public EventCallback<string> OnImport { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
+}

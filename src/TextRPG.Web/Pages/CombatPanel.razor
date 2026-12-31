@@ -1,4 +1,4 @@
-@* Combat, Victory, and Defeat overlays — expanded with tactical actions *@
+@* Combat, Victory, and Defeat overlays — acciones tácticas, habilidad de clase y objetos *@
 @using TextRPG.Core.Models
 @using TextRPG.Core.Engine
 
@@ -15,6 +15,11 @@
                     </span>
                 }
             </div>
+
+            @if (Player != null && Player.IsInDarkness)
+            {
+                <div class="darkness-warning">🌑 Antorcha apagada: tu daño se reduce un 25%.</div>
+            }
 
             @* Intención del enemigo: se muestra antes de elegir acción *@
             @if (Enemy != null)
@@ -38,15 +43,36 @@
                     <span class="action-key">[3]</span> Defender
                     <span class="action-desc">-50% daño recibido</span>
                 </button>
+                @if (Player != null && Player.SkillUsesRemaining > 0)
+                {
+                    <button class="menu-btn skill-btn" @onclick="async () => await OnSkill.InvokeAsync()">
+                        <span class="action-key">[4]</span> @Player.SkillName
+                        <span class="action-desc">@Player.SkillDescription (@Player.SkillUsesRemaining uso)</span>
+                    </button>
+                }
                 @if (Player != null && Player.Inventory.Any(i => i.HealAmount > 0))
                 {
                     <button class="menu-btn potion-btn" @onclick="async () => await OnUsePotion.InvokeAsync()">
-                        <span class="action-key">[4]</span> Usar poción
+                        <span class="action-key">[5]</span> Usar poción
                         <span class="action-desc">(@Player.Inventory.Count(i => i.HealAmount > 0) disp.)</span>
                     </button>
                 }
+                @if (Player != null && Player.Inventory.Any(i => i.Id == "bomb"))
+                {
+                    <button class="menu-btn bomb-btn" @onclick="UseBomb">
+                        <span class="action-key">[6]</span> Lanzar bomba
+                        <span class="action-desc">30 daño directo (@Player.Inventory.Count(i => i.Id == "bomb") disp.)</span>
+                    </button>
+                }
+                @if (Player != null && Player.PoisonTurnsRemaining > 0 && Player.Inventory.Any(i => i.Id == "antidote"))
+                {
+                    <button class="menu-btn antidote-btn" @onclick="UseAntidote">
+                        <span class="action-key">[7]</span> Antídoto
+                        <span class="action-desc">Cura el veneno</span>
+                    </button>
+                }
                 <button class="menu-btn flee-btn" @onclick="async () => await OnFlee.InvokeAsync()">
-                    <span class="action-key">[5]</span> Huir
+                    <span class="action-key">[8]</span> Huir
                 </button>
             </div>
 
@@ -58,7 +84,7 @@
                 </div>
             }
 
-            <div class="help-bar">[1] Atacar · [2] Ataque fuerte · [3] Defender · [4] Poción · [5] Huir</div>
+            <div class="help-bar">[1] Atacar · [2] Fuerte · [3] Defender · [4] Habilidad · [5] Poción · [6] Bomba · [7] Antídoto · [8] Huir</div>
         </div>
     </div>
 }
@@ -95,10 +121,15 @@ else if (Mode == CombatMode.Defeat)
     [Parameter] public EventCallback OnAttack { get; set; }
     [Parameter] public EventCallback OnHeavyAttack { get; set; }
     [Parameter] public EventCallback OnDefend { get; set; }
+    [Parameter] public EventCallback OnSkill { get; set; }
     [Parameter] public EventCallback OnUsePotion { get; set; }
+    [Parameter] public EventCallback<string> OnUseItem { get; set; }
     [Parameter] public EventCallback OnFlee { get; set; }
     [Parameter] public EventCallback OnContinue { get; set; }
     [Parameter] public EventCallback OnRestart { get; set; }
+
+    private Task UseBomb() => OnUseItem.InvokeAsync("bomb");
+    private Task UseAntidote() => OnUseItem.InvokeAsync("antidote");
 
     private static string GetBehaviorIcon(EnemyBehavior b) => b switch
     {

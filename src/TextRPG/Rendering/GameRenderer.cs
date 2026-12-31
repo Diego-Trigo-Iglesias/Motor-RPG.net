@@ -350,7 +350,7 @@ public sealed class GameRenderer : IDisposable
         DrawHeader("TIENDA  |  Oro: " + _pGold, C(255, 200, 50));
         UIElements.DrawLog(_log, M, 60, SW - 2 * M, 300, "MERCANCÍA");
         UIElements.DrawMenu(_menu, M, 370, SW - 2 * M, "COMPRAR");
-        DrawHelpBar("[1-5] Comprar  [B] Salir");
+        DrawHelpBar("[1-7] Comprar  [V] Vender  [B] Salir");
     }
 
     public void DrawSave(string[] slots, string msg)
@@ -428,7 +428,7 @@ public sealed class GameRenderer : IDisposable
 
         string title = gs != null && floor >= GameConstants.DungeonFloorCount
             ? "╔══ JEFE FINAL ══╗"
-            : $"PISO {floor}";
+            : "PISO " + floor + " SUPERADO";
 
         DrawHeader(title, floor >= GameConstants.DungeonFloorCount ? C(255, 50, 50) : C(255, 200, 50));
 
@@ -438,7 +438,7 @@ public sealed class GameRenderer : IDisposable
         // Barra de progreso de la mazmorra
         DrawDungeonProgressBar(M, SH - 45, SW - 2 * M, floor, GameConstants.DungeonFloorCount);
 
-        DrawHelpBar("[1] Continuar  [2] Usar poción  [5] Huir");
+        DrawHelpBar("[1-2] Sala  [4] Poción  [8] Huir");
     }
 
     public void DrawVictory(GameState? gs)

@@ -52,7 +52,7 @@ public sealed class SaveManager : ISaveManager
         {
             var state = JsonSerializer.Deserialize<GameState>(File.ReadAllText(filePath));
             if (state?.Player != null)
-                return state;
+                return SaveMigrations.Normalize(state);
         }
         catch (JsonException ex)
         {
