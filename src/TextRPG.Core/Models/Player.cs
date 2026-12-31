@@ -36,6 +36,12 @@ public class Player
     /// <summary>True si el jugador usó Defensa este turno (reduce daño recibido). Se resetea cada ronda.</summary>
     public bool IsDefending { get; set; }
 
+    /// <summary>True si el jugador combate a oscuras (antorcha agotada en la mazmorra).</summary>
+    public bool IsInDarkness { get; set; }
+
+    /// <summary>Usos restantes de la habilidad de clase en el combate actual.</summary>
+    public int SkillUsesRemaining { get; set; } = GameConstants.SkillUsesPerCombat;
+
     public List<Item> GetEquippedItems()
     {
         var items = new List<Item>(3);
@@ -48,12 +54,30 @@ public class Player
     public int TotalAttack => Attack + (EquippedWeapon?.AttackBonus ?? 0) + (EquippedAmulet?.AttackBonus ?? 0);
     public int TotalDefense => Defense + (EquippedArmor?.DefenseBonus ?? 0);
 
-    //  Pasivas de clase  
+    //  Pasivas de clase 
     /// <summary>Probabilidad de golpe crítico (0-100): base + bonus del Mago.</summary>
     public int CritChance => GameConstants.CritChance + (Class == CharacterClass.Mage ? GameConstants.MageCritBonus : 0);
 
     /// <summary>Probabilidad de esquivar un ataque (0-100): base + bonus del Pícaro.</summary>
     public int EvasionChance => GameConstants.PlayerEvasionChance + (Class == CharacterClass.Rogue ? GameConstants.RogueEvasionBonus : 0);
+
+    /// <summary>Nombre de la habilidad activa según la clase.</summary>
+    public string SkillName => Class switch
+    {
+        CharacterClass.Warrior => "Embestida",
+        CharacterClass.Mage => "Misil arcano",
+        CharacterClass.Rogue => "Puñalada trapera",
+        _ => "Habilidad"
+    };
+
+    /// <summary>Descripción corta de la habilidad activa según la clase.</summary>
+    public string SkillDescription => Class switch
+    {
+        CharacterClass.Warrior => "Golpe seguro que aturde al enemigo un turno",
+        CharacterClass.Mage => "Ignora escudo y defensa (+" + GameConstants.MageSkillBonusDamage + " daño)",
+        CharacterClass.Rogue => "Golpe crítico garantizado que ignora el escudo",
+        _ => "Ataque especial"
+    };
 
     public static EquipmentSlot SlotFor(ItemType type) => type switch
     {
@@ -106,12 +130,14 @@ public class Player
         Inventory.Add(item);
     }
 
-    /// <summary>Limpia efectos de estado al terminar el combate.</summary>
+    /// <summary>Limpia efectos de estado al terminar el combate y recarga la habilidad de clase.</summary>
     public void ClearStatusEffects()
     {
         PoisonTurnsRemaining = 0;
         PoisonDamagePerTurn = 0;
         IsDefending = false;
+        IsInDarkness = false;
+        SkillUsesRemaining = GameConstants.SkillUsesPerCombat;
     }
 
     /// <summary>Aplica daño de veneno acumulado. Devuelve el daño infligido.</summary>

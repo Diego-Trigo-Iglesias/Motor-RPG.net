@@ -12,7 +12,14 @@
                     <div class="inventory-section-title">EQUIPADO</div>
                     @foreach (var item in eq)
                     {
-                        <div class="inventory-item">• @item.ToDetailString()</div>
+                        var slot = Player.SlotFor(item.Type);
+                        <div class="inventory-row">
+                            <span class="inventory-item">• @item.ToDetailString()</span>
+                            @if (slot != EquipmentSlot.None)
+                            {
+                                <button class="mini-btn" @onclick="() => OnUnequip.InvokeAsync(slot)">Desequipar</button>
+                            }
+                        </div>
                     }
                 </div>
             }
@@ -21,15 +28,37 @@
         {
             <div class="inventory-items">
                 <div class="inventory-section-title">INVENTARIO</div>
-                @foreach (var item in Inventory)
+                @for (int i = 0; i < Inventory.Count; i++)
                 {
-                    <div class="inventory-item">• @item.ToDetailString()</div>
+                    var item = Inventory[i];
+                    int index = i;
+                    bool canEquip = Player.SlotFor(item.Type) != EquipmentSlot.None;
+                    <div class="inventory-row">
+                        <span class="inventory-item">• @item.ToDetailString()</span>
+                        @if (canEquip)
+                        {
+                            <button class="mini-btn" @onclick="() => OnEquip.InvokeAsync(index)">Equipar</button>
+                        }
+                    </div>
                 }
             </div>
         }
         else
         {
             <div class="inventory-item empty">(inventario vacío)</div>
+        }
+        @if (Hero != null)
+        {
+            <div class="quests-section">
+                <div class="inventory-section-title">MISIONES</div>
+                @foreach (var quest in QuestCatalog.All)
+                {
+                    bool done = Hero.CompletedQuests.Contains(quest.Id);
+                    <div class="quest-item @(done ? "quest-done" : "")">
+                        @(done ? "✓" : "○") @quest.Name <span class="quest-desc">— @quest.Description</span>
+                    </div>
+                }
+            </div>
         }
         @if (HasPotion)
         {
@@ -43,8 +72,11 @@
 @code {
     [Parameter] public List<Item> Inventory { get; set; } = [];
     [Parameter] public List<Item> EquippedItems { get; set; } = [];
+    [Parameter] public Player? Hero { get; set; }
     [Parameter] public EventCallback OnBack { get; set; }
     [Parameter] public EventCallback OnUsePotion { get; set; }
+    [Parameter] public EventCallback<int> OnEquip { get; set; }
+    [Parameter] public EventCallback<EquipmentSlot> OnUnequip { get; set; }
 
     private bool HasPotion => Inventory.Any(item => item.HealAmount > 0);
     private int PotionCount => Inventory.Count(item => item.HealAmount > 0);

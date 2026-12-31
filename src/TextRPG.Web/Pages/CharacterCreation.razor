@@ -8,18 +8,36 @@
         @* Sin stopPropagation, escribir 1, 2 o 3 en el nombre elegiría una clase *@
         <input class="game-input" @bind:get="HeroName" @bind:set="HeroNameChanged.InvokeAsync" @bind:event="oninput"
                @onkeydown:stopPropagation="true" maxlength="@GameConstants.MaxNameLength" placeholder="Escribe un nombre..." />
+        @if (IsDailyChallenge)
+        {
+            <div class="daily-note">🎯 Reto diario: semilla @DailySeed (misma mazmorra para todo el mundo hoy)</div>
+        }
+        else
+        {
+            <div class="input-label">Semilla (opcional)</div>
+            <input class="game-input" @bind:get="SeedText" @bind:set="SeedTextChanged.InvokeAsync" @bind:event="oninput"
+                   @onkeydown:stopPropagation="true" inputmode="numeric" maxlength="9" placeholder="Aleatoria si se deja vacía" />
+        }
         <div class="input-label">Selecciona una clase:</div>
         <div class="class-list">
-            <button class="menu-btn class-btn warrior-btn" @onclick="() => HandleClassSelect(CharacterClass.Warrior)">[1] Guerrero — Tanque y resistencia</button>
-            <button class="menu-btn class-btn mage-btn" @onclick="() => HandleClassSelect(CharacterClass.Mage)">[2] Mago — Alto daño, frágil</button>
-            <button class="menu-btn class-btn rogue-btn" @onclick="() => HandleClassSelect(CharacterClass.Rogue)">[3] Pícaro — Equilibrado, evasión</button>
+            <button class="menu-btn class-btn warrior-btn" @onclick="() => HandleClassSelect(CharacterClass.Warrior)">[1] Guerrero — Tanque y resistencia · Embestida</button>
+            <button class="menu-btn class-btn mage-btn" @onclick="() => HandleClassSelect(CharacterClass.Mage)">[2] Mago — Alto daño, frágil · Misil arcano</button>
+            <button class="menu-btn class-btn rogue-btn" @onclick="() => HandleClassSelect(CharacterClass.Rogue)">[3] Pícaro — Equilibrado, evasión · Puñalada trapera</button>
         </div>
+        @if (IsDailyChallenge)
+        {
+            <div class="help-bar">🎯 Reto diario activo · Elige clase con [1-3]</div>
+        }
     </div>
 </div>
 
 @code {
     [Parameter] public string HeroName { get; set; } = "";
     [Parameter] public EventCallback<string> HeroNameChanged { get; set; }
+    [Parameter] public string SeedText { get; set; } = "";
+    [Parameter] public EventCallback<string> SeedTextChanged { get; set; }
+    [Parameter] public bool IsDailyChallenge { get; set; }
+    [Parameter] public int DailySeed { get; set; }
     [Parameter] public EventCallback<CharacterClass> OnSelectClass { get; set; }
 
     private async Task HandleClassSelect(CharacterClass cls)
@@ -27,4 +45,3 @@
         await OnSelectClass.InvokeAsync(cls);
     }
 }
-

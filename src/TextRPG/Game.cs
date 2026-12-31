@@ -17,6 +17,7 @@ using TextRPG.Core.SaveSystem;
 using TextRPG.Rendering;
 using TextRPG.Input;
 using TextRPG.Screens;
+using TextRPG.Audio;
 using static Raylib_cs.Raylib;
 
 namespace TextRPG;
@@ -37,6 +38,7 @@ public sealed class Game : IDisposable
     private readonly GameRenderer _ren = new();
     private readonly InputManager _inp = new();
     private readonly CombatEngine _combat = new();
+    private readonly SoundFx _sfx = new();
     private readonly SaveManager _saveManager;
     private GameState? _gs;
     private Player? _pl => _gs?.Player;
@@ -70,6 +72,7 @@ public sealed class Game : IDisposable
         while (!WindowShouldClose() && _running)
         {
             _inp.Update();
+            if (_scr != Scr.CreateChar && _inp.WasMPressedThisFrame) _sfx.ToggleMute();
             Update(GetFrameTime());
             BeginDrawing(); ClearBackground(new Color(12, 16, 30, 255)); Draw(); EndDrawing();
             if (IsKeyPressed(KeyboardKey.Escape)) _running = false;
@@ -123,7 +126,7 @@ public sealed class Game : IDisposable
                         }
                         else
                         {
-                            // Piso superado, mostrar transición
+                            // Piso superado, mostrar transición y salas del siguiente
                             _scr = Scr.DungeonFloor;
                             Menus.ShowDungeonFloorTransition(_ren, _gs);
                         }
@@ -254,11 +257,15 @@ public sealed class Game : IDisposable
 
     private void HandleCombatInput()
     {
+        if (_pl == null || _enemy == null) return;
         if (_inp.WasNumberPressed(1)) EjecutarAccion(PlayerAction.Attack);
         else if (_inp.WasNumberPressed(2)) EjecutarAccion(PlayerAction.HeavyAttack);
         else if (_inp.WasNumberPressed(3)) EjecutarAccion(PlayerAction.Defend);
-        else if (_inp.WasNumberPressed(4) && _pl != null && GameActions.HasUsablePotion(_pl)) EjecutarAccion(PlayerAction.UsePotion);
-        else if (_inp.WasNumberPressed(5)) EjecutarAccion(PlayerAction.Flee);
+        else if (_inp.WasNumberPressed(4) && _pl.SkillUsesRemaining > 0) EjecutarAccion(PlayerAction.ClassSkill);
+        else if (_inp.WasNumberPressed(5) && GameActions.HasUsablePotion(_pl)) EjecutarAccion(PlayerAction.UsePotion);
+        else if (_inp.WasNumberPressed(6) && GameActions.HasCombatItem(_pl, "bomb")) EjecutarItem("bomb");
+        else if (_inp.WasNumberPressed(7) && _pl.PoisonTurnsRemaining > 0 && GameActions.HasCombatItem(_pl, "antidote")) EjecutarItem("antidote");
+        else if (_inp.WasNumberPressed(8)) EjecutarAccion(PlayerAction.Flee);
     }
 
     private void HandleTravelInput()
@@ -281,12 +288,14 @@ public sealed class Game : IDisposable
     {
         for (int i = 0; i < ShopCatalog.Items.Length; i++)
             if (_inp.WasNumberPressed(i + 1)) { Comprar(i); return; }
+        if (_inp.WasVPressedThisFrame) { VenderPrimero(); return; }
         if (_inp.WasBPressedThisFrame) IrMain();
     }
 
     private void HandleInventoryInput()
     {
         if (_inp.WasUPressedThisFrame && (_pl != null && GameActions.HasUsablePotion(_pl))) { UsarPocion(); MostrarInventario(); }
+        else if (_inp.WasEPressedThisFrame && _pl != null) { Actions.EquipFirst(_ren, _pl); MostrarInventario(); }
         else if (_inp.WasPressedThisFrame)
         {
             if (_gs != null && _gs.IsInDungeon)
@@ -349,37 +358,56 @@ public sealed class Game : IDisposable
 
     private void HandleDungeonFloorInput()
     {
+        if (_gs == null) return;
+
+        int nextFloor = _gs.DungeonFloor + 1;
+        DungeonRoomType[] choices = nextFloor < GameConstants.DungeonFloorCount
+            ? GameActions.GetDungeonRoomChoices(_gs, nextFloor)
+            : Array.Empty<DungeonRoomType>();
+
         if (_inp.WasNumberPressed(1))
         {
-            // Continuar al siguiente piso / enfrentar jefe
-            if (_gs!.DungeonFloor >= GameConstants.DungeonFloorCount)
+            if (_gs.DungeonFloor >= GameConstants.DungeonFloorCount)
             {
-                // Jefe final
+                // Jefe final (partida cargada en el piso del jefe)
+                _gs.DungeonRoom = DungeonRoomType.Normal;
                 IniciarCombateDungeon();
+            }
+            else if (choices.Length > 0)
+            {
+                EmpezarSala(choices[0]);
             }
             else
             {
-                Actions.AdvanceDungeonFloor(_ren, _gs);
+                GameActions.AdvanceDungeonFloor(_gs);
+                _gs.DungeonRoom = DungeonRoomType.Normal;
                 IniciarCombateDungeon();
             }
         }
-        else if (_inp.WasNumberPressed(2) && _pl != null && GameActions.HasUsablePotion(_pl))
+        else if (_inp.WasNumberPressed(2) && choices.Length > 1)
+        {
+            EmpezarSala(choices[1]);
+        }
+        else if (_inp.WasNumberPressed(4) && _pl != null && GameActions.HasUsablePotion(_pl))
         {
             UsarPocion();
-            Menus.ShowDungeonFloorTransition(_ren, _gs!);
+            Menus.ShowDungeonFloorTransition(_ren, _gs);
         }
-        else if (_inp.WasNumberPressed(5))
+        else if (_inp.WasNumberPressed(8))
         {
-            // Huir de la mazmorra
-            _gs!.ResetDungeon();
-            _gs.CurrentLocationId = "village";
-            _loc = _gs.CurrentLocation;
-            _ren.SetLocation("village", _loc.Name, _loc.Description);
-            _ren.ClearMsgs();
-            _ren.AddMsg("Escapas de la mazmorra, cubierto de vergüenza...");
-            _ren.UpdateState(_gs.Player, null);
+            Actions.ExitDungeon(_ren, _gs, ref _loc);
             IrMain();
         }
+    }
+
+    /// <summary>Avanza al piso siguiente con la sala elegida y arranca el combate.</summary>
+    private void EmpezarSala(DungeonRoomType room)
+    {
+        if (_gs == null) return;
+        GameActions.AdvanceDungeonFloor(_gs);
+        string msg = GameActions.ChooseDungeonRoom(_gs, room);
+        IniciarCombateDungeon();
+        if (!string.IsNullOrEmpty(msg)) _ren.AddMsg(msg);
     }
 
     // ══════════════════════════════════════════════════
@@ -403,7 +431,7 @@ public sealed class Game : IDisposable
     }
 
     private void IniciarViaje() { _scr = Scr.Travel; Menus.ShowTravel(_ren, _gs); }
-    private void IrTienda() { _scr = Scr.Shop; Menus.ShowShop(_ren, _pl?.Gold ?? 0); }
+    private void IrTienda() { _scr = Scr.Shop; Menus.ShowShop(_ren, _pl?.Gold ?? 0, _pl); }
 
     private void EjecutarAccion(PlayerAction action)
     {
@@ -411,7 +439,7 @@ public sealed class Game : IDisposable
 
         if (action == PlayerAction.Flee)
         {
-            bool victoria = Actions.ExecuteAction(_ren, _gs!, ref _enemy, _combat, action);
+            Actions.ExecuteAction(_ren, _gs!, ref _enemy, _combat, action);
             _enemy = null;
             _ren.ClearEnemy();
             if (_gs!.IsInDungeon)
@@ -419,6 +447,7 @@ public sealed class Game : IDisposable
                 // Huir de combate en mazmorra = perder progreso
                 _gs.ResetDungeon();
                 _gs.CurrentLocationId = "village";
+                _gs.Player.ClearStatusEffects();
                 _loc = _gs.CurrentLocation;
                 _ren.SetLocation("village", _loc.Name, _loc.Description);
                 _ren.AddMsg("Has huido de la mazmorra. Progreso perdido.");
@@ -434,6 +463,7 @@ public sealed class Game : IDisposable
         if (action == PlayerAction.UsePotion)
         {
             Actions.ExecuteAction(_ren, _gs!, ref _enemy, _combat, action);
+            _sfx.Play("heal");
             _ren.ClearMenu();
             Menus.ShowCombat(_ren, _enemy);
             return;
@@ -445,23 +475,58 @@ public sealed class Game : IDisposable
             // Victoria — el enemigo tiene 0 HP pero el objeto sigue existiendo
             _scr = Scr.CombatResult;
             _stimer = 0;
+            _sfx.Play("victory");
         }
         else if (!_pl.IsAlive)
         {
             _scr = Scr.GameOver;
             _stimer = 0;
             _ren.ResetGameOver();
+            _sfx.Play("defeat");
         }
         else
         {
             _scr = Scr.CombatAnim;
             _stimer = 0;
+            _sfx.Play(action == PlayerAction.ClassSkill ? "hit" : "attack");
         }
     }
 
-    private void Curar() { if (_pl == null) return; Actions.Heal(_ren, _pl); }
-    private void Comprar(int idx) { if (_pl == null) return; Actions.BuyItem(_ren, _pl, idx); Menus.ShowShop(_ren, _pl.Gold); }
-    private void UsarPocion() { if (_pl == null) return; Actions.UsePotion(_ren, _pl); }
+    /// <summary>Usa una bomba o un antídoto durante el combate.</summary>
+    private void EjecutarItem(string itemId)
+    {
+        if (_pl == null || _enemy == null) return;
+        if (!GameActions.HasCombatItem(_pl, itemId)) return;
+
+        bool victory = Actions.UseCombatItem(_ren, _gs!, ref _enemy, itemId);
+        if (victory)
+        {
+            _scr = Scr.CombatResult;
+            _stimer = 0;
+            _sfx.Play("victory");
+        }
+        else
+        {
+            _sfx.Play(itemId == "bomb" ? "hit" : "heal");
+        }
+    }
+
+    private void Curar() { if (_pl == null) return; Actions.Heal(_ren, _pl); _sfx.Play("heal"); }
+    private void Comprar(int idx)
+    {
+        if (_pl == null) return;
+        bool ok = Actions.BuyItem(_ren, _pl, idx);
+        Menus.ShowShop(_ren, _pl.Gold, _pl);
+        if (ok) _sfx.Play("coin");
+    }
+    private void VenderPrimero()
+    {
+        if (_pl == null || _pl.Inventory.Count == 0) return;
+        bool ok = Actions.SellItem(_ren, _pl, 0);
+        Menus.ShowShop(_ren, _pl.Gold, _pl);
+        if (ok) _sfx.Play("coin");
+    }
+    private void UsarPocion() { if (_pl == null) return; Actions.UsePotion(_ren, _pl); _sfx.Play("heal"); }
 
     private void MostrarInventario()
     {
@@ -490,14 +555,14 @@ public sealed class Game : IDisposable
     {
         var saves = _saveManager.ListSaves();
         _saveSlots = saves.Count > 0
-            ? saves.Select((s, i) => $"[{i + 1}] {s.PlayerInfo}  ({s.LastSavedAt:yyyy-MM-dd HH:mm})").ToArray()
+            ? saves.Select((s, i) => "[" + (i + 1) + "] " + s.PlayerInfo + "  (" + s.LastSavedAt.ToString("yyyy-MM-dd HH:mm") + ")").ToArray()
             : ["(No hay partidas guardadas)"];
     }
 
     private void EjecutarGuardado(int index)
     {
         if (_gs == null) return;
-        var slotName = $"slot_{index + 1}";
+        var slotName = "slot_" + (index + 1);
         _saveManager.Save(_gs, slotName);
         _saveMsg = "Partida guardada correctamente.";
         CargarSlotsGuardado();
@@ -506,7 +571,7 @@ public sealed class Game : IDisposable
 
     private void EjecutarCarga(int index)
     {
-        var slotName = $"slot_{index + 1}";
+        var slotName = "slot_" + (index + 1);
         GameState? loaded = null;
         try
         {
@@ -532,5 +597,9 @@ public sealed class Game : IDisposable
         IrMain();
     }
 
-    public void Dispose() => _ren.Dispose();
+    public void Dispose()
+    {
+        _sfx.Dispose();
+        _ren.Dispose();
+    }
 }

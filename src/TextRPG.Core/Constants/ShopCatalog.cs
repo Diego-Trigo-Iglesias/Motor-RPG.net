@@ -13,6 +13,8 @@ public static class ShopCatalog
     [
         ItemCatalog.PotionSmall,
         ItemCatalog.PotionLarge,
+        ItemCatalog.Antidote,
+        ItemCatalog.Bomb,
         ItemCatalog.AmuletOfStrength,
         ItemCatalog.LightArmor,
         ItemCatalog.IronSword,
@@ -25,7 +27,7 @@ public static class ShopCatalog
         for (int i = 0; i < Items.Length; i++)
         {
             var item = Items[i];
-            result[i] = $"[{i + 1}] {item.Name} ({item.Price} oro) {item.ToStatString()}";
+            result[i] = "[" + (i + 1) + "] " + item.Name + " (" + item.Price + " oro) " + item.ToStatString();
         }
         result[Items.Length] = "[B] Salir";
         return result;
@@ -36,6 +38,6 @@ public static class ShopCatalog
     {
         if (index < 1 || index > Items.Length) return "";
         var item = Items[index - 1];
-        return $"[{index}] {item.Name} ({item.Price} oro) {item.ToStatString()}";
+        return "[" + index + "] " + item.Name + " (" + item.Price + " oro) " + item.ToStatString();
     }
 }

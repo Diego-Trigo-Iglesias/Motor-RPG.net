@@ -23,6 +23,7 @@ public static class Actions
         r.SetLocation(gs.CurrentLocationId, loc.Name, loc.Description);
         r.AddMsg("Bienvenido, " + (gs.Player.Name) + "! Tu aventura comienza...");
         r.AddMsg("Te encuentras en la " + loc.Name + ".");
+        r.AddMsg("Semilla de la partida: " + gs.Seed + ".");
         r.ShowGame();
         Menus.ShowMain(r, gs.Player, loc);
     }
@@ -39,7 +40,7 @@ public static class Actions
         Menus.ShowCombat(r, enemy);
     }
 
-    /// <summary>Inicia combate de MAZMORRA. El enemigo viene dado por el piso actual.</summary>
+    /// <summary>Inicia combate de MAZMORRA. El enemigo viene dado por el piso y la sala actuales.</summary>
     public static void StartDungeonCombat(GameRenderer r, GameState gs, ref Enemy? enemy, CombatEngine combat)
     {
         enemy = GameActions.CreateDungeonEnemy(gs);
@@ -48,13 +49,16 @@ public static class Actions
         r.ClearMsgs();
         r.UpdateState(gs.Player, enemy);
         r.AddMsg("PISO " + gs.DungeonFloor + " — " + GameActions.GetDungeonFloorName(gs.DungeonFloor));
+        r.AddMsg("Antorcha: " + gs.DungeonTorch + "/" + GameConstants.MaxTorch + " · Sala: " + GameActions.GetRoomName(gs.DungeonRoom));
+        if (gs.Player.IsInDarkness)
+            r.AddMsg("La antorcha se ha apagado: luchas a oscuras (-25% de daño).");
         r.AddMsg("Un " + enemy.Name + " bloquea tu camino!");
         if (enemy.Behavior != EnemyBehavior.Normal)
             r.AddMsg("⚠ " + GetBehaviorDescription(enemy.Behavior) + " ⚠");
         Menus.ShowCombat(r, enemy);
     }
 
-    /// <summary>Ejecuta una acción de combate (ataque normal, fuerte, defensa, poción).</summary>
+    /// <summary>Ejecuta una acción de combate (ataque normal, fuerte, defensa, habilidad, poción).</summary>
     public static bool ExecuteAction(GameRenderer r, GameState gs, ref Enemy? enemy, CombatEngine combat, PlayerAction action)
     {
         if (gs.Player == null || enemy == null) return false;
@@ -88,6 +92,7 @@ public static class Actions
         {
             PlayerAction.HeavyAttack => "Ataque Fuerte",
             PlayerAction.Defend => "Defensa",
+            PlayerAction.ClassSkill when round.WasClassSkill => round.SkillName,
             _ => "Ataque"
         };
 
@@ -97,11 +102,13 @@ public static class Actions
 
         // Daño de veneno
         if (round.PoisonDamage > 0)
-            r.AddMsg($"El veneno te hace {round.PoisonDamage} de daño. ({gs.Player.PoisonTurnsRemaining} turnos restantes)");
+            r.AddMsg("El veneno te hace " + round.PoisonDamage + " de daño. (" + gs.Player.PoisonTurnsRemaining + " turnos restantes)");
 
         // Resultado del ataque del jugador
         if (round.EnemyDodged)
             r.AddMsg(enemy.Name + " esquiva tu " + actionName + "!");
+        else if (round.IgnoredShield)
+            r.AddMsg((round.IsCritical ? "¡GOLPE CRÍTICO! " : "") + actionName + " perfora la defensa: " + round.PlayerDamage + " de daño a " + enemy.Name + ".");
         else if (round.ShieldActive)
             r.AddMsg(actionName + " golpea el escudo! Daño reducido: " + round.PlayerDamage);
         else if (round.IsCritical)
@@ -110,7 +117,11 @@ public static class Actions
             r.AddMsg(actionName + " causa " + round.PlayerDamage + " de daño a " + enemy.Name + ".");
 
         // Contraataque del enemigo (si sigue vivo)
-        if (enemy.IsAlive && !round.PlayerDodged && round.EnemyDamage > 0)
+        if (enemy.IsAlive && round.EnemyStunned)
+        {
+            r.AddMsg(enemy.Name + " queda aturdido y pierde su turno.");
+        }
+        else if (enemy.IsAlive && !round.PlayerDodged && round.EnemyDamage > 0)
         {
             string hitDesc = round.PlayerDefended ? " (mitigado por defensa)" : "";
             r.AddMsg(enemy.Name + " te golpea por " + round.EnemyDamage + hitDesc + ".");
@@ -127,23 +138,7 @@ public static class Actions
         //  Verificar resultados 
         if (!enemy.IsAlive)
         {
-            var reward = GameActions.ResolveVictory(gs, enemy);
-
-            r.AddMsg("");
-            r.AddMsg("╔══ ¡VICTORIA! ══╗");
-            r.AddMsg("+" + reward.ExpGained + " EXP  +" + reward.GoldGained + " Oro");
-
-            // Bonus por estar en mazmorra
-            if (gs.IsInDungeon && gs.DungeonFloor == GameConstants.DungeonFloorCount)
-            {
-                r.AddMsg("╔══ ¡DERROTASTE AL DRAGÓN ANCESTRAL! ══╗");
-            }
-
-            if (reward.LevelsGained > 0)
-                r.AddMsg("¡SUBISTE AL NIVEL " + gs.Player.Level + "!");
-            r.PlayVictory();
-            r.UpdateState(gs.Player, null);
-            r.ClearMenu();
+            AnnounceVictory(r, gs, enemy);
             return true;
         }
 
@@ -157,6 +152,53 @@ public static class Actions
         r.ClearMenu();
         Menus.ShowCombat(r, enemy);
         return false;
+    }
+
+    /// <summary>Usa un objeto de combate (bomba o antídoto). Devuelve true si el enemigo cae.</summary>
+    public static bool UseCombatItem(GameRenderer r, GameState gs, ref Enemy? enemy, string itemId)
+    {
+        if (gs.Player == null || enemy == null) return false;
+
+        var result = GameActions.UseCombatItem(gs.Player, enemy, itemId);
+        r.AddMsg(result.Message);
+        if (!result.Used) return false;
+
+        r.UpdateState(gs.Player, enemy);
+        if (!enemy.IsAlive)
+        {
+            AnnounceVictory(r, gs, enemy);
+            return true;
+        }
+
+        r.ClearMenu();
+        Menus.ShowCombat(r, enemy);
+        return false;
+    }
+
+    private static void AnnounceVictory(GameRenderer r, GameState gs, Enemy enemy)
+    {
+        var reward = GameActions.ResolveVictory(gs, enemy);
+
+        r.AddMsg("");
+        r.AddMsg("╔══ ¡VICTORIA! ══╗");
+        r.AddMsg("+" + reward.ExpGained + " EXP  +" + reward.GoldGained + " Oro");
+        if (reward.Loot != null)
+            r.AddMsg("Botín: " + reward.Loot.Name + " (añadido al inventario)");
+        if (reward.QuestsCompleted != null)
+            foreach (var quest in reward.QuestsCompleted)
+                r.AddMsg("¡Misión completada! " + quest.Name + ": " + quest.Description);
+
+        // Bonus por estar en mazmorra
+        if (gs.IsInDungeon && gs.DungeonFloor == GameConstants.DungeonFloorCount)
+        {
+            r.AddMsg("╔══ ¡DERROTASTE AL DRAGÓN ANCESTRAL! ══╗");
+        }
+
+        if (reward.LevelsGained > 0)
+            r.AddMsg("¡SUBISTE AL NIVEL " + gs.Player.Level + "!");
+        r.PlayVictory();
+        r.UpdateState(gs.Player, null);
+        r.ClearMenu();
     }
 
     public static void TravelTo(GameRenderer r, ref GameState gs, ref Location loc, string destId)
@@ -196,6 +238,30 @@ public static class Actions
         return result.Success;
     }
 
+    /// <summary>Vende un objeto del inventario (mitad de precio).</summary>
+    public static bool SellItem(GameRenderer r, Player p, int index)
+    {
+        var result = GameActions.SellItem(p, index);
+        r.AddMsg(result.Message);
+        r.UpdateState(p, null);
+        return result.Success;
+    }
+
+    /// <summary>Equipa el primer objeto equipable del inventario.</summary>
+    public static bool EquipFirst(GameRenderer r, Player p)
+    {
+        int index = p.Inventory.FindIndex(i => Player.SlotFor(i.Type) != EquipmentSlot.None);
+        if (index < 0)
+        {
+            r.AddMsg("No hay nada que equipar en el inventario.");
+            return false;
+        }
+        var result = GameActions.EquipFromInventory(p, index);
+        r.AddMsg(result.Message);
+        r.UpdateState(p, null);
+        return result.Success;
+    }
+
     // ══════════════════════════════════════════════════
     //   ACCIONES DE MAZMORRA
     // ══════════════════════════════════════════════════
@@ -208,14 +274,14 @@ public static class Actions
         r.AddMsg("║   TE ADENTRAS EN LA MAZMORRA  ║");
         r.AddMsg("║   No hay vuelta atrás...       ║");
         r.AddMsg("╚═══════════════════════════════╝");
-        r.AddMsg("");
+        r.AddMsg("Antorcha inicial: " + gs.DungeonTorch + "/" + GameConstants.MaxTorch);
         r.PlayTravel("village", "dungeon");
         r.UpdateState(gs.Player, null);
     }
 
     public static void AdvanceDungeonFloor(GameRenderer r, GameState gs)
     {
-        bool hasNext = GameActions.AdvanceDungeonFloor(gs);
+        GameActions.AdvanceDungeonFloor(gs);
         r.ClearMsgs();
         r.AddMsg("Bajando al PISO " + gs.DungeonFloor + "...");
         r.AddMsg(GameActions.GetDungeonFloorName(gs.DungeonFloor));
@@ -246,7 +312,7 @@ public static class Actions
     /// <summary>Maneja la victoria sobre el jefe final.</summary>
     public static void WinGame(GameRenderer r, GameState gs)
     {
-        GameActions.SetVictory(gs);
+        var quests = GameActions.SetVictory(gs);
         r.ClearMsgs();
         r.AddMsg("╔══════════════════════════════════════╗");
         r.AddMsg("║   HAS VENCIDO AL DRAGÓN ANCESTRAL!   ║");
@@ -258,6 +324,9 @@ public static class Actions
         r.AddMsg("  Batallas libradas: " + gs.TotalBattles);
         r.AddMsg("  Victorias: " + gs.TotalVictories);
         r.AddMsg("  Clase: " + gs.Player.Class);
+        r.AddMsg("  Semilla: " + gs.Seed);
+        foreach (var quest in quests)
+            r.AddMsg("  ¡Misión completada! " + quest.Name);
         r.AddMsg("");
         r.AddMsg("¡Gracias por jugar TextRPG!");
         r.ClearMenu();

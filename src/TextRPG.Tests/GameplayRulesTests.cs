@@ -100,9 +100,10 @@ public sealed class GameplayRulesTests
         Assert.Equal(1, reward.LevelsGained);
         Assert.Equal(2, gs.Player.Level);
         Assert.Equal(30, reward.GoldGained);
-        Assert.Equal(GameConstants.StartingGold + 30, gs.Player.Gold);
+        Assert.Equal(GameConstants.StartingGold + 30 + QuestCatalog.FirstBlood.GoldReward, gs.Player.Gold);
         Assert.Equal(1, gs.TotalVictories);
         Assert.Equal(0, gs.Player.PoisonTurnsRemaining);
+        Assert.Contains("first_blood", gs.Player.CompletedQuests);
     }
 
     [Fact]
