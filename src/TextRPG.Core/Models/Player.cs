@@ -48,6 +48,13 @@ public class Player
     public int TotalAttack => Attack + (EquippedWeapon?.AttackBonus ?? 0) + (EquippedAmulet?.AttackBonus ?? 0);
     public int TotalDefense => Defense + (EquippedArmor?.DefenseBonus ?? 0);
 
+    //  Pasivas de clase  
+    /// <summary>Probabilidad de golpe crítico (0-100): base + bonus del Mago.</summary>
+    public int CritChance => GameConstants.CritChance + (Class == CharacterClass.Mage ? GameConstants.MageCritBonus : 0);
+
+    /// <summary>Probabilidad de esquivar un ataque (0-100): base + bonus del Pícaro.</summary>
+    public int EvasionChance => GameConstants.PlayerEvasionChance + (Class == CharacterClass.Rogue ? GameConstants.RogueEvasionBonus : 0);
+
     public static EquipmentSlot SlotFor(ItemType type) => type switch
     {
         ItemType.Weapon => EquipmentSlot.Weapon,
