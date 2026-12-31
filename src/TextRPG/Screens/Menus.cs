@@ -28,9 +28,9 @@ public static class Menus
     {
         r.ClearMsgs();
         r.AddMsg("Elige tu clase:");
-        r.AddMsg("[1] Guerrero - Tanque y resistencia");
-        r.AddMsg("[2] Mago - Alto daño, frágil");
-        r.AddMsg("[3] Pícaro - Equilibrado, evasión");
+        r.AddMsg("[1] Guerrero - Tanque y resistencia · Embestida (aturde)");
+        r.AddMsg("[2] Mago - Alto daño, frágil · Misil arcano (ignora escudo)");
+        r.AddMsg("[3] Pícaro - Equilibrado, evasión · Puñalada trapera (crítico)");
     }
 
     public static void ShowMain(GameRenderer r, Player? p, Location? loc)
@@ -41,22 +41,26 @@ public static class Menus
         if (loc?.HasEnemies ?? false) opts.Add("[1] Explorar (buscar enemigos)");
         opts.Add("[2] Viajar a otro lugar");
         if (loc?.HasShop ?? false) opts.Add("[3] Tienda");
-        if (loc?.HasHealer ?? false) opts.Add($"[4] Curandero ({GameConstants.HealCost} oro)");
+        if (loc?.HasHealer ?? false) opts.Add("[4] Curandero (" + GameConstants.HealCost + " oro)");
         opts.Add("[5] Inventario y stats");
         if (p != null && GameActions.HasUsablePotion(p))
-            opts.Add($"[6] Usar poción ({GameActions.PotionCount(p)} en inventario)");
+            opts.Add("[6] Usar poción (" + GameActions.PotionCount(p) + " en inventario)");
         opts.Add("[S] Guardar partida");
         opts.Add("[L] Cargar partida");
         r.SetMenu(opts.ToArray());
     }
 
-    /// <summary>Menú de combate con acciones tácticas. Muestra el comportamiento del enemigo.</summary>
+    /// <summary>Menú de combate con acciones tácticas, habilidad de clase y objetos.</summary>
     public static void ShowCombat(GameRenderer r, Enemy? enemy = null)
     {
         // El registro no se limpia aquí: conserva el resultado de la ronda anterior.
         r.AddMsg("Ronda " + (r.CombatRound + 1) + " — ¿Qué haces?");
         if (enemy != null)
-            r.AddMsg($"{enemy.Name}: {Math.Max(0, enemy.CurrentHp)}/{enemy.MaxHp} HP · Intención: {enemy.IntentText}");
+            r.AddMsg(enemy.Name + ": " + Math.Max(0, enemy.CurrentHp) + "/" + enemy.MaxHp + " HP · Intención: " + enemy.IntentText);
+
+        var player = r.GetPlayer();
+        if (player != null && player.IsInDarkness)
+            r.AddMsg("Antorcha apagada: luchas a oscuras (-25% de daño).");
         r.AddMsg("");
 
         var opts = new System.Collections.Generic.List<string>
@@ -66,11 +70,15 @@ public static class Menus
             "[3] Defender (-50% daño recibido, -50% daño infligido)",
         };
 
-        var playerForPotion = r.GetPlayer();
-        if (enemy != null && playerForPotion != null && GameActions.HasUsablePotion(playerForPotion))
-            opts.Add($"[4] Usar poción ({GameActions.PotionCount(playerForPotion)} disp.)");
-
-        opts.Add("[5] Huir");
+        if (player != null && player.SkillUsesRemaining > 0)
+            opts.Add("[4] " + player.SkillName + " (" + player.SkillDescription + ")");
+        if (player != null && GameActions.HasUsablePotion(player))
+            opts.Add("[5] Usar poción (" + GameActions.PotionCount(player) + " disp.)");
+        if (player != null && GameActions.HasCombatItem(player, "bomb"))
+            opts.Add("[6] Lanzar bomba (" + GameActions.ItemCount(player, "bomb") + " disp.)");
+        if (player != null && player.PoisonTurnsRemaining > 0 && GameActions.HasCombatItem(player, "antidote"))
+            opts.Add("[7] Antídoto (cura el veneno)");
+        opts.Add("[8] Huir");
 
         r.SetMenu(opts.ToArray());
     }
@@ -91,11 +99,18 @@ public static class Menus
         r.SetMenu(opts.ToArray());
     }
 
-    public static void ShowShop(GameRenderer r, int gold)
+    public static void ShowShop(GameRenderer r, int gold, Player? p = null)
     {
         r.ClearMsgs();
         r.AddMsg("TIENDA — Oro: " + gold);
         r.AddMsg("");
+        if (p != null && p.Inventory.Count > 0)
+        {
+            var item = p.Inventory[0];
+            int price = Math.Max(1, (int)(item.Price * GameConstants.SellPriceFraction));
+            r.AddMsg("[V] Vender " + item.Name + " (+" + price + " oro)");
+            r.AddMsg("");
+        }
         r.SetMenu(ShopCatalog.MenuOptions());
     }
 
@@ -107,13 +122,18 @@ public static class Menus
         r.AddMsg("HP: " + p.CurrentHp + "/" + p.MaxHp);
         r.AddMsg("ATK: " + p.TotalAttack + " (base " + p.Attack + ") | DEF: " + p.TotalDefense + " (base " + p.Defense + ")");
         r.AddMsg("Oro: " + p.Gold + " | EXP: " + p.Experience + "/" + p.ExperienceToNextLevel);
-        if (gs != null) r.AddMsg("Victorias: " + gs.TotalVictories + "/" + gs.TotalBattles);
+        r.AddMsg("Habilidad: " + p.SkillName + " (" + p.SkillUsesRemaining + " uso por combate)");
+        if (gs != null)
+        {
+            r.AddMsg("Victorias: " + gs.TotalVictories + "/" + gs.TotalBattles + " | Semilla: " + gs.Seed + (gs.IsDailyChallenge ? " (reto diario)" : ""));
+            r.AddMsg("Misiones completadas: " + p.CompletedQuests.Count + "/" + QuestCatalog.All.Length);
+        }
 
         // Estado de mazmorra
         if (gs != null && gs.HasWon)
             r.AddMsg("[VERDE] ¡HAS COMPLETADO EL JUEGO! [/]");
         else if (gs != null && gs.IsInDungeon)
-            r.AddMsg("[ROJO] EN MAZMORRA — Piso " + gs.DungeonFloor + " [/]");
+            r.AddMsg("[ROJO] EN MAZMORRA — Piso " + gs.DungeonFloor + " | Antorcha: " + gs.DungeonTorch + "/" + GameConstants.MaxTorch + " | Sala: " + GameActions.GetRoomName(gs.DungeonRoom) + " [/]");
 
         // Equipado
         var eq = p.GetEquippedItems();
@@ -130,8 +150,18 @@ public static class Menus
                 r.AddMsg(" * " + item.ToDetailString());
         }
         r.AddMsg("");
-        if (GameActions.HasUsablePotion(p))
+        r.AddMsg("Misiones:");
+        foreach (var quest in QuestCatalog.All)
+            r.AddMsg((p.CompletedQuests.Contains(quest.Id) ? " ✓ " : " ○ ") + quest.Name + " — " + quest.Description);
+        r.AddMsg("");
+
+        bool hasEquippable = p.Inventory.Any(i => Player.SlotFor(i.Type) != EquipmentSlot.None);
+        if (GameActions.HasUsablePotion(p) && hasEquippable)
+            r.AddMsg("[U] Usar poción  [E] Equipar objeto  [ENTER] Volver");
+        else if (GameActions.HasUsablePotion(p))
             r.AddMsg("[U] Usar poción  [ENTER] Volver");
+        else if (hasEquippable)
+            r.AddMsg("[E] Equipar objeto  [ENTER] Volver");
         else
             r.AddMsg("[ENTER] Volver");
         r.ClearMenu();
@@ -170,6 +200,11 @@ public static class Menus
         r.AddMsg("  MAZMORRA PROFUNDA");
         r.AddMsg("  " + GameConstants.DungeonFloorCount + " pisos de oscuridad y muerte.");
         r.AddMsg("");
+        r.AddMsg("  Antorcha inicial: " + GameConstants.MaxTorch + ".");
+        r.AddMsg("  Cada combate gasta " + GameConstants.TorchPerCombat + " y cada piso " + GameConstants.TorchPerFloor + ".");
+        r.AddMsg("  Si se apaga, luchas a oscuras (-25% de daño).");
+        r.AddMsg("  Las salas de descanso recuperan HP y antorcha.");
+        r.AddMsg("");
         r.AddMsg("  ⚠  ADVERTENCIA  ⚠");
         r.AddMsg("  Una vez dentro, NO podrás salir");
         r.AddMsg("  hasta vencer o morir.");
@@ -179,7 +214,7 @@ public static class Menus
         r.SetMenu(["[1] Entrar a la mazmorra", "[2] Volver a prepararme"]);
     }
 
-    /// <summary>Menú entre pisos de la mazmorra. Muestra recursos actuales.</summary>
+    /// <summary>Menú entre pisos: muestra recursos y las salas disponibles para el siguiente piso.</summary>
     public static void ShowDungeonFloorTransition(GameRenderer r, GameState gs)
     {
         var p = gs.Player;
@@ -189,28 +224,47 @@ public static class Menus
         r.AddMsg("Estado actual:");
         r.AddMsg("  HP: " + p.CurrentHp + "/" + p.MaxHp);
         r.AddMsg("  Pociones: " + GameActions.PotionCount(p));
+        r.AddMsg("  Antorcha: " + gs.DungeonTorch + "/" + GameConstants.MaxTorch);
         r.AddMsg("  Oro: " + p.Gold);
         r.AddMsg("");
+
+        int nextFloor = gs.DungeonFloor + 1;
 
         if (gs.DungeonFloor >= GameConstants.DungeonFloorCount)
         {
             r.AddMsg("╔══ LLEGASTE AL JEFE FINAL ══╗");
             r.AddMsg("El Dragón Ancestral te espera...");
-            r.SetMenu(["[1] Enfrentar al Dragón"]);
+            var bossOpts = new System.Collections.Generic.List<string> { "[1] Enfrentar al Dragón" };
+            if (GameActions.HasUsablePotion(p))
+                bossOpts.Add("[4] Usar poción (" + GameActions.PotionCount(p) + " disp.)");
+            bossOpts.Add("[8] Huir de la mazmorra (pierdes progreso)");
+            r.SetMenu(bossOpts.ToArray());
+            return;
         }
-        else
-        {
-            r.AddMsg("Próximo: PISO " + (gs.DungeonFloor + 1));
-            var potionCount = GameActions.PotionCount(p);
-            if (p.CurrentHp < p.MaxHp / 2)
-                r.AddMsg("[AMARILLO]⚠ Tu HP está bajo. Considera prepararte.[/]");
 
-            var opts = new System.Collections.Generic.List<string> { "[1] Continuar al siguiente piso" };
-            if (potionCount > 0)
-                opts.Add($"[2] Usar poción ({potionCount} disp.)");
-            opts.Add("[5] Huir de la mazmorra (pierdes progreso)");
-            r.SetMenu(opts.ToArray());
+        if (nextFloor >= GameConstants.DungeonFloorCount)
+        {
+            r.AddMsg("╔══ LLEGASTE AL JEFE FINAL ══╗");
+            r.AddMsg("El Dragón Ancestral te espera en el piso " + GameConstants.DungeonFloorCount + "...");
+            var bossOpts = new System.Collections.Generic.List<string> { "[1] Bajar al Trono del Dragón" };
+            if (GameActions.HasUsablePotion(p))
+                bossOpts.Add("[4] Usar poción (" + GameActions.PotionCount(p) + " disp.)");
+            bossOpts.Add("[8] Huir de la mazmorra (pierdes progreso)");
+            r.SetMenu(bossOpts.ToArray());
+            return;
         }
+
+        r.AddMsg("Próximo: PISO " + nextFloor + " — elige sala:");
+        var choices = GameActions.GetDungeonRoomChoices(gs, nextFloor);
+        var opts = new System.Collections.Generic.List<string>();
+        for (int i = 0; i < choices.Length; i++)
+            opts.Add("[" + (i + 1) + "] " + GameActions.GetRoomName(choices[i]) + " — " + GameActions.GetRoomDescription(choices[i]));
+        if (GameActions.HasUsablePotion(p))
+            opts.Add("[4] Usar poción (" + GameActions.PotionCount(p) + " disp.)");
+        opts.Add("[8] Huir de la mazmorra (pierdes progreso)");
+        if (p.CurrentHp < p.MaxHp / 2)
+            r.AddMsg("[AMARILLO]⚠ Tu HP está bajo. Considera prepararte.[/]");
+        r.SetMenu(opts.ToArray());
     }
 
     public static void ShowVictory(GameRenderer r, GameState gs)
@@ -227,9 +281,10 @@ public static class Menus
         r.AddMsg("  Estadísticas finales:");
         r.AddMsg("  • Nivel: " + gs.Player.Level);
         r.AddMsg("  • Clase: " + gs.Player.Class);
-        r.AddMsg("  • Batallas: " + gs.TotalBattles);
-        r.AddMsg("  • Victorias: " + gs.TotalVictories);
+        r.AddMsg("  • Batallas: " + gs.TotalBattles + " | Victorias: " + gs.TotalVictories);
         r.AddMsg("  • Oro acumulado: " + gs.Player.Gold);
+        r.AddMsg("  • Misiones completadas: " + gs.Player.CompletedQuests.Count + "/" + QuestCatalog.All.Length);
+        r.AddMsg("  • Semilla: " + gs.Seed);
         r.AddMsg("");
         r.AddMsg("[GRACIAS POR JUGAR!]");
         r.AddMsg("");

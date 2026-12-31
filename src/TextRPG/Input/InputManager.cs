@@ -18,6 +18,9 @@ public sealed class InputManager
     public bool WasSPressedThisFrame { get; private set; }
     public bool WasLPressedThisFrame { get; private set; }
     public bool WasUPressedThisFrame { get; private set; }
+    public bool WasEPressedThisFrame { get; private set; }
+    public bool WasVPressedThisFrame { get; private set; }
+    public bool WasMPressedThisFrame { get; private set; }
     private readonly bool[] _nums = new bool[9];
 
     public void Update()
@@ -27,6 +30,9 @@ public sealed class InputManager
         WasSPressedThisFrame = IsKeyPressed(KeyboardKey.S);
         WasLPressedThisFrame = IsKeyPressed(KeyboardKey.L);
         WasUPressedThisFrame = IsKeyPressed(KeyboardKey.U);
+        WasEPressedThisFrame = IsKeyPressed(KeyboardKey.E);
+        WasVPressedThisFrame = IsKeyPressed(KeyboardKey.V);
+        WasMPressedThisFrame = IsKeyPressed(KeyboardKey.M);
         for (int i = 0; i < 9; i++)
             _nums[i] = IsKeyPressed((KeyboardKey)((int)KeyboardKey.One + i));
     }
