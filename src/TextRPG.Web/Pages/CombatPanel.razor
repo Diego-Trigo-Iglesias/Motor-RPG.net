@@ -16,6 +16,14 @@
                 }
             </div>
 
+            @* Intención del enemigo: se muestra antes de elegir acción *@
+            @if (Enemy != null)
+            {
+                <div class="intent-line @(Enemy.Behavior == EnemyBehavior.Boss ? "intent-boss" : "")">
+                    <span class="intent-label">Intención:</span> @Enemy.IntentText
+                </div>
+            }
+
             @* Acciones tácticas *@
             <div class="combat-actions">
                 <button class="menu-btn fight-btn" @onclick="async () => await OnAttack.InvokeAsync()">
@@ -24,7 +32,7 @@
                 </button>
                 <button class="menu-btn heavy-btn" @onclick="async () => await OnHeavyAttack.InvokeAsync()">
                     <span class="action-key">[2]</span> Ataque fuerte
-                    <span class="action-desc">1.5× daño, recibes contraataque</span>
+                    <span class="action-desc">1.5× daño, no puedes esquivar</span>
                 </button>
                 <button class="menu-btn defend-btn" @onclick="async () => await OnDefend.InvokeAsync()">
                     <span class="action-key">[3]</span> Defender
@@ -68,7 +76,11 @@ else if (Mode == CombatMode.Defeat)
     <div class="menu-overlay">
         <div class="menu-box">
             <div class="menu-title defeat-text">Derrota...</div>
-            <button class="menu-btn" @onclick="async () => await OnRestart.InvokeAsync()">[Enter] Volver al inicio</button>
+            @if (!string.IsNullOrEmpty(Summary))
+            {
+                <div class="defeat-summary">@Summary</div>
+            }
+            <button class="menu-btn" @onclick="async () => await OnRestart.InvokeAsync()">[Enter] Volver a la aldea</button>
         </div>
     </div>
 }
@@ -79,6 +91,7 @@ else if (Mode == CombatMode.Defeat)
     [Parameter] public CombatMode Mode { get; set; }
     [Parameter] public Player? Player { get; set; }
     [Parameter] public Enemy? Enemy { get; set; }
+    [Parameter] public string? Summary { get; set; }
     [Parameter] public EventCallback OnAttack { get; set; }
     [Parameter] public EventCallback OnHeavyAttack { get; set; }
     [Parameter] public EventCallback OnDefend { get; set; }

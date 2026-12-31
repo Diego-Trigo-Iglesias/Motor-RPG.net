@@ -316,24 +316,13 @@ public sealed class Game : IDisposable
     {
         if (_stimer > GameConstants.GameOverDuration && _inp.WasPressedThisFrame)
         {
-            if (_gs != null && _gs.IsInDungeon)
-            {
-                // Morir en la mazmorra = perder progreso y volver a la aldea
-                _gs.ResetDungeon();
-                _gs.CurrentLocationId = "village";
-                _loc = _gs.CurrentLocation;
-                _ren.SetLocation(_gs.CurrentLocationId, _loc.Name, _loc.Description);
-                _ren.AddMsg("Has muerto en la mazmorra... Tu progreso se ha perdido.");
-                _ren.UpdateState(_gs.Player, null);
-                IrMain();
-            }
-            else
-            {
-                _gs = null;
-                _scr = Scr.Title;
-                Menus.ShowTitle(_ren);
-                _ren.ShowTitle();
-            }
+            if (_gs == null) return;
+
+            // Morir nunca deja la partida bloqueada: el héroe despierta en la aldea con parte
+            // de su oro perdido (GameActions.ResolveDefeat, compartido con la versión web).
+            string msg = Actions.HandleDefeat(_ren, _gs, ref _loc!);
+            IrMain();
+            _ren.AddMsg(msg);
         }
     }
 

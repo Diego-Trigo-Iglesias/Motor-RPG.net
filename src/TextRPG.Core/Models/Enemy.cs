@@ -1,3 +1,4 @@
+using TextRPG.Core.Constants;
 using TextRPG.Core.Rendering;
 
 namespace TextRPG.Core.Models;
@@ -49,6 +50,22 @@ public class Enemy
 
     public bool IsAlive => CurrentHp > 0;
 
+    /// <summary>Qué hará el enemigo en la próxima ronda. Permite al jugador anticiparse y decidir.</summary>
+    public string IntentText => Behavior switch
+    {
+        EnemyBehavior.Boss => BossChargeCounter == 0
+            ? "¡Aliento de dragón! Ataque masivo (×3)"
+            : "Cargando aliento (daño reducido a la mitad)",
+        EnemyBehavior.Berserker => IsEnraged
+            ? "Ataca enfurecido (×1,5 de daño)"
+            : "Ataque normal; se enfurecerá al bajar del 50% de HP",
+        EnemyBehavior.Shielded => ShieldTurns > 0
+            ? $"Escudo activo ({ShieldTurns} golpes)"
+            : "Ataca sin escudo",
+        EnemyBehavior.Venomous => $"Ataque venenoso ({GameConstants.PoisonDamagePerTurn} HP/turno durante {GameConstants.PoisonDuration} turnos)",
+        _ => "Ataque normal"
+    };
+
     /// <summary>Factor de escalado por nivel del jugador: 10% por nivel.</summary>
     private const double LevelScaleFactor = 0.10;
 
@@ -59,10 +76,13 @@ public class Enemy
     /// <summary>Modifica el daño entrante según el comportamiento activo.</summary>
     public int ApplyDefense(int rawDamage)
     {
+        // Un golpe esquivado (0 de daño) no gasta el escudo ni colaba 1 de daño.
+        if (rawDamage <= 0) return 0;
+
         if (Behavior == EnemyBehavior.Shielded && ShieldTurns > 0)
         {
             ShieldTurns--;
-            return Math.Max(1, rawDamage / 2);
+            return Math.Max(1, (int)(rawDamage * GameConstants.ShieldDamageReduction));
         }
         return rawDamage;
     }
@@ -74,11 +94,11 @@ public class Enemy
         int damage = baseDamage;
         if (Behavior == EnemyBehavior.Boss)
             damage = BossChargeCounter == 0
-                ? baseDamage * 3                // Aliento de dragón
-                : Math.Max(1, baseDamage / 2);  // Cargando
+                ? (int)(baseDamage * GameConstants.BossUnleashMultiplier)                 // Aliento de dragón
+                : Math.Max(1, (int)(baseDamage * GameConstants.BossChargeAttackReduction)); // Cargando
 
         // La furia (Berserker o Boss) se suma a lo anterior
-        return IsEnraged ? (int)(damage * 1.5) : damage;
+        return IsEnraged ? (int)(damage * GameConstants.EnrageAttackMultiplier) : damage;
     }
 
     /// <summary>Avanza el contador de carga del Boss. Se llama después de aplicar daño.</summary>
@@ -87,24 +107,24 @@ public class Enemy
         if (Behavior != EnemyBehavior.Boss) return;
         BossChargeCounter--;
         if (BossChargeCounter < 0)
-            BossChargeCounter = 2; // Reinicia ciclo: 2→1→0→2→...
+            BossChargeCounter = GameConstants.BossChargeTurns; // Reinicia ciclo: 2→1→0→2→...
     }
 
     /// <summary>Verifica si el enemigo debe enfurecerse según su HP actual.</summary>
     public void CheckEnrage()
     {
         if (IsEnraged) return;
-        if (Behavior == EnemyBehavior.Berserker && CurrentHp <= MaxHp * 0.5)
+        if (Behavior == EnemyBehavior.Berserker && CurrentHp <= MaxHp * GameConstants.BerserkerEnrageThreshold)
             IsEnraged = true;
-        if (Behavior == EnemyBehavior.Boss && CurrentHp <= MaxHp * 0.3)
+        if (Behavior == EnemyBehavior.Boss && CurrentHp <= MaxHp * GameConstants.BossEnrageThreshold)
             IsEnraged = true;
     }
 
     /// <summary>Resetea el estado de comportamiento entre combates.</summary>
     public void ResetBehavior()
     {
-        ShieldTurns = Behavior == EnemyBehavior.Shielded ? 2 : 0;
-        BossChargeCounter = Behavior == EnemyBehavior.Boss ? 2 : 0;
+        ShieldTurns = Behavior == EnemyBehavior.Shielded ? GameConstants.ShieldDuration : 0;
+        BossChargeCounter = Behavior == EnemyBehavior.Boss ? GameConstants.BossChargeTurns : 0;
         IsEnraged = false;
         AppliedPoisonThisTurn = false;
     }
@@ -125,8 +145,9 @@ public class Enemy
     /// <summary>Crea un enemigo aleatorio escalado al nivel del jugador (exploración libre).</summary>
     public static Enemy Random(int playerLevel)
     {
-        var pool = Templates.Take(Math.Min(playerLevel + 1, Templates.Length)).ToArray();
-        var template = pool[System.Random.Shared.Next(pool.Length)];
+        // Sin asignar un array auxiliar en cada encuentro: se elige directamente del pool.
+        int poolSize = Math.Clamp(playerLevel + 1, 1, Templates.Length);
+        var template = Templates[System.Random.Shared.Next(poolSize)];
 
         double multiplier = 1.0 + (playerLevel - 1) * LevelScaleFactor;
 
@@ -182,7 +203,7 @@ public class Enemy
         var template = DungeonTemplates[floor - 1];
 
         // Escalado: nivel del jugador + bonus por piso (cada piso suma 15% extra)
-        double multiplier = 1.0 + (playerLevel - 1) * LevelScaleFactor + (floor - 1) * 0.15;
+        double multiplier = 1.0 + (playerLevel - 1) * LevelScaleFactor + (floor - 1) * GameConstants.DungeonFloorScaleBonus;
 
         var enemy = new Enemy
         {

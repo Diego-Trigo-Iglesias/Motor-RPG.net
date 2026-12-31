@@ -27,11 +27,19 @@ public static class GameConstants
     public static readonly (int Hp, int Atk, int Def) RogueStats   = (90,  20,  7);
     public static readonly (int Hp, int Atk, int Def) DefaultStats = (100, 15,  8);
 
+    // -- Pasivas de clase --
+    /// <summary>Bonus de probabilidad de crítico del Mago (0-100).</summary>
+    public const int MageCritBonus = 10;
+    /// <summary>Bonus de evasión del Pícaro (0-100).</summary>
+    public const int RogueEvasionBonus = 10;
+
     // -- Combate --
     /// <summary>Límite de rondas en combate antes de declarar empate.</summary>
     public const int MaxCombatRounds = 200;
     /// <summary>Probabilidad de golpe crítico (0-100).</summary>
     public const int CritChance = 15;
+    /// <summary>Multiplicador de daño de un golpe crítico.</summary>
+    public const double CritMultiplier = 2.0;
     /// <summary>Evasión del jugador (0-100).</summary>
     public const int PlayerEvasionChance = 10;
     /// <summary>Evasión del enemigo (0-100).</summary>
@@ -64,6 +72,13 @@ public static class GameConstants
     public const double BossUnleashMultiplier = 3.0;
     /// <summary>Multiplicador de ataque Berserker/Boss enfurecido.</summary>
     public const double EnrageAttackMultiplier = 1.5;
+
+    /// <summary>Turnos que tarda el Jefe en cargar su aliento al iniciar el ciclo.</summary>
+    public const int BossChargeTurns = 2;
+
+    // -- Derrota --
+    /// <summary>Fracción del oro que se pierde al caer en combate.</summary>
+    public const double DefeatGoldLossFraction = 0.25;
 
     // -- Mazmorra --
     /// <summary>Número de pisos de la Mazmorra Profunda.</summary>

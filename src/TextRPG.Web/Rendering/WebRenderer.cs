@@ -28,6 +28,8 @@ public sealed class WebRenderer
     // Nuevos campos para behaviors y mazmorra
     public string EnemyBehaviorLabel { get; private set; } = "";
     public string EnemyBehaviorIcon { get; private set; } = "";
+    /// <summary>Qué hará el enemigo en la próxima ronda (se muestra en la UI para anticiparse).</summary>
+    public string EnemyIntent { get; private set; } = "";
     public int DungeonFloor { get; set; } = 0;
     public int DungeonMaxFloor { get; set; } = 5;
     public bool HasPoison { get; set; }
@@ -42,16 +44,6 @@ public sealed class WebRenderer
 
     public List<string> Messages { get; } = new();
     public Screen CurrentScreen { get; private set; } = Screen.Title;
-
-    // Input pendiente
-    private TaskCompletionSource<string>? _inputTcs;
-    private string? _inputPrompt;
-    private string? _inputDefault;
-    private TaskCompletionSource<bool>? _confirmTcs;
-    private string? _confirmQuestion;
-    private TaskCompletionSource<string>? _menuTcs;
-    private Dictionary<string, string>? _menuOptions;
-    private string? _menuTitle;
 
     public enum Screen
     {
@@ -81,6 +73,12 @@ public sealed class WebRenderer
         EnemySprite = null;
         LocationSprite = null;
         EffectSprite = null;
+        EnemyIntent = "";
+        EnemyBehaviorLabel = "";
+        EnemyBehaviorIcon = "";
+        HasPoison = false;
+        LastRound = null;
+        LastRoundNum = 0;
     }
 
     public void PrintTitle()
@@ -121,6 +119,7 @@ public sealed class WebRenderer
         // Información de comportamiento
         EnemyBehaviorLabel = GetBehaviorLabel(enemy);
         EnemyBehaviorIcon = GetBehaviorIcon(enemy);
+        EnemyIntent = enemy.IntentText;
         HasPoison = player.PoisonTurnsRemaining > 0;
 
         Messages.Add($"¡Encuentras a {enemy.Name}!");
@@ -132,6 +131,7 @@ public sealed class WebRenderer
     {
         LastRound = round;
         LastRoundNum = roundNum;
+        EnemyIntent = enemy.IntentText;
         PlayerHp = new HpBarData { Current = player.CurrentHp, Max = player.MaxHp, Label = $"{player.Name} HP" };
         EnemyHp = new HpBarData { Current = Math.Max(0, enemy.CurrentHp), Max = enemy.MaxHp, Label = $"{enemy.Name} HP" };
         HasPoison = player.PoisonTurnsRemaining > 0;
@@ -174,6 +174,8 @@ public sealed class WebRenderer
     public void PrintVictory(Enemy enemy, int exp, int gold)
     {
         CurrentScreen = Screen.Victory;
+        EnemyIntent = "";
+        HasPoison = false;
         EffectSprite = SpriteData.FromPixelSprite(EffectSprites.Victory);
         Messages.Add($"¡Venciste a {enemy.Name}! +{exp} EXP  +{gold} Oro");
     }
@@ -246,80 +248,9 @@ public sealed class WebRenderer
         Messages.Add("¡Has elegido a tu héroe!");
     }
 
-    // Input asíncrono
-
-    public async Task<T> SelectMenuAsync<T>(string title, Dictionary<T, string> options) where T : notnull
-    {
-        _menuTcs = new TaskCompletionSource<string>();
-        _menuTitle = title;
-        _menuOptions = options.ToDictionary(kv => kv.Key.ToString()!, kv => kv.Value);
-        CurrentScreen = Screen.Paused;
-        var result = await _menuTcs.Task;
-        _menuOptions = null;
-        _menuTitle = null;
-        CurrentScreen = Screen.MainMenu;
-        return options.First(kv => kv.Key.ToString() == result).Key;
-    }
-
-    public void SelectMenuComplete(string selectedKey)
-    {
-        _menuTcs?.TrySetResult(selectedKey);
-    }
-
-    public async Task<string> PromptAsync(string question, string defaultValue)
-    {
-        _inputTcs = new TaskCompletionSource<string>();
-        _inputPrompt = question;
-        _inputDefault = defaultValue;
-        CurrentScreen = Screen.Paused;
-        var result = await _inputTcs.Task;
-        _inputPrompt = null;
-        return result;
-    }
-
-    public void PromptComplete(string value)
-    {
-        _inputTcs?.TrySetResult(value);
-    }
-
-    public async Task<bool> ConfirmAsync(string question)
-    {
-        _confirmTcs = new TaskCompletionSource<bool>();
-        _confirmQuestion = question;
-        CurrentScreen = Screen.Paused;
-        var result = await _confirmTcs.Task;
-        _confirmQuestion = null;
-        return result;
-    }
-
-    public void ConfirmComplete(bool value)
-    {
-        _confirmTcs?.TrySetResult(value);
-    }
-
-    public async Task WaitAsync(int milliseconds)
-    {
-        await Task.Delay(milliseconds);
-    }
-
-    public void Pause(string? message = null)
-    {
-        Messages.Add(message ?? "---");
-    }
-
     // UI State
 
     public void SetScreen(Screen screen) => CurrentScreen = screen;
-
-    public bool HasMenu => _menuOptions != null;
-    public string? MenuTitleText => _menuTitle;
-    public Dictionary<string, string>? MenuOptions => _menuOptions;
-    public bool HasInput => _inputTcs != null;
-    public string? InputPrompt => _inputPrompt;
-    public string? InputDefault => _inputDefault;
-    public bool HasConfirm => _confirmTcs != null;
-    public string? ConfirmQuestion => _confirmQuestion;
-    public bool IsWaitingForInput => _menuTcs != null || _inputTcs != null || _confirmTcs != null;
 
     public object GetRenderState(Player? player, Enemy? enemy, GameState? gameState)
     {
@@ -386,7 +317,13 @@ public sealed class WebRenderer
             dungeonFloor = DungeonFloor,
             dungeonMaxFloor = DungeonMaxFloor,
             hasWon = gameState?.HasWon ?? false,
-            isInDungeon = gameState?.IsInDungeon ?? false
+            isInDungeon = gameState?.IsInDungeon ?? false,
+            // Intención del enemigo y datos ampliados para el HUD
+            enemyIntent = EnemyIntent,
+            playerExp = player?.Experience ?? 0,
+            playerExpNext = player?.ExperienceToNextLevel ?? 0,
+            playerMaxHp = player?.MaxHp ?? 0,
+            potionCount = player != null ? GameActions.PotionCount(player) : 0
         };
     }
 
@@ -466,7 +403,7 @@ public sealed class WebRenderer
     {
         EnemyBehavior.Shielded  => "Escudo mágico: reduce el daño los primeros 2 turnos",
         EnemyBehavior.Venomous  => "Ataque venenoso: aplica veneno que daña por turno",
-        EnemyBehavior.Berserker => "Enfurece al 50% de HP: duplica su ataque",
+        EnemyBehavior.Berserker => "Enfurece al 50% de HP: aumenta su ataque un 50%",
         EnemyBehavior.Boss      => "JEFE FINAL: carga energía 2 turnos y desata un ataque masivo",
         _                       => ""
     };

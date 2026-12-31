@@ -2,6 +2,8 @@
     'use strict';
 
     const W = 800, H = 450;
+    // Accesibilidad: con movimiento reducido se desactivan temblores y destellos.
+    const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     let canvas, ctx, offscreen, offCtx;
     let scale = 1;
     let animTime = 0, lastTime = 0;
@@ -83,14 +85,17 @@
         if (state && state.screen === 'Combat' && s.screen === 'Combat' && s.combatRound !== state.combatRound) {
             animState.atk = 0.3;
             animState.hit = 0.5;
-            animState.shakeX = s.animations.isCritical ? 10 : 4;
-            animState.shakeY = s.animations.isCritical ? 6 : 2;
-            animState.flash = s.animations.isCritical ? 0.8 : 0.35;
+            if (!reduceMotion) {
+                animState.shakeX = s.animations.isCritical ? 10 : 4;
+                animState.shakeY = s.animations.isCritical ? 6 : 2;
+                animState.flash = s.animations.isCritical ? 0.8 : 0.35;
+            }
         }
-        if (state && state.screen !== 'Combat' && s.screen === 'Combat') {
+        if (state && state.screen !== 'Combat' && s.screen === 'Combat' && !reduceMotion) {
             animState.shakeX = 2; animState.shakeY = 1; animState.flash = 0.2;
         }
-        state = JSON.parse(JSON.stringify(s));
+        // El objeto llega ya deserializado desde Blazor: clonarlo otra vez duplicaba el coste de cada acción.
+        state = s;
         animState.breath = 0;
     }
 
@@ -129,7 +134,6 @@
                 travelState.active = false;
             }
             drawLog();
-            drawMenu();
             return;
         }
 
@@ -147,8 +151,8 @@
         offCtx.fillRect(0, H - 80, W, 80);
         if (state.screen === 'Title') { drawTitle(); return; }
 
-        let sx = animState.shakeX > 0.5 ? (Math.sin(animTime * 130) * animState.shakeX) : 0;
-        let sy = animState.shakeY > 0.5 ? (Math.cos(animTime * 150) * animState.shakeY) : 0;
+        let sx = !reduceMotion && animState.shakeX > 0.5 ? (Math.sin(animTime * 130) * animState.shakeX) : 0;
+        let sy = !reduceMotion && animState.shakeY > 0.5 ? (Math.cos(animTime * 150) * animState.shakeY) : 0;
 
         offCtx.save();
         offCtx.translate(sx, sy);
@@ -164,14 +168,13 @@
 
         offCtx.restore();
 
-        if (animState.flash > 0) {
+        if (animState.flash > 0 && !reduceMotion) {
             let c = state.animations && state.animations.isCritical ? [255, 200, 50] : [255, 255, 255];
             offCtx.fillStyle = rgb(c[0], c[1], c[2], animState.flash * 0.6);
             offCtx.fillRect(0, 0, W, H);
         }
 
         drawLog();
-        drawMenu();
     }
 
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -938,7 +941,13 @@
         offCtx.textAlign = 'center';
         offCtx.fillText(state.playerName || '', 120, 230);
 
-        if (state.hpBar) drawHpBar(40, 240, 160, 14, state.hpBar.current, state.hpBar.max, COLORS.hpGreen);
+        if (state.hpBar) {
+            drawHpBar(40, 240, 160, 14, state.hpBar.current, state.hpBar.max, COLORS.hpGreen);
+            offCtx.fillStyle = rgb(10, 14, 24, 0.85);
+            offCtx.font = 'bold 10px monospace';
+            offCtx.textAlign = 'center';
+            offCtx.fillText(Math.max(0, state.hpBar.current) + '/' + state.hpBar.max + ' HP', 120, 251);
+        }
 
         if (state.locationSprite) drawSprite(state.locationSprite, W - 140, 20, 100, 50);
 
@@ -957,7 +966,8 @@
         offCtx.textAlign = 'right';
         offCtx.fillText('Lv.' + (state.playerLevel || 1) + ' ' + (state.playerClass || ''), W - 10, 250);
         offCtx.fillText('ATK:' + (state.playerAtk || 0) + ' DEF:' + (state.playerDef || 0), W - 10, 266);
-        offCtx.fillText('Oro:' + (state.playerGold || 0), W - 10, 282);
+        offCtx.fillText('EXP:' + (state.playerExp || 0) + '/' + (state.playerExpNext || 0), W - 10, 282);
+        offCtx.fillText('Oro:' + (state.playerGold || 0), W - 10, 298);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -1016,6 +1026,15 @@
         if (state.playerHpBar) drawHpBar(px - 60, py + 137, 120, 10, state.playerHpBar.current, state.playerHpBar.max, COLORS.hpGreen);
         if (state.enemyHpBar) drawHpBar(ex - 60, ey + 96, 120, 10, state.enemyHpBar.current, state.enemyHpBar.max, COLORS.hpRed);
 
+        // Intención del enemigo: qué hará en la próxima ronda
+        if (state.enemyIntent) {
+            let danger = state.enemyIntent.indexOf('Aliento') >= 0;
+            offCtx.fillStyle = danger ? rgb(255, 110, 60) : rgb(170, 195, 230);
+            offCtx.font = (danger ? 'bold ' : '') + '10px monospace';
+            offCtx.textAlign = 'center';
+            offCtx.fillText('Intención: ' + state.enemyIntent, ex, ey + 120);
+        }
+
         // Round counter
         offCtx.fillStyle = rgb(130, 140, 165);
         offCtx.font = '11px monospace';
@@ -1027,9 +1046,13 @@
     //  SPRITE DRAWING
     // ═══════════════════════════════════════════════════════════════════════════════
     const _spriteCache = new Map();
+    // La clave se calcula una sola vez por objeto sprite (antes se recorría en cada fotograma).
+    const _spriteKeyCache = new WeakMap();
 
     function _getSpriteKey(sprite) {
         if (!sprite || !sprite.pixels || sprite.width <= 0 || sprite.height <= 0) return '';
+        let cached = _spriteKeyCache.get(sprite);
+        if (cached !== undefined) return cached;
         let key = sprite.width + 'x' + sprite.height;
         let sampled = 0;
         for (let i = 0; i < sprite.pixels.length && sampled < 50; i++) {
@@ -1039,6 +1062,7 @@
                 sampled++;
             }
         }
+        _spriteKeyCache.set(sprite, key);
         return key;
     }
 
@@ -1106,36 +1130,14 @@
         for (let i = 0; i < msgs.length; i++) {
             let msg = msgs[i];
             let color = [200, 200, 200];
-            if (msg.includes('CRITICO') || msg.includes('critico')) color = [255, 160, 40];
-            else if (msg.includes('Victoria') || msg.includes('SUBISTE')) color = [80, 220, 80];
-            else if (msg.includes('Derrota') || msg.includes('caido')) color = [240, 60, 60];
-            else if (msg.includes('oro') || msg.includes('EXP')) color = [255, 210, 60];
-            else if (msg.includes('esquiva')) color = [100, 200, 220];
+            if (msg.includes('CRÍTICO') || msg.includes('CRITICO') || msg.includes('critico')) color = [255, 160, 40];
+            else if (msg.includes('VICTORIA') || msg.includes('Victoria') || msg.includes('SUBISTE') || msg.includes('NIVEL')) color = [80, 220, 80];
+            else if (msg.includes('Derrota') || msg.includes('caído') || msg.includes('caido') || msg.includes('derrotado')) color = [240, 60, 60];
+            else if (msg.includes('Oro') || msg.includes('oro') || msg.includes('EXP')) color = [255, 210, 60];
+            else if (msg.includes('esquiva') || msg.includes('Esquivas')) color = [100, 200, 220];
+            else if (msg.includes('Veneno') || msg.includes('VENENO') || msg.includes('Intención')) color = [200, 150, 230];
             offCtx.fillStyle = rgb(color[0], color[1], color[2]);
             offCtx.fillText(msg, 10, H - 93 + i * 15);
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════════
-    //  MENU
-    // ═══════════════════════════════════════════════════════════════════════════════
-    function drawMenu() {
-        if (!state.menu || state.menu.length === 0) return;
-        offCtx.font = '12px monospace';
-        offCtx.textAlign = 'center';
-        for (let i = 0; i < state.menu.length; i++) {
-            let isFight = state.menu[i].includes('Atacar');
-            let isStart = state.menu[i].includes('Iniciar');
-            offCtx.fillStyle = isFight ? rgb(180, 50, 50) : isStart ? rgb(50, 160, 50) : rgb(40, 80, 140);
-            let bw = 180, bh = 26;
-            let bx = W / 2 - bw / 2;
-            let by = 420 + i * 28;
-            offCtx.fillRect(bx, by, bw, bh);
-            offCtx.strokeStyle = isFight ? '#8c3a3a' : isStart ? '#4a8c4a' : '#1a5276';
-            offCtx.lineWidth = 1;
-            offCtx.strokeRect(bx, by, bw, bh);
-            offCtx.fillStyle = rgb(225, 230, 240);
-            offCtx.fillText(state.menu[i], W / 2, by + 17);
         }
     }
 
