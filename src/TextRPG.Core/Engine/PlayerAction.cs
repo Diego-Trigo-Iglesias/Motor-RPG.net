@@ -12,5 +12,7 @@ public enum PlayerAction
     /// <summary>Usar una poción del inventario (no gasta turno de ataque).</summary>
     UsePotion,
     /// <summary>Huir del combate.</summary>
-    Flee
+    Flee,
+    /// <summary>Habilidad de clase (1 uso por combate). Si no quedan usos, actúa como ataque normal.</summary>
+    ClassSkill
 }

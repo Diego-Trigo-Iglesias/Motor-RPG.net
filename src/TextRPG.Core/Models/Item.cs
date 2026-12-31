@@ -34,24 +34,32 @@ public class Item
     public int HealAmount { get; set; }
     public int AttackBonus { get; set; }
     public int DefenseBonus { get; set; }
+    /// <summary>Cura el veneno al usarlo.</summary>
+    public bool CuresPoison { get; set; }
+    /// <summary>Daño directo que inflige al enemigo al lanzarlo (bomba).</summary>
+    public int DirectDamage { get; set; }
 
     public override string ToString() => Name;
 
     public string ToDetailString()
     {
         var parts = new List<string> { Name };
-        if (HealAmount > 0) parts.Add($"+{HealAmount} HP");
-        if (AttackBonus > 0) parts.Add($"+{AttackBonus} ATK");
-        if (DefenseBonus > 0) parts.Add($"+{DefenseBonus} DEF");
+        if (HealAmount > 0) parts.Add("+" + HealAmount + " HP");
+        if (AttackBonus > 0) parts.Add("+" + AttackBonus + " ATK");
+        if (DefenseBonus > 0) parts.Add("+" + DefenseBonus + " DEF");
+        if (CuresPoison) parts.Add("Cura el veneno");
+        if (DirectDamage > 0) parts.Add(DirectDamage + " daño directo");
         return string.Join(" | ", parts);
     }
 
     /// <summary>Texto corto de estadísticas (ej: "+30HP", "+6ATK").</summary>
     public string ToStatString()
     {
-        if (HealAmount > 0) return $"+{HealAmount}HP";
-        if (AttackBonus > 0) return $"+{AttackBonus}ATK";
-        if (DefenseBonus > 0) return $"+{DefenseBonus}DEF";
+        if (HealAmount > 0) return "+" + HealAmount + "HP";
+        if (AttackBonus > 0) return "+" + AttackBonus + "ATK";
+        if (DefenseBonus > 0) return "+" + DefenseBonus + "DEF";
+        if (CuresPoison) return "Cura veneno";
+        if (DirectDamage > 0) return DirectDamage + " daño";
         return "";
     }
 }
@@ -71,6 +79,20 @@ public static class ItemCatalog
         Id = "potion_large", Name = "Poción grande",
         Description = "Restaura 70 HP", Type = ItemType.Consumable,
         HealAmount = 70, Price = 25
+    };
+
+    public static Item Antidote => new()
+    {
+        Id = "antidote", Name = "Antídoto",
+        Description = "Cura el veneno", Type = ItemType.Consumable,
+        CuresPoison = true, Price = 12
+    };
+
+    public static Item Bomb => new()
+    {
+        Id = "bomb", Name = "Bomba",
+        Description = "Inflige 30 de daño directo al enemigo", Type = ItemType.Consumable,
+        DirectDamage = 30, Price = 30
     };
 
     public static Item AmuletOfStrength => new()
@@ -98,6 +120,8 @@ public static class ItemCatalog
     {
         "potion_small" => PotionSmall,
         "potion_large" => PotionLarge,
+        "antidote" => Antidote,
+        "bomb" => Bomb,
         "amulet_strength" => AmuletOfStrength,
         "armor_light" => LightArmor,
         "sword_iron" => IronSword,
