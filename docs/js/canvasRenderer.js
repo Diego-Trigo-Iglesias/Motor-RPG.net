@@ -24,6 +24,28 @@
         hpRed: [240, 60, 60]
     };
 
+    // ── Localización (es/en) ──────────────────────────────────────────────────
+    function getLanguage() {
+        try {
+            const saved = localStorage.getItem('TextRPG_lang');
+            if (saved === 'es' || saved === 'en') return saved;
+        } catch (e) {}
+        try {
+            const nav = (navigator.language || 'es').toLowerCase();
+            return nav.indexOf('en') === 0 ? 'en' : 'es';
+        } catch (e) { return 'es'; }
+    }
+
+    function setLanguageAndReload(lang) {
+        const next = String(lang || '').toLowerCase().indexOf('en') === 0 ? 'en' : 'es';
+        try { localStorage.setItem('TextRPG_lang', next); } catch (e) {}
+        window.location.reload();
+    }
+
+    function L(es, en) {
+        return getLanguage() === 'en' ? en : es;
+    }
+
     function rgb(r, g, b, a) {
         if (a !== undefined) return `rgba(${r|0},${g|0},${b|0},${a})`;
         return `rgb(${r|0},${g|0},${b|0})`;
@@ -35,6 +57,7 @@
         ctx = canvas.getContext('2d');
         if (!ctx) return false;
         ctx.imageSmoothingEnabled = false;
+        try { document.documentElement.lang = getLanguage(); } catch (e) {}
 
         canvas.width = W;
         canvas.height = H;
@@ -917,7 +940,7 @@
 
         offCtx.fillStyle = rgb(130, 140, 165);
         offCtx.font = '16px monospace';
-        offCtx.fillText('RPG de Texto Premium', cx, 155);
+        offCtx.fillText(L('RPG de Texto Premium', 'Premium Text RPG'), cx, 155);
 
         if (state.playerSprite) drawSprite(state.playerSprite, cx - 60, 180, 120, 120);
         if (state.enemySprite) drawSprite(state.enemySprite, cx + 60 - 30, 200, 60, 60);
@@ -925,7 +948,7 @@
         let pulse = 0.5 + Math.sin(animTime * 3) * 0.3;
         offCtx.fillStyle = rgb(60, 75, 110, pulse);
         offCtx.font = '14px monospace';
-        offCtx.fillText('Pulsa ENTER o haz clic para comenzar', cx, 390);
+        offCtx.fillText(L('Pulsa ENTER o haz clic para comenzar', 'Press ENTER or click to begin'), cx, 390);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -968,11 +991,11 @@
         offCtx.fillText('Lv.' + (state.playerLevel || 1) + ' ' + (state.playerClass || ''), W - 10, 250);
         offCtx.fillText('ATK:' + (state.playerAtk || 0) + ' DEF:' + (state.playerDef || 0), W - 10, 266);
         offCtx.fillText('EXP:' + (state.playerExp || 0) + '/' + (state.playerExpNext || 0), W - 10, 282);
-        offCtx.fillText('Oro:' + (state.playerGold || 0), W - 10, 298);
+        offCtx.fillText(L('Oro:', 'Gold:') + (state.playerGold || 0), W - 10, 298);
         offCtx.font = '10px monospace';
-        offCtx.fillText('Semilla: ' + (state.seed || 0) + (state.isDaily ? ' 🎯' : ''), W - 10, 314);
+        offCtx.fillText(L('Semilla: ', 'Seed: ') + (state.seed || 0) + (state.isDaily ? ' 🎯' : ''), W - 10, 314);
         if (state.isInDungeon) {
-            offCtx.fillText('Antorcha: ' + (state.dungeonTorch || 0) + ' · ' + (state.dungeonRoom || ''), W - 10, 328);
+            offCtx.fillText(L('Antorcha: ', 'Torch: ') + (state.dungeonTorch || 0) + ' · ' + (state.dungeonRoom || ''), W - 10, 328);
         }
     }
 
@@ -1034,24 +1057,24 @@
 
         // Intención del enemigo: qué hará en la próxima ronda
         if (state.enemyIntent) {
-            let danger = state.enemyIntent.indexOf('Aliento') >= 0;
+            let danger = state.enemyIntent.indexOf('Aliento') >= 0 || state.enemyIntent.indexOf('BREATH') >= 0 || state.enemyIntent.indexOf('Breath') >= 0;
             offCtx.fillStyle = danger ? rgb(255, 110, 60) : rgb(170, 195, 230);
             offCtx.font = (danger ? 'bold ' : '') + '10px monospace';
             offCtx.textAlign = 'center';
-            offCtx.fillText('Intención: ' + state.enemyIntent, ex, ey + 120);
+            offCtx.fillText(L('Intención: ', 'Intent: ') + state.enemyIntent, ex, ey + 120);
         }
 
         // Round counter
         offCtx.fillStyle = rgb(130, 140, 165);
         offCtx.font = '11px monospace';
         offCtx.textAlign = 'center';
-        offCtx.fillText('Ronda ' + (state.combatRound || 0), W / 2, 200);
+        offCtx.fillText(L('Ronda ', 'Round ') + (state.combatRound || 0), W / 2, 200);
 
         // Habilidad de clase disponible
         if (state.skillName) {
             offCtx.fillStyle = (state.skillUses || 0) > 0 ? rgb(170, 220, 255) : rgb(110, 115, 135);
             offCtx.font = '10px monospace';
-            offCtx.fillText(state.skillName + ': ' + (state.skillUses || 0) + ' uso', px, py + 160);
+            offCtx.fillText(state.skillName + ': ' + (state.skillUses || 0) + L(' uso', ' use'), px, py + 160);
         }
 
         // Oscuridad: antorcha apagada
@@ -1061,7 +1084,7 @@
             offCtx.fillStyle = rgb(190, 150, 255);
             offCtx.font = 'bold 11px monospace';
             offCtx.textAlign = 'center';
-            offCtx.fillText('🌑 A OSCURAS (-25% daño)', W / 2, 218);
+            offCtx.fillText(L('🌑 A OSCURAS (-25% daño)', '🌑 IN THE DARK (-25% damage)'), W / 2, 218);
         }
     }
 
@@ -1153,13 +1176,13 @@
         for (let i = 0; i < msgs.length; i++) {
             let msg = msgs[i];
             let color = [200, 200, 200];
-            if (msg.includes('CRÍTICO') || msg.includes('CRITICO') || msg.includes('critico')) color = [255, 160, 40];
-            else if (msg.includes('VICTORIA') || msg.includes('Victoria') || msg.includes('SUBISTE') || msg.includes('NIVEL')) color = [80, 220, 80];
-            else if (msg.includes('Derrota') || msg.includes('caído') || msg.includes('caido') || msg.includes('derrotado')) color = [240, 60, 60];
-            else if (msg.includes('Oro') || msg.includes('oro') || msg.includes('EXP')) color = [255, 210, 60];
-            else if (msg.includes('Misión') || msg.includes('Botín') || msg.includes('Semilla') || msg.includes('Antorcha')) color = [255, 210, 60];
-            else if (msg.includes('esquiva') || msg.includes('Esquivas')) color = [100, 200, 220];
-            else if (msg.includes('Veneno') || msg.includes('VENENO') || msg.includes('Intención')) color = [200, 150, 230];
+            if (msg.includes('CRÍTICO') || msg.includes('CRITICO') || msg.includes('critico') || msg.includes('CRITICAL') || msg.includes('Critical')) color = [255, 160, 40];
+            else if (msg.includes('VICTORIA') || msg.includes('Victoria') || msg.includes('SUBISTE') || msg.includes('NIVEL') || msg.includes('VICTORY') || msg.includes('Victory') || msg.includes('LEVEL')) color = [80, 220, 80];
+            else if (msg.includes('Derrota') || msg.includes('caído') || msg.includes('caido') || msg.includes('derrotado') || msg.includes('Defeat') || msg.includes('defeat') || msg.includes('DEFEATED')) color = [240, 60, 60];
+            else if (msg.includes('Oro') || msg.includes('oro') || msg.includes('EXP') || msg.includes('Gold') || msg.includes('gold')) color = [255, 210, 60];
+            else if (msg.includes('Misión') || msg.includes('Botín') || msg.includes('Semilla') || msg.includes('Antorcha') || msg.includes('Quest') || msg.includes('Loot') || msg.includes('Seed') || msg.includes('Torch')) color = [255, 210, 60];
+            else if (msg.includes('esquiva') || msg.includes('Esquivas') || msg.includes('dodge') || msg.includes('Dodge') || msg.includes('Dodges')) color = [100, 200, 220];
+            else if (msg.includes('Veneno') || msg.includes('VENENO') || msg.includes('Intención') || msg.includes('Poison') || msg.includes('POISON') || msg.includes('Intent')) color = [200, 150, 230];
             offCtx.fillStyle = rgb(color[0], color[1], color[2]);
             offCtx.fillText(msg, 10, H - 93 + i * 15);
         }
@@ -1295,7 +1318,7 @@
         const list = getRecords();
         if (!list.length) return '';
         const best = list[0];
-        return 'Mejor marca: ' + best.score + ' · ' + best.summary;
+        return L('Mejor marca: ', 'Best score: ') + best.score + ' · ' + best.summary;
     }
 
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -1331,7 +1354,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = filename || 'textrpg-partida.json';
+            a.download = filename || L('textrpg-partida.json', 'textrpg-save.json');
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -1344,6 +1367,7 @@
         init, pushState, focusGame, saveGame, loadGame, deleteSave, hasSave,
         playSfx, isMuted, toggleMute,
         saveRecord, getBestRecordText,
-        exportSave, copyText, downloadText
+        exportSave, copyText, downloadText,
+        getLanguage, setLanguageAndReload
     };
 })();
