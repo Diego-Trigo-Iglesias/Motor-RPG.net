@@ -1,8 +1,10 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.1.0
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.2.0
 
-Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
+Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
+
+La primera parte documenta la auditoría de la versión 1.0.0 y su corrección en la 1.1.0. La sección **Iteración 1.2.0** recoge la implementación de la hoja de ruta (puntos 1–9), el único bug nuevo que encontraron los tests de interfaz y lo que queda pendiente.
 
 ## Resumen
 
@@ -155,16 +157,36 @@ El README no mencionaba las reglas de combate, la derrota, las pasivas ni la int
 
 ---
 
-## Trabajo pendiente (no incluido en esta iteración)
+## Iteración 1.2.0 (hoja de ruta 1–9)
 
-| Idea | Motivo | Dónde encaja |
-|------|--------|--------------|
-| Pruebas de UI (bUnit o Playwright) para teclado, derrota y carga en mazmorra | Los bugs C5 y C6 se detectaron revisando código; un test de componente los habría cazado | `src/TextRPG.Tests` o proyecto nuevo |
-| Mochila/equipo interactivo (desequipar, vender) | `Player.Unequip` existe y solo se usa en tests | Web y escritorio |
-| Misiones | `Player.CompletedQuests` existe pero nunca se usa | `GameActions` + UI |
-| Habilidades activas por clase | Hoy la identidad de clase son stats + una pasiva; el mercado usa habilidades con recursos | `CombatEngine` |
-| Guardado con versión de formato | `GameState` no tiene `SchemaVersion`; los cambios de modelo pueden romper saves antiguos | `SaveManager` |
-| Balance con simulación | Los valores (×3 del jefe, 25 % de oro perdido) son razonables pero no se han medido con Monte Carlo | Tests / herramienta |
-| Música y efectos de sonido | No hay audio en ninguna versión | WebAudio / Raylib |
+Implementada en la rama `feat/roadmap-v1.2.0` (PR #23) sin hallazgos críticos nuevos. Resumen de lo que cambió respecto a la auditoría anterior:
 
-*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa y los 69 tests pasan; la demo web se compila en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK local; se recomienda una pasada manual tras el despliegue de GitHub Pages.*
+- **Dominio:** `GameConstants`, `DungeonRoomType`, `QuestCatalog`, objetos `Antidote` y `Bomb`, `Player.SkillUsesRemaining`/`IsInDarkness`, `PlayerAction.ClassSkill`, `CombatRound` con habilidad/aturdimiento/escudo perforado, `CombatEngine.SimulateRound` con las tres habilidades, `GameActions` con semilla (`CreatePlayer(..., seed, daily)`), `GetDailySeed`, `ComputeScore`, `EnterDungeon`, `AdvanceDungeonFloor`, `GetDungeonRoomChoices`, `ChooseDungeonRoom`, `CreateDungeonEnemy`, `ResolveVictory` con botín, `CheckQuests`, `SellItem`, `EquipFromInventory`, `UnequipSlot`, `UseCombatItem`.
+- **Guardado:** `GameState.SchemaVersion = 2` y `SaveSystem/SaveMigrations.Normalize`, aplicado en `SaveManager.ReadState`; las partidas antiguas se migran (semilla derivada, antorcha, rangos, listas, usos de habilidad).
+- **Web:** `CombatPanel` (acciones [1]–[8]), `TitleScreen` (reto diario, copia de seguridad, mejor marca), `CharacterCreation` (semilla), `InventoryPanel` (equipar/desequipar y misiones), `ShopPanel` (venta), `SaveTransferPanel` (exportar/importar), `MainMenuScreen`, `Game.razor` (flujo de salas/antorcha/puntuación/sonido/mute) y `canvasRenderer.js` (WebAudio, marcas locales, semilla/antorcha/oscuridad, exportar/copiar/descargar).
+- **Escritorio:** `Audio/SoundFx.cs`, WAV sintetizados en `src/TextRPG/Assets/`, `InputManager` (E/V/M), `Menus.cs`, `Actions.cs`, `Game.cs` y `GameRenderer.cs` con las acciones, salas, antorcha, venta, inventario y misiones.
+- **Tests:** `RoadmapFeaturesTests` (28 tests de dominio, total **97**) y `TextRPG.Web.Tests` (bUnit 1.40, **6 tests** de componentes Razor) ejecutados en CI.
+
+### Hallazgo nuevo corregido: la tienda web compraba siempre el último artículo
+
+- **Dónde:** `src/TextRPG.Web/Pages/ShopPanel.razor`.
+- **Qué pasaba:** el botón de cada artículo se generaba dentro de un `@for` con `@onclick="() => OnBuy.InvokeAsync(idx)"`, capturando la variable del bucle. Al hacer clic, el closure leía el valor final de `idx` (7, fuera del array de 7 artículos), así que cualquier compra fallaba. Es el mismo patrón que ya se evitaba en la lista de venta con `int index = i;`.
+- **Cómo se detectó:** el test bUnit `ShopPanel_ListsItems_AndInvokesBuyAndSell` falló en CI con `Expected: 0, Actual: 7`.
+- **Corrección:** copiar el índice a una variable local (`int index = idx;`) antes de crear el botón, y usarlo en `OnBuy.InvokeAsync(index)`. El test ajusta además el aviso de oscuridad al texto real del componente ("Antorcha apagada").
+- **Lección:** los tests de componente sí cazan bugs de flujo que xUnit no cubre; el punto 8 de la hoja de ruta (bUnit) ya ha amortizado su coste.
+
+## Trabajo pendiente (no incluido en 1.2.0)
+
+| Idea | Estado | Motivo / dónde encaja |
+|------|--------|-----------------------|
+| Mochila/equipo interactivo (desequipar, vender) | **Hecho en 1.2.0** | `InventoryPanel` + `ShopPanel` (web) y `Menus.ShowShop`/inventario (escritorio) |
+| Misiones | **Hecho en 1.2.0** | `QuestCatalog` + `CheckQuests` + UI |
+| Habilidades activas por clase | **Hecho en 1.2.0** | `CombatEngine.SimulateRound` + acción [4] en ambas interfaces |
+| Guardado con versión de formato y migraciones | **Hecho en 1.2.0** | `SchemaVersion = 2` + `SaveMigrations.Normalize` + copia de seguridad web |
+| Efectos de sonido | **Hecho en 1.2.0** | WebAudio en web; `SoundFx` (Raylib) en escritorio; tecla M |
+| Pruebas de UI con bUnit | **Hecho en 1.2.0** | 6 tests en `src/TextRPG.Web.Tests`, en CI |
+| Pruebas Playwright del canvas (teclado, derrota, carga en mazmorra) | **Pendiente** | bUnit cubre componentes Razor; falta extremo a extremo en navegador real (no disponible en este entorno) |
+| Balance con simulación Monte Carlo (antorcha, élites, botín, jefe) | **Pendiente** | Los valores nuevos usan constantes y están testeados en casos límite, pero no se han medido con datos |
+| Internacionalización es/en (punto 10 de la hoja de ruta) | **Pendiente** | Plan documentado en [COMPARATIVA.md](COMPARATIVA.md) §6 |
+
+*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **97 tests de dominio** (`TextRPG.Tests`) y los **6 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente audio, copia de seguridad y salas de mazmorra).*
