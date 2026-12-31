@@ -53,14 +53,16 @@ public static class Menus
     /// <summary>Menú de combate con acciones tácticas. Muestra el comportamiento del enemigo.</summary>
     public static void ShowCombat(GameRenderer r, Enemy? enemy = null)
     {
-        r.ClearMsgs();
+        // El registro no se limpia aquí: conserva el resultado de la ronda anterior.
         r.AddMsg("Ronda " + (r.CombatRound + 1) + " — ¿Qué haces?");
+        if (enemy != null)
+            r.AddMsg($"{enemy.Name}: {Math.Max(0, enemy.CurrentHp)}/{enemy.MaxHp} HP · Intención: {enemy.IntentText}");
         r.AddMsg("");
 
         var opts = new System.Collections.Generic.List<string>
         {
             "[1] Atacar",
-            "[2] Ataque fuerte (1.5x daño, recibes contraataque)",
+            "[2] Ataque fuerte (1.5x daño, sin esquiva)",
             "[3] Defender (-50% daño recibido, -50% daño infligido)",
         };
 

@@ -1,0 +1,170 @@
+# Auditoría de TextRPG (Motor-RPG.net)
+
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.1.0
+
+Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
+
+## Resumen
+
+| Severidad | Encontrados | Corregidos en esta iteración |
+|-----------|-------------|------------------------------|
+| Crítica   | 6           | 6                            |
+| Alta      | 6           | 6                            |
+| Media     | 8           | 8                            |
+| Baja / UX | 5           | 5                            |
+
+El juego compartía la lógica de dominio entre escritorio y web, pero la **resolución de victoria y derrota estaba duplicada en cada interfaz**, y esa duplicación escondía varios bugs que solo aparecían en tiempo de ejecución. La corrección estructural ha sido centralizar ambas transiciones en `GameActions` y hacer que las dos interfaces las consuman.
+
+---
+
+## Críticos
+
+### C1. Morir dejaba la partida bloqueada (web) o la borraba (escritorio)
+
+- **Dónde:** `src/TextRPG.Web/Pages/Game.razor` (rama de derrota de `DoCombatAction`) y `src/TextRPG/Game.cs` (`HandleGameOverInput`).
+- **Qué pasaba:** la web autoguardaba el estado con el héroe a **0 HP**. Al recargar y pulsar "Continuar partida" se jugaba con 0 HP y cualquier encuentro terminaba en derrota inmediata. En escritorio, morir fuera de la mazmorra devolvía al título perdiendo la partida; morir dentro volvía a la aldea **con 0 HP**.
+- **Corrección:** nueva regla única `GameActions.ResolveDefeat`: el héroe despierta en la aldea con el HP al máximo, pierde el 25 % de su oro (`GameConstants.DefeatGoldLossFraction`), se limpian los efectos de estado y se reinicia la mazmorra. Escritorio y web la usan; al cargar una partida antigua con 0 HP se aplica también (`TryAutoLoad`).
+- **Tests:** `GameplayRulesTests.ResolveDefeat_RevivesInVillage_AndLosesGoldAndDungeonProgress`.
+
+### C2. Un enemigo muerto seguía contraatacando
+
+- **Dónde:** `src/TextRPG.Core/Engine/CombatEngine.cs`, `ApplyRound`.
+- **Qué pasaba:** se aplicaba el daño del jugador y el del enemigo aunque el enemigo hubiera llegado a 0 HP en esa ronda. La interfaz solo mostraba el contraataque si el enemigo seguía vivo, así que era **daño invisible** que podía matar al jugador en la misma ronda en que ganaba (y otorgaba la victoria igualmente).
+- **Corrección:** el contraataque solo se aplica si el enemigo sigue vivo tras el golpe. Además `ResolveVictory` limpia los efectos de estado al terminar el combate.
+- **Tests:** `ApplyRound_EnemyFalls_DoesNotCounterAttack` y `ApplyRound_EnemySurvives_AppliesCounterAttack`.
+
+### C3. El aviso de subida de nivel nunca aparecía
+
+- **Dónde:** rama de victoria de `Game.razor` y de `src/TextRPG/Core/Actions.cs`.
+- **Qué pasaba:** `prevLevel` se guardaba **después** de llamar a `GainExperience`, así que la comparación `Level > prevLevel` siempre era falsa. El héroe subía de nivel pero no se anunciaba en ninguna de las dos versiones.
+- **Corrección:** `GameActions.ResolveVictory` captura el nivel antes de repartir la experiencia y devuelve `BattleReward.LevelsGained`; ambas interfaces lo usan.
+- **Tests:** `ResolveVictory_GrantsRewards_CleansEffects_AndReportsLevelUps`.
+
+### C4. El escudo convertía un golpe esquivado en 1 de daño y gastaba un turno
+
+- **Dónde:** `src/TextRPG.Core/Models/Enemy.cs`, `ApplyDefense`.
+- **Qué pasaba:** con `Shielded` activo, `ApplyDefense(0)` devolvía `Math.Max(1, 0 / 2) = 1` y decrementaba `ShieldTurns`. Un ataque esquivado hacía daño y consumía escudo.
+- **Corrección:** si el daño entrante es 0 no se toca el escudo; con daño real se aplica `ShieldDamageReduction` de las constantes.
+- **Tests:** `Shielded_DodgedAttack_DealsNothing_AndKeepsTheShield`.
+
+### C5. El teclado en Victoria/Derrota rompía el flujo (web)
+
+- **Dónde:** `Game.razor`, `HandleKeyDown`.
+- **Qué pasaba:** pulsar Enter en Victoria o Derrota llamaba a `BackToMain`, no a `DoContinueAfterBattle` ni a la resolución de derrota. En la mazmorra se saltaba la pantalla de transición de piso, dejando `_currentEnemy` sin limpiar y el autoguardado sin actualizar. Pulsar el botón sí funcionaba: la misma acción se comportaba distinto según el dispositivo de entrada.
+- **Corrección:** Enter/Espacio en Victoria continúa al siguiente piso o al menú; en Derrota vuelve a la aldea (`DoContinueAfterDefeat`). El botón de derrota ahora dice "[Enter] Volver a la aldea".
+- **Tests:** revisión cruzada del código y prueba de teclado; pendiente prueba automatizada de UI (ver "Trabajo pendiente").
+
+### C6. Guardar en la mazmorra y continuar dejaba la partida en un estado incoherente
+
+- **Dónde:** `Game.razor`, `TryAutoLoad` y `DoExplore`.
+- **Qué pasaba:** al cargar una partida guardada dentro de la mazmorra se abría el menú principal de la localización "dungeon" con la opción "Explorar", que creaba un **enemigo aleatorio de superficie**, ignoraba el piso y dejaba el contador de piso desincronizado. Tampoco se podía entrar a la mazmorra desde la localización sin pelear antes un enemigo aleatorio.
+- **Corrección:** al cargar se restaura la pantalla correcta según el estado (victoria, piso de mazmorra, entrada a la mazmorra o menú principal). `DoExplore` en la localización de la mazmorra ya no genera enemigos aleatorios: muestra la entrada o continúa en el piso actual.
+- **Tests:** revisión del flujo; pendiente prueba de UI.
+
+---
+
+## Altos
+
+### A1. El registro de combate del escritorio se borraba cada ronda
+
+- **Dónde:** `src/TextRPG/Screens/Menus.cs`, `ShowCombat`.
+- **Qué pasaba:** `Actions.ExecuteAction` añadía los mensajes de la ronda y acto seguido `Menus.ShowCombat` llamaba a `r.ClearMsgs()`. El jugador solo veía el mensaje mientras duraba la animación (0,5 s). También se borraba el aviso de aparición del enemigo al iniciar el combate.
+- **Corrección:** `ShowCombat` ya no limpia el registro (`DrawLog` muestra las últimas líneas y hace scroll). El registro se limpia al iniciar cada combate y al cambiar de pantalla. `ShowCombat` añade ahora una línea con HP e intención del enemigo.
+
+### A2. El Ataque Fuerte no tenía ningún coste
+
+- **Dónde:** `CombatEngine.SimulateRound`, textos de `CombatPanel.razor`, `Menus.cs` y comentario de `PlayerAction`.
+- **Qué pasaba:** el Ataque Fuerte multiplicaba el daño por 1,5 sin contrapartida (los textos decían "recibes contraataque" y el enum "el enemigo ataca primero si sobrevive", pero el motor no lo aplicaba). En la práctica dominaba al Ataque normal, que solo servía para no gastar nada.
+- **Corrección:** con Ataque Fuerte el héroe **no puede esquivar** el contraataque de esa ronda (abre la guardia). Se mantiene el riesgo/recompensa y los textos son coherentes. El daño crítico usa `GameConstants.CritMultiplier`.
+- **Tests:** `HeavyAttack_ExposesThePlayer_WhileNormalAttackCanDodge`.
+
+### A3. Las clases no tenían pasivas: "evasión" y "alto daño" eran solo números
+
+- **Dónde:** `Player`, `CombatEngine`, `GameConstants`.
+- **Qué pasaba:** la creación de personaje prometía "Pícaro — evasión" y "Mago — alto daño", pero todas las tiradas usaban las mismas constantes (10 % evasión, 15 % crítico) para cualquier clase.
+- **Corrección:** `Player.CritChance` (Mago: +10 %) y `Player.EvasionChance` (Pícaro: +10 %) son propiedades de dominio; el motor las usa. El Guerrero mantiene su ventaja en HP (120) y defensa (10), ya reflejada en las estadísticas iniciales.
+- **Tests:** `Classes_HaveTheirPassiveBonuses`.
+
+### A4. El veneno sobrevivía al final del combate
+
+- **Dónde:** `Game.razor` y `Actions.cs`.
+- **Qué pasaba:** al vencer no se llamaba a `ClearStatusEffects`. El veneno seguía activo en el menú (la UI lo mostraba) y se descontaba en el siguiente combate, incluso contra otro enemigo.
+- **Corrección:** `ResolveVictory` y `ResolveDefeat` limpian los efectos de estado; la huida ya lo hacía.
+
+### A5. Usar una poción en combate no actualizaba la barra de HP (web)
+
+- **Dónde:** `Game.razor`, rama `PlayerAction.UsePotion`.
+- **Qué pasaba:** `Renderer.PlayerHp` solo se refrescaba en `PrintCombatHeader` y `PrintCombatRound`, así que la barra del héroe seguía mostrando el HP anterior a la poción hasta la ronda siguiente.
+- **Corrección:** tras usar la poción se llama a `Renderer.PrintStatus`, que recalcula la barra y el estado de veneno.
+
+### A6. El inventario no se cerraba con Escape/B (web)
+
+- **Dónde:** `Game.razor`, `HandleInventoryKey`.
+- **Qué pasaba:** `B`/`Escape` volvían atrás en tienda y viaje, pero no en el inventario (solo Enter/Espacio).
+- **Corrección:** se aceptan las cuatro teclas.
+
+---
+
+## Medios (rendimiento, limpieza y consistencia)
+
+### M1. Clonado doble del estado en cada acción web
+`canvasRenderer.js` hacía `state = JSON.parse(JSON.stringify(s))` sobre el objeto que Blazor acaba de deserializar. Con cuatro sprites de hasta 48×48 píxeles, cada clic duplicaba el trabajo de serialización. **Ahora** `state = s`: el objeto ya es una copia nueva por llamada de interoperabilidad.
+
+### M2. Clave de caché de sprites recalculada en cada fotograma
+`_getSpriteKey` recorría hasta 50 píxeles por sprite en cada fotograma (60 fps). **Ahora** se memoiza por objeto con un `WeakMap` (la entrada desaparece con el sprite).
+
+### M3. Menú dibujado en el canvas fuera de los límites
+`drawMenu` pintaba botones desde `y = 420` con 26 px de alto: con más de una opción se salía del lienzo de 450 px y tapaba las dos últimas líneas del registro (`y = 340..450`). La interacción real ya la dan los botones DOM de Blazor, así que la función y sus llamadas se han eliminado.
+
+### M4. Colores del registro web incompletos
+Se buscaban `CRITICO`, `Victoria` y `oro`, pero los mensajes reales usan `¡GOLPE CRÍTICO!`, `¡VICTORIA!`, `Oro` o `¡SUBISTE...!`. **Ahora** se reconocen mayúsculas, minúsculas y acentos, además de veneno e intención.
+
+### M5. Números mágicos duplicados en `Enemy`
+El ×3 del aliento, ×1,5 de furia, 50 % de escudo y carga, umbrales 50 %/30 %, 2 turnos de escudo/carga y el 0,15 por piso de mazmorra estaban escritos a mano aunque existían constantes en `GameConstants`. **Ahora** todo usa las constantes (se añaden `BossChargeTurns` y `CritMultiplier`). Los valores no cambian: los tests de comportamiento existentes siguen validando la misma aritmética.
+
+### M6. Reserva innecesaria en `Enemy.Random`
+Cada encuentro hacía `Templates.Take(n).ToArray()` para elegir un enemigo. **Ahora** se genera un índice directo sobre `Templates` con `Math.Clamp`.
+
+### M7. Código muerto en la web y en el núcleo
+- `WebRenderer` conservaba `SelectMenuAsync`, `PromptAsync`, `ConfirmAsync`, `WaitAsync`, `Pause` y el estado asociado (`_menuTcs`, `_inputTcs`, `_confirmTcs`…): nunca se llamaban porque `Game.razor` gestiona las pantallas directamente. Eliminados (~90 líneas y varios `TaskCompletionSource`).
+- `IRenderer.cs` era una interfaz sin ninguna implementación; `Animations.cs` y `Animation.cs` no se referenciaban desde ningún sitio. Eliminados (63 + 77 + 59 líneas).
+
+### M8. `TravelTo` aceptaba destinos inexistentes
+`GameState.CurrentLocationId` quedaba con un id inválido aunque `World.Get` devolviera la aldea por defecto. **Ahora** `GameActions.TravelTo` valida el destino y no mueve al jugador si no existe o si ya está allí.
+
+---
+
+## Bajos / experiencia de usuario
+
+### B1. HUD web sin HP numérico ni experiencia
+El canvas dibujaba la barra de HP sin cifras y no mostraba la experiencia. **Ahora** muestra `HP actual/máximo` sobre la barra y `EXP actual/siguiente` en el panel de estadísticas.
+
+### B2. Sin señal persistente de lo que hará el enemigo
+Solo el jefe avisaba por mensajes. **Ahora** `Enemy.IntentText` describe la próxima acción (aliento ×3, carga, escudo restante, veneno, furia) y se muestra en el panel de combate web, en el canvas y en el menú de escritorio. Ver [COMPARATIVA.md](COMPARATIVA.md).
+
+### B3. Accesibilidad
+- Se añade `:focus-visible` para botones e inputs (navegación con teclado visible).
+- `prefers-reduced-motion`: se desactivan temblor de pantalla, destello de impacto y transiciones CSS; las animaciones de ataque se mantienen porque son informativas.
+- El registro usa mayor contraste y color para los mensajes de daño, veneno y victoria.
+
+### B4. Texto incorrecto del Berserker
+Decía "duplica su ataque"; el multiplicador real es ×1,5. Corregido en `WebRenderer` y `Actions`.
+
+### B5. Documentación desactualizada
+El README no mencionaba las reglas de combate, la derrota, las pasivas ni la intención enemiga. Actualizado, junto con la versión (1.1.0) y los enlaces a esta auditoría y a la comparativa.
+
+---
+
+## Trabajo pendiente (no incluido en esta iteración)
+
+| Idea | Motivo | Dónde encaja |
+|------|--------|--------------|
+| Pruebas de UI (bUnit o Playwright) para teclado, derrota y carga en mazmorra | Los bugs C5 y C6 se detectaron revisando código; un test de componente los habría cazado | `src/TextRPG.Tests` o proyecto nuevo |
+| Mochila/equipo interactivo (desequipar, vender) | `Player.Unequip` existe y solo se usa en tests | Web y escritorio |
+| Misiones | `Player.CompletedQuests` existe pero nunca se usa | `GameActions` + UI |
+| Habilidades activas por clase | Hoy la identidad de clase son stats + una pasiva; el mercado usa habilidades con recursos | `CombatEngine` |
+| Guardado con versión de formato | `GameState` no tiene `SchemaVersion`; los cambios de modelo pueden romper saves antiguos | `SaveManager` |
+| Balance con simulación | Los valores (×3 del jefe, 25 % de oro perdido) son razonables pero no se han medido con Monte Carlo | Tests / herramienta |
+| Música y efectos de sonido | No hay audio en ninguna versión | WebAudio / Raylib |
+
+*Nota de verificación: los cambios de código se han revisado y compilado con `dotnet test` (ver el historial de commits); las pruebas de interfaz (web y escritorio) requieren navegador o ventana y se detallan en el README.*

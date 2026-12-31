@@ -79,7 +79,8 @@
     else if (Renderer.CurrentScreen == WebRenderer.Screen.Defeat)
     {
         <CombatPanel Mode="CombatPanel.CombatMode.Defeat"
-                     OnRestart="DoRestartGame" />
+                     Summary="@_defeatSummary"
+                     OnRestart="DoContinueAfterDefeat" />
     }
 
     @* Inventory *@
@@ -164,6 +165,7 @@
     private readonly CombatEngine _combat = new();
     private string _heroName = "Héroe";
     private bool _hasSavedGame = false;
+    private string _defeatSummary = "";
 
     private int GetPlayerGold() => _player?.Gold ?? 0;
     private List<Item> GetPlayerInventory() => _player?.Inventory ?? [];
@@ -190,12 +192,40 @@
             if (string.IsNullOrEmpty(json)) return false;
             _state = System.Text.Json.JsonSerializer.Deserialize<GameState>(json);
             if (_state == null) return false;
+
+            // Partidas antiguas guardadas con el héroe a 0 HP: se rescatan con la regla de derrota.
+            if (_state.Player.CurrentHp <= 0 && !_state.HasWon)
+            {
+                var rescued = GameActions.ResolveDefeat(_state);
+                Renderer.MarkupLine(rescued.Message);
+            }
+
             _currentLocation = _state.CurrentLocation;
             Renderer.Clear();
             Renderer.PrintStatus(_state.Player);
             Renderer.PrintLocation(_state.CurrentLocation);
-            Renderer.SetScreen(WebRenderer.Screen.MainMenu);
-            Renderer.MarkupLine("Partida cargada.");
+
+            if (_state.HasWon)
+            {
+                Renderer.SetScreen(WebRenderer.Screen.Title);
+                Renderer.MarkupLine("★ ¡HAS COMPLETADO EL JUEGO! ★");
+            }
+            else if (_state.IsInDungeon)
+            {
+                // Se guardó en la mazmorra: se retoma en el piso donde estaba el héroe.
+                Renderer.DungeonFloor = _state.DungeonFloor;
+                Renderer.SetScreen(WebRenderer.Screen.DungeonFloor);
+                Renderer.MarkupLine($"Estás en el piso {_state.DungeonFloor} de la Mazmorra Profunda.");
+            }
+            else if (_currentLocation.IsDungeon)
+            {
+                Renderer.SetScreen(WebRenderer.Screen.DungeonEntrance);
+            }
+            else
+            {
+                Renderer.SetScreen(WebRenderer.Screen.MainMenu);
+                Renderer.MarkupLine("Partida cargada.");
+            }
             return true;
         }
         catch { return false; }
@@ -266,8 +296,10 @@
                 await HandleDungeonFloorKey(e.Key);
                 break;
             case WebRenderer.Screen.Victory:
+                if (e.Key is "Enter" or " ") await DoContinueAfterBattle();
+                break;
             case WebRenderer.Screen.Defeat:
-                if (e.Key is "Enter" or " ") BackToMain();
+                if (e.Key is "Enter" or " ") await DoContinueAfterDefeat();
                 break;
         }
     }
@@ -354,7 +386,7 @@
     {
         if (key is "U" or "u")
             await DoUsePotion();
-        else if (key is "Enter" or " ")
+        else if (key is "Enter" or " " or "Escape" or "B" or "b")
             BackToMain();
     }
 
@@ -413,12 +445,31 @@
         Renderer.PrintLocation(_state.CurrentLocation);
         Renderer.SetScreen(WebRenderer.Screen.MainMenu);
         await AutoSave();
+        _hasSavedGame = true;
         await PushRenderState();
     }
 
     private async Task DoExplore()
     {
-        _currentEnemy = Enemy.Random(_state!.Player.Level);
+        if (_state == null || _currentLocation == null) return;
+
+        // La Mazmorra Profunda no tiene exploración aleatoria: se entra o se sigue bajando de piso.
+        if (_currentLocation.IsDungeon)
+        {
+            if (_state.IsInDungeon)
+            {
+                Renderer.DungeonFloor = _state.DungeonFloor;
+                Renderer.SetScreen(WebRenderer.Screen.DungeonFloor);
+            }
+            else
+            {
+                Renderer.SetScreen(WebRenderer.Screen.DungeonEntrance);
+            }
+            await PushRenderState();
+            return;
+        }
+
+        _currentEnemy = Enemy.Random(_state.Player.Level);
         _state.TotalBattles++;
         Renderer.PrintCombatHeader(_state.Player, _currentEnemy);
         Renderer.DungeonFloor = 0;
@@ -454,7 +505,10 @@
             var (used, msg, _) = GameActions.UsePotion(_state.Player);
             Renderer.MarkupLine(msg);
             if (used)
+            {
                 Renderer.PlayHealAnimation();
+                Renderer.PrintStatus(_state.Player); // refresca la barra de HP del combate
+            }
             await PushRenderState();
             return; // No gasta turno
         }
@@ -466,13 +520,10 @@
 
         if (!_currentEnemy.IsAlive)
         {
-            _state.TotalVictories++;
             var enemy = _currentEnemy;
-            _state.Player.Gold += enemy.GoldReward;
-            _state.Player.GainExperience(enemy.ExpReward);
-            var prevLevel = _state.Player.Level;
-            Renderer.PrintVictory(enemy, enemy.ExpReward, enemy.GoldReward);
-            if (_state.Player.Level > prevLevel)
+            var reward = GameActions.ResolveVictory(_state, enemy);
+            Renderer.PrintVictory(enemy, reward.ExpGained, reward.GoldGained);
+            if (reward.LevelsGained > 0)
                 Renderer.PrintLevelUp(_state.Player);
 
             // Verificar si es jefe de mazmorra
@@ -481,6 +532,7 @@
                 // VICTORIA FINAL
                 GameActions.SetVictory(_state);
                 _currentEnemy = null;
+                Renderer.DungeonFloor = 0;
                 Renderer.MarkupLine("╔══ ¡HAS GANADO EL JUEGO! ══╗");
                 Renderer.SetScreen(WebRenderer.Screen.Title);
                 await AutoSave();
@@ -490,19 +542,38 @@
         }
         else if (!_state.Player.IsAlive)
         {
+            // Derrota compartida con el escritorio: despierta en la aldea, pierde parte del oro
+            // y la partida guardada nunca queda con el héroe a 0 HP.
+            var outcome = GameActions.ResolveDefeat(_state);
+            _defeatSummary = outcome.Message;
+            _currentEnemy = null;
+            _currentLocation = _state.CurrentLocation;
+            Renderer.DungeonFloor = 0;
             Renderer.PrintDefeat();
-            if (_state.IsInDungeon)
-            {
-                _state.ResetDungeon();
-                _state.CurrentLocationId = "village";
-                _currentLocation = _state.CurrentLocation;
-            }
+            Renderer.MarkupLine(outcome.Message);
+            Renderer.PrintStatus(_state.Player);
+            Renderer.PrintLocation(_state.CurrentLocation);
             await AutoSave();
             await PushRenderState();
             return;
         }
 
         await AutoSave();
+        await PushRenderState();
+    }
+
+    private async Task DoContinueAfterDefeat()
+    {
+        _currentEnemy = null;
+        _defeatSummary = "";
+        Renderer.Clear();
+        if (_state != null)
+        {
+            Renderer.PrintStatus(_state.Player);
+            Renderer.PrintLocation(_state.CurrentLocation);
+            Renderer.MarkupLine("Despiertas en la aldea, maltrecho pero vivo.");
+        }
+        Renderer.SetScreen(WebRenderer.Screen.MainMenu);
         await PushRenderState();
     }
 

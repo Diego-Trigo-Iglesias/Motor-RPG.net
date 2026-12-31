@@ -26,12 +26,14 @@ public sealed class CombatEngine : ICombatEngine
         if (player.IsDefending)
             rawPlayerDamage = (int)(rawPlayerDamage * GameConstants.DefendAttackReduction);
 
-        var isCritical  = _rng.Next(100) < GameConstants.CritChance;
+        // El crítico depende de la clase (el Mago tiene más probabilidad).
+        var isCritical  = _rng.Next(100) < player.CritChance;
         var enemyDodge  = _rng.Next(100) < GameConstants.EnemyEvasionChance;
-        var playerDodge = _rng.Next(100) < GameConstants.PlayerEvasionChance;
+        // El Ataque Fuerte abre la guardia: ese turno no se puede esquivar el contraataque.
+        var playerDodge = !isHeavy && _rng.Next(100) < player.EvasionChance;
 
         // Aplicar defensa del enemigo (escudo)
-        int playerDamage = enemyDodge ? 0 : (isCritical ? rawPlayerDamage * 2 : rawPlayerDamage);
+        int playerDamage = enemyDodge ? 0 : (isCritical ? (int)(rawPlayerDamage * GameConstants.CritMultiplier) : rawPlayerDamage);
         playerDamage = enemy.ApplyDefense(playerDamage);
 
         //  3. Calcular daño del enemigo 
@@ -100,12 +102,15 @@ public sealed class CombatEngine : ICombatEngine
 
     public void ApplyRound(Player player, Enemy enemy, CombatRound round)
     {
-        enemy.CurrentHp  -= round.PlayerDamage;
-        player.CurrentHp -= round.EnemyDamage;
-
-        // Asegurar que no baje de 0
+        enemy.CurrentHp -= round.PlayerDamage;
         if (enemy.CurrentHp < 0) enemy.CurrentHp = 0;
-        if (player.CurrentHp < 0) player.CurrentHp = 0;
+
+        // Un enemigo que cae con este golpe no llega a contraatacar.
+        if (enemy.CurrentHp > 0)
+        {
+            player.CurrentHp -= round.EnemyDamage;
+            if (player.CurrentHp < 0) player.CurrentHp = 0;
+        }
     }
 
     // ══════════════════════════════════════════════════

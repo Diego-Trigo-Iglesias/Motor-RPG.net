@@ -32,6 +32,7 @@ public static class Actions
         enemy = Enemy.Random(gs.Player.Level);
         gs.TotalBattles++;
         r.CombatRound = 0;
+        r.ClearMsgs();
         r.UpdateState(gs.Player, enemy);
         r.AddMsg("Te adentras en la oscuridad...");
         r.AddMsg("Un " + enemy.Name + " aparece ante ti!");
@@ -44,6 +45,7 @@ public static class Actions
         enemy = GameActions.CreateDungeonEnemy(gs);
         gs.TotalBattles++;
         r.CombatRound = 0;
+        r.ClearMsgs();
         r.UpdateState(gs.Player, enemy);
         r.AddMsg("PISO " + gs.DungeonFloor + " — " + GameActions.GetDungeonFloorName(gs.DungeonFloor));
         r.AddMsg("Un " + enemy.Name + " bloquea tu camino!");
@@ -125,16 +127,11 @@ public static class Actions
         //  Verificar resultados 
         if (!enemy.IsAlive)
         {
-            gs.TotalVictories++;
-            int gold = enemy.GoldReward;
-            int exp = enemy.ExpReward;
-            gs.Player.Gold += gold;
-            gs.Player.GainExperience(exp);
-            int prevLvl = gs.Player.Level;
+            var reward = GameActions.ResolveVictory(gs, enemy);
 
             r.AddMsg("");
             r.AddMsg("╔══ ¡VICTORIA! ══╗");
-            r.AddMsg("+" + exp + " EXP  +" + gold + " Oro");
+            r.AddMsg("+" + reward.ExpGained + " EXP  +" + reward.GoldGained + " Oro");
 
             // Bonus por estar en mazmorra
             if (gs.IsInDungeon && gs.DungeonFloor == GameConstants.DungeonFloorCount)
@@ -142,7 +139,7 @@ public static class Actions
                 r.AddMsg("╔══ ¡DERROTASTE AL DRAGÓN ANCESTRAL! ══╗");
             }
 
-            if (gs.Player.Level > prevLvl)
+            if (reward.LevelsGained > 0)
                 r.AddMsg("¡SUBISTE AL NIVEL " + gs.Player.Level + "!");
             r.PlayVictory();
             r.UpdateState(gs.Player, null);
@@ -234,6 +231,18 @@ public static class Actions
         r.UpdateState(gs.Player, null);
     }
 
+    /// <summary>Resuelve la derrota del jugador: despierta en la aldea con el HP al máximo y
+    /// pierde parte de su oro. Devuelve el mensaje para mostrarlo en el registro.</summary>
+    public static string HandleDefeat(GameRenderer r, GameState gs, ref Location loc)
+    {
+        var outcome = GameActions.ResolveDefeat(gs);
+        loc = gs.CurrentLocation;
+        r.ClearEnemy();
+        r.SetLocation(gs.CurrentLocationId, loc.Name, loc.Description);
+        r.UpdateState(gs.Player, null);
+        return outcome.Message;
+    }
+
     /// <summary>Maneja la victoria sobre el jefe final.</summary>
     public static void WinGame(GameRenderer r, GameState gs)
     {
@@ -262,7 +271,7 @@ public static class Actions
     {
         EnemyBehavior.Shielded  => "Escudo mágico: reduce el daño los primeros 2 turnos",
         EnemyBehavior.Venomous  => "Ataque venenoso: aplica veneno que daña por turno",
-        EnemyBehavior.Berserker => "Enfurece al 50% de HP: duplica su ataque",
+        EnemyBehavior.Berserker => "Enfurece al 50% de HP: aumenta su ataque un 50%",
         EnemyBehavior.Boss      => "JEFE FINAL: carga energía 2 turnos y desata un ataque masivo",
         _                       => ""
     };
