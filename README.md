@@ -2,7 +2,7 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.2.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.3.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
@@ -44,6 +44,7 @@ Demo en WebAssembly sin instalación.
 | **Copia de seguridad** | Exportar e importar la partida en web como texto JSON, con validación y migración |
 | **Guardado versionado** | Esquema 2 con migraciones automáticas de partidas antiguas (semilla, antorcha, misiones, usos de habilidad) |
 | **Sonido opcional** | Efectos sintetizados con WebAudio en web y WAV con Raylib en escritorio; tecla `M` para silenciar |
+| **Bilingüe español / inglés** | Interfaz, objetos, misiones, enemigos, mensajes y canvas en español o inglés; se cambia con `L` o el botón 🌐 (la web lo recuerda en el navegador; el escritorio parte del idioma del sistema) |
 | **Derrota sin bloqueo** | Si caes, despiertas en la aldea con el HP al máximo y pierdes el 25 % de tu oro y el progreso de la mazmorra |
 | **Accesibilidad** | Navegación completa por teclado, foco visible y respeto por `prefers-reduced-motion` |
 
@@ -65,6 +66,7 @@ dotnet run --project src/TextRPG
 | `E` | Equipar el primer objeto equipable desde el inventario (escritorio) |
 | `V` | Vender el primer objeto en la tienda |
 | `M` | Silenciar / activar el sonido |
+| `L` | Cambiar de idioma (español / English): en cualquier pantalla de la web y en el título del escritorio |
 | `ENTER` / `SPACE` | Confirmar / Atacar |
 | `B` / `ESC` | Volver / Huir / Salir (incluido el inventario) |
 | Teclado alfanumérico | Escribir nombre del personaje o semilla |
@@ -105,6 +107,7 @@ TextRPG.sln
 │   ├── SaveSystem/              -- ISaveManager, SaveManager (JSON) y SaveMigrations
 │   ├── Rendering/               -- IconPalette
 │   ├── Constants/               -- GameConstants, ShopCatalog
+│   ├── Localization/            -- Loc (es/en), LocEnglish y diccionarios de dominio, web y escritorio
 │   ├── GameActions.cs           -- Lógica pura de dominio (usado por Desktop y Web)
 │   └── Enums/                   -- CharacterClass
 │
@@ -122,7 +125,7 @@ dotnet test TextRPG.sln
 dotnet test src/TextRPG.Web.Tests/TextRPG.Web.Tests.csproj
 ```
 
-**97 tests de dominio** (xUnit) que cubren:
+**110 tests de dominio** (xUnit) que cubren:
 - **Combate**: simulación de rondas, victoria/derrota y comportamientos de los enemigos (escudo, veneno, furia, ciclo del jefe)
 - **Reglas**: un enemigo que cae no contraataca, el escudo no gasta turnos con esquivas, el Ataque Fuerte no se esquiva, pasivas de clase e intención del jefe
 - **Habilidades**: Embestida aturde y gasta el uso, sin usos actúa como ataque normal, Misil arcano ignora escudo con daño fijo, Puñalada trapera critica siempre ignorando escudo, oscuridad −25 %
@@ -133,8 +136,9 @@ dotnet test src/TextRPG.Web.Tests/TextRPG.Web.Tests.csproj
 - **Jugador**: creación por clase, level up, curación, experiencia
 - **Saves**: guardado/carga JSON, múltiples slots, archivos corruptos, migración de partidas antiguas (esquema 2)
 - **Semilla y puntuación**: reto diario determinista, puntuación creciente
+- **Localización es/en**: catálogo inglés de objetos, misiones, localizaciones, habilidades, enemigos, intenciones y acciones; normalización de códigos de idioma, evento de cambio y vuelta al español
 
-**6 tests de componentes Razor** (bUnit): título con reto diario/marca/copia, panel de combate con habilidad y objetos (y sin habilidad si no quedan usos), inventario con misiones y equipar/desequipar, tienda con compra/venta y panel de copia de seguridad.
+**7 tests de componentes Razor** (bUnit): título con reto diario/marca/copia, panel de combate con habilidad y objetos (y sin habilidad si no quedan usos), inventario con misiones y equipar/desequipar, tienda con compra/venta, panel de copia de seguridad y título/combate en inglés.
 
 GitHub Actions ejecuta ambos proyectos en cada push a `master` y en cada pull request.
 
@@ -168,13 +172,14 @@ GitHub Actions ejecuta ambos proyectos en cada push a `master` y en cada pull re
 - **Semilla y reto diario**: la semilla decide las salas; el reto diario usa la fecha (yyyyMMdd) como semilla. Las mejores marcas (puntuación = nivel ×100 + victorias ×10 + mejor piso ×50 + oro/10 + 500 si ganas) se guardan localmente (top 5).
 - **Guardado**: esquema 2; `SaveMigrations.Normalize` completa partidas antiguas al cargarlas (semilla derivada de la fecha de creación, antorcha, usos de habilidad, listas nulas).
 - **Copia de seguridad web**: menú `[8]` o título `[4]`; exporta el JSON al portapapeles o archivo y lo importa validándolo.
+- **Idioma**: el diccionario inglés usa el texto español como clave (`Loc.T`/`Loc.F`), así que el español nunca cambia. En la web el idioma se guarda en `localStorage` (`TextRPG_lang`) y por defecto sigue al navegador; en escritorio parte del idioma del sistema. Al cargar una partida guardada se re-traducen los nombres y descripciones de los objetos por Id.
 
 ---
 
 ## Documentación
 
 - [Auditoría](docs/AUDITORIA.md): bugs críticos y altos encontrados, correcciones, optimizaciones y trabajo pendiente.
-- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.2.0).
+- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.3.0).
 
 ---
 

@@ -21,9 +21,9 @@ public static class Actions
         loc = gs.CurrentLocation;
         r.SetPlayer(gs.Player);
         r.SetLocation(gs.CurrentLocationId, loc.Name, loc.Description);
-        r.AddMsg("Bienvenido, " + (gs.Player.Name) + "! Tu aventura comienza...");
-        r.AddMsg("Te encuentras en la " + loc.Name + ".");
-        r.AddMsg("Semilla de la partida: " + gs.Seed + ".");
+        r.AddMsg(Loc.F("Bienvenido, {0}! Tu aventura comienza...", gs.Player.Name));
+        r.AddMsg(Loc.F("Te encuentras en la {0}.", loc.Name));
+        r.AddMsg(Loc.F("Semilla de la partida: {0}.", gs.Seed));
         r.ShowGame();
         Menus.ShowMain(r, gs.Player, loc);
     }
@@ -35,8 +35,8 @@ public static class Actions
         r.CombatRound = 0;
         r.ClearMsgs();
         r.UpdateState(gs.Player, enemy);
-        r.AddMsg("Te adentras en la oscuridad...");
-        r.AddMsg("Un " + enemy.Name + " aparece ante ti!");
+        r.AddMsg(Loc.T("Te adentras en la oscuridad..."));
+        r.AddMsg(Loc.F("Un {0} aparece ante ti!", enemy.Name));
         Menus.ShowCombat(r, enemy);
     }
 
@@ -48,13 +48,13 @@ public static class Actions
         r.CombatRound = 0;
         r.ClearMsgs();
         r.UpdateState(gs.Player, enemy);
-        r.AddMsg("PISO " + gs.DungeonFloor + " — " + GameActions.GetDungeonFloorName(gs.DungeonFloor));
-        r.AddMsg("Antorcha: " + gs.DungeonTorch + "/" + GameConstants.MaxTorch + " · Sala: " + GameActions.GetRoomName(gs.DungeonRoom));
+        r.AddMsg(Loc.F("PISO {0} — {1}", gs.DungeonFloor, GameActions.GetDungeonFloorName(gs.DungeonFloor)));
+        r.AddMsg(Loc.F("Antorcha: {0}/{1} · Sala: {2}", gs.DungeonTorch, GameConstants.MaxTorch, GameActions.GetRoomName(gs.DungeonRoom)));
         if (gs.Player.IsInDarkness)
-            r.AddMsg("La antorcha se ha apagado: luchas a oscuras (-25% de daño).");
-        r.AddMsg("Un " + enemy.Name + " bloquea tu camino!");
+            r.AddMsg(Loc.T("La antorcha se ha apagado: luchas a oscuras (-25% de daño)."));
+        r.AddMsg(Loc.F("Un {0} bloquea tu camino!", enemy.Name));
         if (enemy.Behavior != EnemyBehavior.Normal)
-            r.AddMsg("⚠ " + GetBehaviorDescription(enemy.Behavior) + " ⚠");
+            r.AddMsg(Loc.F("⚠ {0} ⚠", GetBehaviorDescription(enemy.Behavior)));
         Menus.ShowCombat(r, enemy);
     }
 
@@ -74,7 +74,7 @@ public static class Actions
 
         if (action == PlayerAction.Flee)
         {
-            r.AddMsg("Huyes del combate!");
+            r.AddMsg(Loc.T("Huyes del combate!"));
             enemy = null;
             r.ClearEnemy();
             r.ClearStatusEffects(gs);
@@ -90,10 +90,10 @@ public static class Actions
         //  Mensajes de la ronda 
         string actionName = action switch
         {
-            PlayerAction.HeavyAttack => "Ataque Fuerte",
-            PlayerAction.Defend => "Defensa",
+            PlayerAction.HeavyAttack => Loc.T("Ataque Fuerte"),
+            PlayerAction.Defend => Loc.T("Defensa"),
             PlayerAction.ClassSkill when round.WasClassSkill => round.SkillName,
-            _ => "Ataque"
+            _ => Loc.T("Ataque")
         };
 
         // Mensaje de comportamiento del enemigo
@@ -102,38 +102,38 @@ public static class Actions
 
         // Daño de veneno
         if (round.PoisonDamage > 0)
-            r.AddMsg("El veneno te hace " + round.PoisonDamage + " de daño. (" + gs.Player.PoisonTurnsRemaining + " turnos restantes)");
+            r.AddMsg(Loc.F("El veneno te hace {0} de daño. ({1} turnos restantes)", round.PoisonDamage, gs.Player.PoisonTurnsRemaining));
 
         // Resultado del ataque del jugador
         if (round.EnemyDodged)
-            r.AddMsg(enemy.Name + " esquiva tu " + actionName + "!");
+            r.AddMsg(Loc.F("{0} esquiva tu {1}!", enemy.Name, actionName));
         else if (round.IgnoredShield)
-            r.AddMsg((round.IsCritical ? "¡GOLPE CRÍTICO! " : "") + actionName + " perfora la defensa: " + round.PlayerDamage + " de daño a " + enemy.Name + ".");
+            r.AddMsg((round.IsCritical ? Loc.T("¡GOLPE CRÍTICO! ") : "") + Loc.F("{0} perfora la defensa: {1} de daño a {2}.", actionName, round.PlayerDamage, enemy.Name));
         else if (round.ShieldActive)
-            r.AddMsg(actionName + " golpea el escudo! Daño reducido: " + round.PlayerDamage);
+            r.AddMsg(Loc.F("{0} golpea el escudo! Daño reducido: {1}", actionName, round.PlayerDamage));
         else if (round.IsCritical)
-            r.AddMsg("¡GOLPE CRÍTICO! Infliges " + round.PlayerDamage + " de daño.");
+            r.AddMsg(Loc.F("¡GOLPE CRÍTICO! Infliges {0} de daño.", round.PlayerDamage));
         else
-            r.AddMsg(actionName + " causa " + round.PlayerDamage + " de daño a " + enemy.Name + ".");
+            r.AddMsg(Loc.F("{0} causa {1} de daño a {2}.", actionName, round.PlayerDamage, enemy.Name));
 
         // Contraataque del enemigo (si sigue vivo)
         if (enemy.IsAlive && round.EnemyStunned)
         {
-            r.AddMsg(enemy.Name + " queda aturdido y pierde su turno.");
+            r.AddMsg(Loc.F("{0} queda aturdido y pierde su turno.", enemy.Name));
         }
         else if (enemy.IsAlive && !round.PlayerDodged && round.EnemyDamage > 0)
         {
-            string hitDesc = round.PlayerDefended ? " (mitigado por defensa)" : "";
-            r.AddMsg(enemy.Name + " te golpea por " + round.EnemyDamage + hitDesc + ".");
+            string hitDesc = round.PlayerDefended ? Loc.T(" (mitigado por defensa)") : "";
+            r.AddMsg(Loc.F("{0} te golpea por {1}{2}.", enemy.Name, round.EnemyDamage, hitDesc));
         }
         else if (enemy.IsAlive && round.PlayerDodged)
         {
-            r.AddMsg("Esquivas el ataque de " + enemy.Name + "!");
+            r.AddMsg(Loc.F("Esquivas el ataque de {0}!", enemy.Name));
         }
 
         // Efecto de enemigo enfurecido
         if (round.EnemyIsEnraged)
-            r.AddMsg("¡" + enemy.Name + " está ENFURECIDO! Su poder aumenta!");
+            r.AddMsg(Loc.F("¡{0} está ENFURECIDO! Su poder aumenta!", enemy.Name));
 
         //  Verificar resultados 
         if (!enemy.IsAlive)
@@ -144,7 +144,7 @@ public static class Actions
 
         if (!gs.Player.IsAlive)
         {
-            r.AddMsg("Has caído en combate...");
+            r.AddMsg(Loc.T("Has caído en combate..."));
             r.ClearMenu();
             return false;
         }
@@ -180,22 +180,22 @@ public static class Actions
         var reward = GameActions.ResolveVictory(gs, enemy);
 
         r.AddMsg("");
-        r.AddMsg("╔══ ¡VICTORIA! ══╗");
-        r.AddMsg("+" + reward.ExpGained + " EXP  +" + reward.GoldGained + " Oro");
+        r.AddMsg(Loc.T("╔══ ¡VICTORIA! ══╗"));
+        r.AddMsg(Loc.F("+{0} EXP  +{1} Oro", reward.ExpGained, reward.GoldGained));
         if (reward.Loot != null)
-            r.AddMsg("Botín: " + reward.Loot.Name + " (añadido al inventario)");
+            r.AddMsg(Loc.F("Botín: {0} (añadido al inventario)", reward.Loot.Name));
         if (reward.QuestsCompleted != null)
             foreach (var quest in reward.QuestsCompleted)
-                r.AddMsg("¡Misión completada! " + quest.Name + ": " + quest.Description);
+                r.AddMsg(Loc.F("¡Misión completada! {0}: {1}", quest.Name, quest.Description));
 
         // Bonus por estar en mazmorra
         if (gs.IsInDungeon && gs.DungeonFloor == GameConstants.DungeonFloorCount)
         {
-            r.AddMsg("╔══ ¡DERROTASTE AL DRAGÓN ANCESTRAL! ══╗");
+            r.AddMsg(Loc.T("╔══ ¡DERROTASTE AL DRAGÓN ANCESTRAL! ══╗"));
         }
 
         if (reward.LevelsGained > 0)
-            r.AddMsg("¡SUBISTE AL NIVEL " + gs.Player.Level + "!");
+            r.AddMsg(Loc.F("¡SUBISTE AL NIVEL {0}!", gs.Player.Level));
         r.PlayVictory();
         r.UpdateState(gs.Player, null);
         r.ClearMenu();
@@ -253,7 +253,7 @@ public static class Actions
         int index = p.Inventory.FindIndex(i => Player.SlotFor(i.Type) != EquipmentSlot.None);
         if (index < 0)
         {
-            r.AddMsg("No hay nada que equipar en el inventario.");
+            r.AddMsg(Loc.T("No hay nada que equipar en el inventario."));
             return false;
         }
         var result = GameActions.EquipFromInventory(p, index);
@@ -271,10 +271,10 @@ public static class Actions
         GameActions.EnterDungeon(gs);
         r.ClearMsgs();
         r.AddMsg("╔═══════════════════════════════╗");
-        r.AddMsg("║   TE ADENTRAS EN LA MAZMORRA  ║");
-        r.AddMsg("║   No hay vuelta atrás...       ║");
+        r.AddMsg(Loc.T("║   TE ADENTRAS EN LA MAZMORRA  ║"));
+        r.AddMsg(Loc.T("║   No hay vuelta atrás...       ║"));
         r.AddMsg("╚═══════════════════════════════╝");
-        r.AddMsg("Antorcha inicial: " + gs.DungeonTorch + "/" + GameConstants.MaxTorch);
+        r.AddMsg(Loc.F("Antorcha inicial: {0}/{1}", gs.DungeonTorch, GameConstants.MaxTorch));
         r.PlayTravel("village", "dungeon");
         r.UpdateState(gs.Player, null);
     }
@@ -283,7 +283,7 @@ public static class Actions
     {
         GameActions.AdvanceDungeonFloor(gs);
         r.ClearMsgs();
-        r.AddMsg("Bajando al PISO " + gs.DungeonFloor + "...");
+        r.AddMsg(Loc.F("Bajando al PISO {0}...", gs.DungeonFloor));
         r.AddMsg(GameActions.GetDungeonFloorName(gs.DungeonFloor));
         r.UpdateState(gs.Player, null);
     }
@@ -293,7 +293,7 @@ public static class Actions
         GameActions.ExitDungeon(gs);
         loc = gs.CurrentLocation;
         r.SetLocation(gs.CurrentLocationId, loc.Name, loc.Description);
-        r.AddMsg("Escapas de la mazmorra, derrotado...");
+        r.AddMsg(Loc.T("Escapas de la mazmorra, derrotado..."));
         r.UpdateState(gs.Player, null);
     }
 
@@ -315,20 +315,20 @@ public static class Actions
         var quests = GameActions.SetVictory(gs);
         r.ClearMsgs();
         r.AddMsg("╔══════════════════════════════════════╗");
-        r.AddMsg("║   HAS VENCIDO AL DRAGÓN ANCESTRAL!   ║");
-        r.AddMsg("║   LA MAZMORRA HA SIDO PURIFICADA.    ║");
+        r.AddMsg(Loc.T("║   HAS VENCIDO AL DRAGÓN ANCESTRAL!   ║"));
+        r.AddMsg(Loc.T("║   LA MAZMORRA HA SIDO PURIFICADA.    ║"));
         r.AddMsg("╚══════════════════════════════════════╝");
         r.AddMsg("");
-        r.AddMsg("Estadísticas finales:");
-        r.AddMsg("  Nivel alcanzado: " + gs.Player.Level);
-        r.AddMsg("  Batallas libradas: " + gs.TotalBattles);
-        r.AddMsg("  Victorias: " + gs.TotalVictories);
-        r.AddMsg("  Clase: " + gs.Player.Class);
-        r.AddMsg("  Semilla: " + gs.Seed);
+        r.AddMsg(Loc.T("Estadísticas finales:"));
+        r.AddMsg("  " + Loc.F("Nivel alcanzado: {0}", gs.Player.Level));
+        r.AddMsg("  " + Loc.F("Batallas libradas: {0}", gs.TotalBattles));
+        r.AddMsg("  " + Loc.F("Victorias: {0}", gs.TotalVictories));
+        r.AddMsg("  " + Loc.F("Clase: {0}", gs.Player.Class));
+        r.AddMsg("  " + Loc.F("Semilla: {0}", gs.Seed));
         foreach (var quest in quests)
-            r.AddMsg("  ¡Misión completada! " + quest.Name);
+            r.AddMsg("  " + Loc.F("¡Misión completada! {0}", quest.Name));
         r.AddMsg("");
-        r.AddMsg("¡Gracias por jugar TextRPG!");
+        r.AddMsg(Loc.T("¡Gracias por jugar TextRPG!"));
         r.ClearMenu();
     }
 
@@ -338,10 +338,10 @@ public static class Actions
 
     private static string GetBehaviorDescription(EnemyBehavior behavior) => behavior switch
     {
-        EnemyBehavior.Shielded  => "Escudo mágico: reduce el daño los primeros 2 turnos",
-        EnemyBehavior.Venomous  => "Ataque venenoso: aplica veneno que daña por turno",
-        EnemyBehavior.Berserker => "Enfurece al 50% de HP: aumenta su ataque un 50%",
-        EnemyBehavior.Boss      => "JEFE FINAL: carga energía 2 turnos y desata un ataque masivo",
+        EnemyBehavior.Shielded  => Loc.T("Escudo mágico: reduce el daño los primeros 2 turnos"),
+        EnemyBehavior.Venomous  => Loc.T("Ataque venenoso: aplica veneno que daña por turno"),
+        EnemyBehavior.Berserker => Loc.T("Enfurece al 50% de HP: aumenta su ataque un 50%"),
+        EnemyBehavior.Boss      => Loc.T("JEFE FINAL: carga energía 2 turnos y desata un ataque masivo"),
         _                       => ""
     };
 }

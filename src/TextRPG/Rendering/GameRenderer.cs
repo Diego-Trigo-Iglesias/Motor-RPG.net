@@ -1,4 +1,5 @@
 using Raylib_cs;
+using TextRPG.Core;
 using TextRPG.Core.Constants;
 using TextRPG.Core.Enums;
 using TextRPG.Core.Models;
@@ -60,10 +61,10 @@ public sealed class GameRenderer : IDisposable
     {
         if (!_enemyInit) { _deHP = e.CurrentHp; _enemyInit = true; }
         _eName = e.Name; _eHp = e.CurrentHp; _eMxHp = e.MaxHp; _eAtk = e.Attack; _eDef = e.Defense;
-        _eKey = e.Name.Contains("Rata") ? "rat" : e.Name.Contains("Goblin") ? "goblin"
-            : e.Name.Contains("Esqueleto") ? "skeleton" : e.Name.Contains("Orco") ? "orc"
-            : e.Name.Contains("Escudado") ? "goblin"
-            : e.Name.Contains("Araña") ? "skeleton"
+        _eKey = e.Name.Contains("Rata") || e.Name.Contains("Rat") ? "rat" : e.Name.Contains("Goblin") ? "goblin"
+            : e.Name.Contains("Esqueleto") || e.Name.Contains("Skeleton") ? "skeleton" : e.Name.Contains("Orco") || e.Name.Contains("Orc") ? "orc"
+            : e.Name.Contains("Escudado") || e.Name.Contains("Shieldbearer") ? "goblin"
+            : e.Name.Contains("Araña") || e.Name.Contains("Spider") ? "skeleton"
             : e.Name.Contains("Berserker") ? "orc"
             : "dragon";
     }
@@ -114,7 +115,7 @@ public sealed class GameRenderer : IDisposable
         DrawLineH(px + 20, py + 300, pw - 40, C(60, 75, 110));
 
         DrawTC("TEXTRPG", CX, 110, 48, C(255, 200, 50));
-        DrawTC("RPG de Texto Premium", CX, 165, 18, C(130, 140, 165));
+        DrawTC(Loc.T("RPG de Texto Premium"), CX, 165, 18, C(130, 140, 165));
 
         int spriteW = 100, gap = 40;
         int totalW = 3 * spriteW + 2 * gap;
@@ -127,7 +128,8 @@ public sealed class GameRenderer : IDisposable
         }
 
         float pulse = 0.7f + MathF.Sin((float)GetTime() * 3f) * 0.3f;
-        DrawTC("Pulsa [ENTER] para comenzar", CX, 420, 14, C(100, 150, 220, (byte)(255 * pulse)));
+        DrawTC(Loc.T("Pulsa [ENTER] para comenzar"), CX, 420, 14, C(100, 150, 220, (byte)(255 * pulse)));
+        DrawTC(Loc.T("[L] Cambiar idioma"), CX, 440, 11, C(100, 120, 160));
         _fx.Draw(SW, SH);
     }
 
@@ -136,9 +138,9 @@ public sealed class GameRenderer : IDisposable
         UIElements.DrawGradient(0, 0, SW, SH, C(8, 10, 22), C(20, 16, 35));
 
         int pw = 560, ph = 480, px = CX - pw / 2, py = 40;
-        UIElements.DrawPanelWithTitle(px, py, pw, ph, "CREA TU PERSONAJE", C(255, 200, 50), C(60, 75, 110));
+        UIElements.DrawPanelWithTitle(px, py, pw, ph, Loc.T("CREA TU PERSONAJE"), C(255, 200, 50), C(60, 75, 110));
 
-        DrawTL("NOMBRE DEL HÉROE", px + 24, py + 34, 12, C(130, 140, 165));
+        DrawTL(Loc.T("NOMBRE DEL HÉROE"), px + 24, py + 34, 12, C(130, 140, 165));
         int nw = pw - 48;
         UIElements.DrawPanel(px + 24, py + 52, nw, 30, C(60, 75, 110));
         DrawTL(name + (name.Length < 16 ? "_" : ""), px + 34, py + 58, 16, C(225, 230, 240));
@@ -154,12 +156,12 @@ public sealed class GameRenderer : IDisposable
         }
 
         int cy = py + 230;
-        DrawTC("Selecciona una clase:", CX, cy, 14, C(130, 140, 165));
-        DrawClassRow(px + 40, cy + 30, "[1] Guerrero", "Tanque y resistencia", C(200, 120, 80));
-        DrawClassRow(px + 40, cy + 58, "[2] Mago", "Alto daño, frágil", C(100, 120, 220));
-        DrawClassRow(px + 40, cy + 86, "[3] Pícaro", "Equilibrado, evasión", C(80, 180, 80));
+        DrawTC(Loc.T("Selecciona una clase:"), CX, cy, 14, C(130, 140, 165));
+        DrawClassRow(px + 40, cy + 30, Loc.T("[1] Guerrero"), Loc.T("Tanque y resistencia"), C(200, 120, 80));
+        DrawClassRow(px + 40, cy + 58, Loc.T("[2] Mago"), Loc.T("Alto daño, frágil"), C(100, 120, 220));
+        DrawClassRow(px + 40, cy + 86, Loc.T("[3] Pícaro"), Loc.T("Equilibrado, evasión"), C(80, 180, 80));
 
-        DrawTC("[ENTER] Confirmar", CX, py + ph - 30, 12, C(130, 140, 165));
+        DrawTC(Loc.T("[ENTER] Confirmar"), CX, py + ph - 30, 12, C(130, 140, 165));
     }
 
     public void DrawMain(Player p, Location loc)
@@ -199,12 +201,12 @@ public sealed class GameRenderer : IDisposable
         string behaviorInfo = GetBehaviorDisplay(e);
         int headerH = 34;
         UIElements.DrawPanel(M, 10, SW - 2 * M, headerH, C(60, 75, 110));
-        DrawTC("RONDA " + (_fx.CombatRound + 1) + behaviorInfo, CX, 18, 16, C(255, 200, 50));
+        DrawTC(Loc.F("RONDA {0}{1}", _fx.CombatRound + 1, behaviorInfo), CX, 18, 16, C(255, 200, 50));
 
         //  Estado de veneno activo 
         if (p.PoisonTurnsRemaining > 0)
         {
-            string poisonInfo = $"☠ VENENO: -{p.PoisonDamagePerTurn} HP/turno ({p.PoisonTurnsRemaining} turnos restantes)";
+            string poisonInfo = Loc.F("☠ VENENO: -{0} HP/turno ({1} turnos restantes)", p.PoisonDamagePerTurn, p.PoisonTurnsRemaining);
             UIElements.DrawPanel(M, 10 + headerH + 2, SW - 2 * M, 20, C(100, 30, 30));
             DrawTC(poisonInfo, CX, 12 + headerH + 2, 11, C(255, 100, 100));
             headerH += 22;
@@ -249,7 +251,7 @@ public sealed class GameRenderer : IDisposable
         if (_tex.TryGetValue(_pClass, out var pt))
             DrawTexturePro(pt, new(0, 0, pt.Width, pt.Height), new(px - spriteSize / 2 - (int)(sx / 2 - aOff), py + (int)breath, spriteSize, spriteSize), default, 0, C(225, 230, 240));
         float np = 1f + MathF.Sin(t * 2f) * 0.05f;
-        DrawTL(_pName + " Nv." + _pLv, px - spriteSize / 2, py + spriteSize + 6, 14, C((byte)(255 * np), (byte)(200 * np), (byte)(50 * np)));
+        DrawTL(_pName + " " + Loc.T("Nv.") + _pLv, px - spriteSize / 2, py + spriteSize + 6, 14, C((byte)(255 * np), (byte)(200 * np), (byte)(50 * np)));
         UIElements.DrawHP(px - spriteSize / 2, py + spriteSize + 26, spriteSize + 20, 14, _dHP, _pMxHp, C(60, 210, 70));
 
         // VS
@@ -267,10 +269,10 @@ public sealed class GameRenderer : IDisposable
     public void DrawTravel()
     {
         UIElements.DrawGradient(0, 0, SW, SH, C(10, 12, 25), C(18, 22, 40));
-        DrawHeader("VIAJAR", C(255, 200, 50));
-        UIElements.DrawLog(_log, M, 60, SW - 2 * M, 300, "DESTINOS");
+        DrawHeader(Loc.T("VIAJAR"), C(255, 200, 50));
+        UIElements.DrawLog(_log, M, 60, SW - 2 * M, 300, Loc.T("DESTINOS"));
         UIElements.DrawMenu(_menu, M, 370, SW - 2 * M);
-        DrawHelpBar("[B] Volver");
+        DrawHelpBar(Loc.T("[B] Volver"));
     }
 
     public void DrawTravelAnim(int sw, int sh)
@@ -347,40 +349,40 @@ public sealed class GameRenderer : IDisposable
     public void DrawShop()
     {
         UIElements.DrawGradient(0, 0, SW, SH, C(12, 10, 8), C(25, 20, 15));
-        DrawHeader("TIENDA  |  Oro: " + _pGold, C(255, 200, 50));
-        UIElements.DrawLog(_log, M, 60, SW - 2 * M, 300, "MERCANCÍA");
-        UIElements.DrawMenu(_menu, M, 370, SW - 2 * M, "COMPRAR");
-        DrawHelpBar("[1-7] Comprar  [V] Vender  [B] Salir");
+        DrawHeader(Loc.F("TIENDA  |  Oro: {0}", _pGold), C(255, 200, 50));
+        UIElements.DrawLog(_log, M, 60, SW - 2 * M, 300, Loc.T("MERCANCÍA"));
+        UIElements.DrawMenu(_menu, M, 370, SW - 2 * M, Loc.T("COMPRAR"));
+        DrawHelpBar(Loc.T("[1-7] Comprar  [V] Vender  [B] Salir"));
     }
 
     public void DrawSave(string[] slots, string msg)
     {
         UIElements.DrawGradient(0, 0, SW, SH, C(8, 10, 22), C(18, 22, 40));
-        DrawHeader("GUARDAR PARTIDA", C(255, 200, 50));
+        DrawHeader(Loc.T("GUARDAR PARTIDA"), C(255, 200, 50));
         if (!string.IsNullOrEmpty(msg))
         {
             UIElements.DrawPanelWithTitle(M, 55, SW - 2 * M, 34, "", C(80, 220, 80), C(80, 220, 80));
             DrawTC(msg, CX, 64, 14, C(80, 220, 80));
         }
         int logY = string.IsNullOrEmpty(msg) ? 55 : 95;
-        UIElements.DrawLog(_log, M, logY, SW - 2 * M, 260, "SLOTS");
+        UIElements.DrawLog(_log, M, logY, SW - 2 * M, 260, Loc.T("SLOTS"));
         UIElements.DrawMenu(_menu, M, logY + 270, SW - 2 * M);
-        DrawHelpBar("[1-9] Seleccionar slot  [B] Volver");
+        DrawHelpBar(Loc.T("[1-9] Seleccionar slot  [B] Volver"));
     }
 
     public void DrawLoad(string[] slots, string msg)
     {
         UIElements.DrawGradient(0, 0, SW, SH, C(8, 10, 22), C(18, 22, 40));
-        DrawHeader("CARGAR PARTIDA", C(255, 200, 50));
+        DrawHeader(Loc.T("CARGAR PARTIDA"), C(255, 200, 50));
         if (!string.IsNullOrEmpty(msg))
         {
             UIElements.DrawPanelWithTitle(M, 55, SW - 2 * M, 34, "", C(255, 210, 60), C(255, 210, 60));
             DrawTC(msg, CX, 64, 14, C(255, 210, 60));
         }
         int logY = string.IsNullOrEmpty(msg) ? 55 : 95;
-        UIElements.DrawLog(_log, M, logY, SW - 2 * M, 260, "SLOTS");
+        UIElements.DrawLog(_log, M, logY, SW - 2 * M, 260, Loc.T("SLOTS"));
         UIElements.DrawMenu(_menu, M, logY + 270, SW - 2 * M);
-        DrawHelpBar("[1-9] Cargar slot  [B] Volver");
+        DrawHelpBar(Loc.T("[1-9] Cargar slot  [B] Volver"));
     }
 
     public void DrawGameOver()
@@ -391,11 +393,11 @@ public sealed class GameRenderer : IDisposable
 
         int pw = 520, ph = 160, px = CX - pw / 2, py = SH / 2 - ph / 2 - 20;
         UIElements.DrawPanel(px, py, pw, ph, C(120, 40, 40, (byte)(a * 255)));
-        DrawTC("HAS CAÍDO EN COMBATE", CX, py + 40, 28, C(240, 50, 50, (byte)(a * 255)));
+        DrawTC(Loc.T("HAS CAÍDO EN COMBATE"), CX, py + 40, 28, C(240, 50, 50, (byte)(a * 255)));
         if (a > 0.8f)
         {
             float p = 0.7f + MathF.Sin((float)GetTime() * 3f) * 0.3f;
-            DrawTC("Pulsa [ENTER] para continuar", CX, py + 95, 14, C(130, 130, 150, (byte)(a * 255 * p)));
+            DrawTC(Loc.T("Pulsa [ENTER] para continuar"), CX, py + 95, 14, C(130, 130, 150, (byte)(a * 255 * p)));
         }
         _fx.Draw(SW, SH);
     }
@@ -407,9 +409,9 @@ public sealed class GameRenderer : IDisposable
     public void DrawDungeonEntrance()
     {
         UIElements.DrawGradient(0, 0, SW, SH, C(5, 5, 15), C(15, 10, 25));
-        DrawHeader("⚠  MAZMORRA PROFUNDA  ⚠", C(255, 50, 50));
+        DrawHeader(Loc.T("⚠  MAZMORRA PROFUNDA  ⚠"), C(255, 50, 50));
 
-        UIElements.DrawLog(_log, M, 60, SW - 2 * M, 250, "ADVERTENCIA");
+        UIElements.DrawLog(_log, M, 60, SW - 2 * M, 250, Loc.T("ADVERTENCIA"));
         UIElements.DrawMenu(_menu, M, 320, SW - 2 * M);
 
         // Efecto de "latido" en el borde
@@ -417,7 +419,7 @@ public sealed class GameRenderer : IDisposable
         byte alpha = (byte)(80 + pulse * 80);
         DrawRectangleLines(M - 1, 60 - 1, SW - 2 * M + 2, 250 + 2, C(150, 20, 20, alpha));
 
-        DrawHelpBar("[1] Entrar  [2] Volver");
+        DrawHelpBar(Loc.T("[1] Entrar  [2] Volver"));
     }
 
     public void DrawDungeonFloor(Player p, GameState? gs)
@@ -427,18 +429,18 @@ public sealed class GameRenderer : IDisposable
         int floor = gs?.DungeonFloor ?? 1;
 
         string title = gs != null && floor >= GameConstants.DungeonFloorCount
-            ? "╔══ JEFE FINAL ══╗"
-            : "PISO " + floor + " SUPERADO";
+            ? Loc.T("╔══ JEFE FINAL ══╗")
+            : Loc.F("PISO {0} SUPERADO", floor);
 
         DrawHeader(title, floor >= GameConstants.DungeonFloorCount ? C(255, 50, 50) : C(255, 200, 50));
 
-        UIElements.DrawLog(_log, M, 60, SW - 2 * M, 200, "PROGRESO");
+        UIElements.DrawLog(_log, M, 60, SW - 2 * M, 200, Loc.T("PROGRESO"));
         UIElements.DrawMenu(_menu, M, 270, SW - 2 * M);
 
         // Barra de progreso de la mazmorra
         DrawDungeonProgressBar(M, SH - 45, SW - 2 * M, floor, GameConstants.DungeonFloorCount);
 
-        DrawHelpBar("[1-2] Sala  [4] Poción  [8] Huir");
+        DrawHelpBar(Loc.T("[1-2] Sala  [4] Poción  [8] Huir"));
     }
 
     public void DrawVictory(GameState? gs)
@@ -454,7 +456,7 @@ public sealed class GameRenderer : IDisposable
 
         // Título con brillo
         float glow = 0.8f + MathF.Sin(t * 2f) * 0.2f;
-        DrawTC("¡VICTORIA!", CX, py + 30, 36, C(255, 220, 50, (byte)(255 * glow)));
+        DrawTC(Loc.T("¡VICTORIA!"), CX, py + 30, 36, C(255, 220, 50, (byte)(255 * glow)));
 
         // Línea decorativa
         DrawLineH(px + 40, py + 75, pw - 80, C(255, 200, 50));
@@ -463,21 +465,21 @@ public sealed class GameRenderer : IDisposable
         if (gs != null)
         {
             int iy = py + 95;
-            DrawTC(gs.Player.Name + " ha purificado la Mazmorra Profunda.", CX, iy, 16, C(225, 230, 240));
+            DrawTC(Loc.F("{0} ha purificado la Mazmorra Profunda.", gs.Player.Name), CX, iy, 16, C(225, 230, 240));
             iy += 30;
-            DrawTC("Estadísticas finales:", CX, iy, 14, C(130, 140, 165));
+            DrawTC(Loc.T("Estadísticas finales:"), CX, iy, 14, C(130, 140, 165));
             iy += 22;
-            DrawTC("Nivel: " + gs.Player.Level + "  |  Clase: " + gs.Player.Class, CX, iy, 14, C(225, 230, 240));
+            DrawTC(Loc.F("Nivel: {0}  |  Clase: {1}", gs.Player.Level, gs.Player.Class), CX, iy, 14, C(225, 230, 240));
             iy += 20;
-            DrawTC("Batallas: " + gs.TotalBattles + "  |  Victorias: " + gs.TotalVictories, CX, iy, 14, C(225, 230, 240));
+            DrawTC(Loc.F("Batallas: {0}  |  Victorias: {1}", gs.TotalBattles, gs.TotalVictories), CX, iy, 14, C(225, 230, 240));
             iy += 20;
-            DrawTC("Oro acumulado: " + gs.Player.Gold, CX, iy, 14, C(255, 200, 50));
+            DrawTC(Loc.F("Oro acumulado: {0}", gs.Player.Gold), CX, iy, 14, C(255, 200, 50));
             iy += 30;
-            DrawTC("— Gracias por jugar —", CX, iy, 16, C(130, 140, 165));
+            DrawTC(Loc.T("— Gracias por jugar —"), CX, iy, 16, C(130, 140, 165));
         }
 
         float pp = 0.7f + MathF.Sin(t * 3f) * 0.3f;
-        DrawTC("Pulsa [ENTER] para volver al título", CX, py + ph - 30, 14, C(100, 150, 220, (byte)(255 * pp)));
+        DrawTC(Loc.T("Pulsa [ENTER] para volver al título"), CX, py + ph - 30, 14, C(100, 150, 220, (byte)(255 * pp)));
     }
 
     // ══════════════════════════════════════════════════
@@ -566,19 +568,19 @@ public sealed class GameRenderer : IDisposable
         }
 
         // Texto
-        string label = e.BossChargeCounter == 0 ? "¡ALIENTO!" : "Cargando...";
+        string label = e.BossChargeCounter == 0 ? Loc.T("¡ALIENTO!") : Loc.T("Cargando...");
         DrawTC(label, x + w / 2, y + 8, 8, C(255, 200, 50));
     }
 
     /// <summary>Obtiene el texto descriptivo del comportamiento del enemigo.</summary>
     private static string GetBehaviorDisplay(Enemy e) => e.Behavior switch
     {
-        EnemyBehavior.Shielded  => " [ESCUDO: " + e.ShieldTurns + " turnos]",
-        EnemyBehavior.Venomous  => " [VENENOSO]",
-        EnemyBehavior.Berserker => e.IsEnraged ? " [⚡ ENFURECIDO ⚡]" : " [BERSERKER]",
+        EnemyBehavior.Shielded  => " " + Loc.F("[ESCUDO: {0} turnos]", e.ShieldTurns),
+        EnemyBehavior.Venomous  => " " + Loc.T("[VENENOSO]"),
+        EnemyBehavior.Berserker => e.IsEnraged ? " " + Loc.T("[⚡ ENFURECIDO ⚡]") : " " + Loc.T("[BERSERKER]"),
         EnemyBehavior.Boss      => e.IsEnraged
-            ? " [👑 JEFE ⚡ ENFURECIDO ⚡]"
-            : " [👑 JEFE FINAL]",
+            ? " " + Loc.T("[👑 JEFE ⚡ ENFURECIDO ⚡]")
+            : " " + Loc.T("[👑 JEFE FINAL]"),
         _                       => ""
     };
 

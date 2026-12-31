@@ -6,6 +6,7 @@
 /// </summary>
 
 using Raylib_cs;
+using TextRPG.Core;
 using static Raylib_cs.Raylib;
 
 namespace TextRPG.Drawing;
@@ -46,11 +47,12 @@ public static class UIElements
     {
         const int rowH = 16;
         int h = 128;
-        DrawPanelWithTitle(x, y, w, h, "PERSONAJE", new Color(160, 80, 220, 255), PanelBorder);
+        DrawPanelWithTitle(x, y, w, h, Loc.T("PERSONAJE"), new Color(160, 80, 220, 255), PanelBorder);
 
         int yy = y + 26;
         DrawText($"{name}", x + 10, yy, 14, TitleGold);
-        DrawText($"Nv.{lvl}  {cls}", x + w - 10 - MeasureText($"Nv.{lvl}  {cls}", 12), yy + 2, 12, TextMuted);
+        string lvlText = Loc.T("Nv.") + lvl + "  " + cls;
+        DrawText(lvlText, x + w - 10 - MeasureText(lvlText, 12), yy + 2, 12, TextMuted);
 
         yy += rowH + 2;
         DrawHP(x + 10, yy, w - 20, 14, hp, maxHp, HpGood);
@@ -60,7 +62,7 @@ public static class UIElements
         yy += 14;
         DrawLabelValue(x + 10, yy, 70, "ATK:", atk.ToString(), TextMain);
         DrawLabelValue(x + 90, yy, 70, "DEF:", def.ToString(), TextMain);
-        DrawLabelValue(x + 170, yy, w - 180, "Oro:", gold.ToString(), TitleGold);
+        DrawLabelValue(x + 170, yy, w - 180, Loc.T("Oro:"), gold.ToString(), TitleGold);
 
         yy += rowH;
         DrawLabelValue(x + 10, yy, 120, "EXP:", $"{(int)exp}/{expN}", TextMuted);
@@ -68,7 +70,7 @@ public static class UIElements
 
     public static void DrawLocationInfo(int x, int y, int w, string name, string desc)
     {
-        DrawPanelWithTitle(x, y, w, 130, "UBICACION", TitleGold, PanelBorder);
+        DrawPanelWithTitle(x, y, w, 130, Loc.T("UBICACION"), TitleGold, PanelBorder);
         DrawText(name, x + 10, y + 26, 14, TitleGold);
         DrawWrappedText(desc, x + 10, y + 48, w - 20, 12, TextMuted, 4);
     }
@@ -95,8 +97,9 @@ public static class UIElements
         DrawRectangleLines(x, y, w, h, PanelBorder);
     }
 
-    public static void DrawLog(List<string> log, int x, int y, int w, int h, string title = "REGISTRO")
+    public static void DrawLog(List<string> log, int x, int y, int w, int h, string? title = null)
     {
+        title ??= Loc.T("REGISTRO");
         DrawPanelWithTitle(x, y, w, h, title, TextMuted, PanelBorder);
 
         int maxL = (h - 30) / 18;
@@ -109,9 +112,10 @@ public static class UIElements
         }
     }
 
-    public static void DrawMenu(string[] items, int x, int y, int w, string title = "MENU")
+    public static void DrawMenu(string[] items, int x, int y, int w, string? title = null)
     {
         if (items.Length == 0) return;
+        title ??= Loc.T("MENU");
         int h = Math.Min(items.Length * 22 + 28, 200);
         DrawPanelWithTitle(x, y, w, h, title, TitleGold, TitleGold);
 
