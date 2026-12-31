@@ -44,11 +44,18 @@ public static class GameActions
         return new HealResult(true, "HP completamente restaurado.");
     }
 
-    /// <summary>Viaja a una localización.</summary>
+    /// <summary>Viaja a una localización. Ignora destinos inexistentes o el lugar actual.</summary>
     public static string TravelTo(GameState gs, string destId)
     {
+        if (destId == gs.CurrentLocationId)
+            return "Ya estás en " + gs.CurrentLocation.Name + ".";
+
+        var dest = World.TryGet(destId);
+        if (dest == null)
+            return "Ese destino no existe.";
+
         gs.CurrentLocationId = destId;
-        return "Viajando a " + gs.CurrentLocation?.Name + "...";
+        return "Viajando a " + dest.Name + "...";
     }
 
     /// <summary>Usa una poción del inventario si hay disponible.</summary>
@@ -136,6 +143,47 @@ public static class GameActions
     }
 
     // ══════════════════════════════════════════════════
+    //   RESOLUCIÓN DE COMBATE
+    // ══════════════════════════════════════════════════
+
+    /// <summary>Entrega las recompensas de una victoria: oro, experiencia, subidas de nivel
+    /// y limpieza de efectos de estado. Devuelve lo ganado para que la UI lo anuncie.</summary>
+    public static BattleReward ResolveVictory(GameState gs, Enemy enemy)
+    {
+        gs.TotalVictories++;
+        gs.Player.Gold += enemy.GoldReward;
+
+        int levelBefore = gs.Player.Level;
+        gs.Player.GainExperience(enemy.ExpReward);
+        gs.Player.ClearStatusEffects();
+
+        // Si el veneno del último turno dejó al héroe a 0 HP, sobrevive con 1 HP:
+        // nunca se guarda una partida con el jugador muerto.
+        if (gs.Player.CurrentHp <= 0)
+            gs.Player.CurrentHp = 1;
+
+        return new BattleReward(enemy.ExpReward, enemy.GoldReward, gs.Player.Level - levelBefore);
+    }
+
+    /// <summary>Resuelve una derrota: el héroe despierta en la aldea con el HP al máximo,
+    /// pierde una parte de su oro y el progreso de la mazmorra. Nunca deja la partida a 0 HP.</summary>
+    public static DefeatOutcome ResolveDefeat(GameState gs)
+    {
+        var player = gs.Player;
+        bool wasInDungeon = gs.IsInDungeon;
+        int goldLost = (int)(player.Gold * GameConstants.DefeatGoldLossFraction);
+
+        player.Gold -= goldLost;
+        gs.ResetDungeon();
+        gs.CurrentLocationId = "village";
+        player.ClearStatusEffects();
+        player.CurrentHp = player.MaxHp;
+
+        return new DefeatOutcome(wasInDungeon, goldLost, player.MaxHp,
+            $"Has caído en combate... Despiertas en la aldea con las fuerzas recuperadas. Pierdes {goldLost} de oro.");
+    }
+
+    // ══════════════════════════════════════════════════
     //   CREACIÓN DE PERSONAJE
     // ══════════════════════════════════════════════════
 
@@ -153,3 +201,5 @@ public static class GameActions
 
 public readonly record struct BuyResult(bool Success, Item? Item, string Message);
 public readonly record struct HealResult(bool Success, string Message);
+public readonly record struct BattleReward(int ExpGained, int GoldGained, int LevelsGained);
+public readonly record struct DefeatOutcome(bool WasInDungeon, int GoldLost, int RevivedHp, string Message);

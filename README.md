@@ -2,7 +2,7 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
@@ -34,6 +34,11 @@ Demo en WebAssembly sin instalación.
 | **Menús numerados** | Navegación con teclas 1-6 |
 | **Inventario de pociones** | Comprar y usar pociones manualmente en cualquier momento |
 | **Historial coloreado** | Mensajes clasificados por tipo con colores distintos |
+| **Intención enemiga** | Cada enemigo anuncia su próxima acción: aliento del jefe (×3), carga, escudo restante, veneno o furia |
+| **Pasivas de clase** | Mago: +10 % de crítico · Pícaro: +10 % de evasión · Guerrero: más HP y defensa |
+| **Ataque fuerte con riesgo** | 1,5× de daño, pero ese turno no puedes esquivar el contraataque |
+| **Derrota sin bloqueo** | Si caes, despiertas en la aldea con el HP al máximo y pierdes el 25 % de tu oro y el progreso de la mazmorra |
+| **Accesibilidad** | Navegación completa por teclado, foco visible y respeto por `prefers-reduced-motion` |
 
 ---
 
@@ -51,7 +56,7 @@ dotnet run --project src/TextRPG
 | `1` `2` `3` `4` `5` `6` | Elegir opción del menú |
 | `U` | Usar poción desde el inventario |
 | `ENTER` / `SPACE` | Confirmar / Atacar |
-| `B` / `ESC` | Volver / Huir / Salir |
+| `B` / `ESC` | Volver / Huir / Salir (incluido el inventario) |
 | Teclado alfanumérico | Escribir nombre del personaje |
 
 ---
@@ -60,6 +65,9 @@ dotnet run --project src/TextRPG
 
 ```
 TextRPG.sln
+├── docs/
+│   ├── AUDITORIA.md             -- Auditoría de bugs, rendimiento y UX
+│   └── COMPARATIVA.md           -- Comparativa con otros RPG y hoja de ruta
 ├── TextRPG/                     -- Juego principal (Raylib)
 │   ├── Program.cs               -- Entry point
 │   ├── Game.cs                  -- Bucle 60fps + state machine
@@ -80,9 +88,9 @@ TextRPG.sln
 ├── TextRPG.Core/                -- Librería compartida
 │   ├── Models/                  -- Player, Enemy, Location, GameState
 │   ├── Engine/                  -- CombatEngine, ICombatEngine
-│   ├── PixelArt/                -- Sprite data + animations (48×48, 32×32, 16×16)
+│   ├── PixelArt/                -- Sprites pixel art (48×48, 32×32, 16×16)
 │   ├── SaveSystem/              -- ISaveManager, SaveManager (JSON)
-│   ├── Rendering/               -- IRenderer, IconPalette
+│   ├── Rendering/               -- IconPalette
 │   ├── GameActions.cs           -- Lógica pura de dominio (usado por Desktop y Web)
 │   └── Enums/                   -- CharacterClass
 │
@@ -98,13 +106,40 @@ TextRPG.sln
 dotnet test
 ```
 
-Cubren:
+69 tests que cubren:
 - **Combate**: simulación de rondas, victoria/derrota y comportamientos de los enemigos (escudo, veneno, furia, ciclo del jefe)
-- **Acciones**: tienda, equipo, pociones y mazmorra
+- **Reglas**: un enemigo que cae no contraataca, el escudo no gasta turnos con esquivas, el Ataque Fuerte no se esquiva, pasivas de clase e intención del jefe
+- **Acciones**: tienda, equipo, pociones, mazmorra y destinos de viaje válidos
+- **Resolución**: recompensas con subida de nivel y derrota (aldea, −25 % de oro, HP al máximo)
 - **Jugador**: creación por clase, level up, curación, experiencia
 - **Saves**: guardado/carga JSON, múltiples slots, archivos corruptos
 
 GitHub Actions los ejecuta en cada push a `master` y en cada pull request.
+
+---
+
+## Reglas de combate
+
+| Regla | Valor |
+|-------|-------|
+| Golpe crítico | 15 % (25 % para el Mago), ×2 de daño |
+| Evasión del héroe | 10 % (20 % para el Pícaro) |
+| Evasión enemiga | 8 % |
+| Atacar | Daño normal |
+| Ataque fuerte | ×1,5 de daño; ese turno no puedes esquivar |
+| Defender | −50 % daño recibido y −50 % daño infligido |
+| Escudado | −50 % de daño durante sus 2 primeros golpes recibidos |
+| Venenoso | Aplica veneno: 3 HP por turno durante 3 turnos |
+| Berserker | Al bajar del 50 % de HP ataca con ×1,5 |
+| Jefe | Carga 2 turnos (daño a la mitad) y desata su aliento (×3); se enfurece al 30 % de HP (×1,5) |
+| Derrota | Despiertas en la aldea con el HP al máximo y pierdes el 25 % de tu oro |
+
+---
+
+## Documentación
+
+- [Auditoría](docs/AUDITORIA.md): bugs críticos y altos encontrados, correcciones, optimizaciones y trabajo pendiente.
+- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta.
 
 ---
 
