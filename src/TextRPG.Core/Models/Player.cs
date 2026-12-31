@@ -64,19 +64,19 @@ public class Player
     /// <summary>Nombre de la habilidad activa según la clase.</summary>
     public string SkillName => Class switch
     {
-        CharacterClass.Warrior => "Embestida",
-        CharacterClass.Mage => "Misil arcano",
-        CharacterClass.Rogue => "Puñalada trapera",
-        _ => "Habilidad"
+        CharacterClass.Warrior => Loc.T("Embestida"),
+        CharacterClass.Mage => Loc.T("Misil arcano"),
+        CharacterClass.Rogue => Loc.T("Puñalada trapera"),
+        _ => Loc.T("Habilidad")
     };
 
     /// <summary>Descripción corta de la habilidad activa según la clase.</summary>
     public string SkillDescription => Class switch
     {
-        CharacterClass.Warrior => "Golpe seguro que aturde al enemigo un turno",
-        CharacterClass.Mage => "Ignora escudo y defensa (+" + GameConstants.MageSkillBonusDamage + " daño)",
-        CharacterClass.Rogue => "Golpe crítico garantizado que ignora el escudo",
-        _ => "Ataque especial"
+        CharacterClass.Warrior => Loc.T("Golpe seguro que aturde al enemigo un turno"),
+        CharacterClass.Mage => Loc.F("Ignora escudo y defensa (+{0} daño)", GameConstants.MageSkillBonusDamage),
+        CharacterClass.Rogue => Loc.T("Golpe crítico garantizado que ignora el escudo"),
+        _ => Loc.T("Ataque especial")
     };
 
     public static EquipmentSlot SlotFor(ItemType type) => type switch

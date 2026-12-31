@@ -170,11 +170,11 @@ public static class EnemySprites
 
     public static PixelSprite ForName(string name) => name switch
     {
-        string n when n.Contains("Rata") => Rat,
+        string n when n.Contains("Rata") || n.Contains("Rat") => Rat,
         string n when n.Contains("Goblin") => Goblin,
-        string n when n.Contains("Esqueleto") => Skeleton,
-        string n when n.Contains("Orco") => Orc,
-        string n when n.Contains("Dragon") => Dragon,
+        string n when n.Contains("Esqueleto") || n.Contains("Skeleton") => Skeleton,
+        string n when n.Contains("Orco") || n.Contains("Orc") => Orc,
+        string n when n.Contains("Dragon") || n.Contains("Dragón") => Dragon,
         _ => Goblin
     };
 }

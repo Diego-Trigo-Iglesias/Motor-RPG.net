@@ -3,19 +3,20 @@
 <div class="menu-overlay">
     <div class="menu-box" style="text-align:center;">
         <div class="game-title">TEXTRPG</div>
-        <div class="game-subtitle">RPG de Texto Premium</div>
-        <button class="menu-btn start-btn" @onclick="OnStartNewGame">[1] Iniciar Aventura</button>
+        <div class="game-subtitle">@Loc.T("RPG de Texto Premium")</div>
+        <button class="menu-btn start-btn" @onclick="OnStartNewGame">@Loc.T("[1] Iniciar Aventura")</button>
         @if (HasSavedGame)
         {
-            <button class="menu-btn" @onclick="OnContinueGame">[2] Continuar partida</button>
+            <button class="menu-btn" @onclick="OnContinueGame">@Loc.T("[2] Continuar partida")</button>
         }
-        <button class="menu-btn daily-btn" @onclick="OnStartDaily">[3] Reto diario</button>
-        <button class="menu-btn" @onclick="OnOpenBackup">[4] Copia de seguridad</button>
+        <button class="menu-btn daily-btn" @onclick="OnStartDaily">@Loc.T("[3] Reto diario")</button>
+        <button class="menu-btn" @onclick="OnOpenBackup">@Loc.T("[4] Copia de seguridad")</button>
+        <button class="menu-btn lang-btn" @onclick="OnToggleLanguage">🌐 Español / English</button>
         @if (!string.IsNullOrEmpty(BestRecord))
         {
             <div class="records-line">🏆 @BestRecord</div>
         }
-        <div class="help-bar">[1-4] Seleccionar</div>
+        <div class="help-bar">@Loc.T("[1-4] Seleccionar · [L] Idioma")</div>
     </div>
 </div>
 
@@ -26,4 +27,5 @@
     [Parameter] public EventCallback OnContinueGame { get; set; }
     [Parameter] public EventCallback OnStartDaily { get; set; }
     [Parameter] public EventCallback OnOpenBackup { get; set; }
+    [Parameter] public EventCallback OnToggleLanguage { get; set; }
 }

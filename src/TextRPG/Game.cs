@@ -54,6 +54,7 @@ public sealed class Game : IDisposable
 
     public Game()
     {
+        Loc.SetLanguage(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
         var saveDir = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "TextRPG", "saves");
@@ -86,7 +87,8 @@ public sealed class Game : IDisposable
         switch (_scr)
         {
             case Scr.Title:
-                if (_inp.WasPressedThisFrame) { _pName = ""; _scr = Scr.CreateChar; _ren.ShowCreate(); Menus.ShowCreate(_ren); }
+                if (_inp.WasLPressedThisFrame) Loc.SetLanguage(Loc.IsEnglish ? Loc.Spanish : Loc.English);
+                else if (_inp.WasPressedThisFrame) { _pName = ""; _scr = Scr.CreateChar; _ren.ShowCreate(); Menus.ShowCreate(_ren); }
                 break;
 
             case Scr.CreateChar:
@@ -450,7 +452,7 @@ public sealed class Game : IDisposable
                 _gs.Player.ClearStatusEffects();
                 _loc = _gs.CurrentLocation;
                 _ren.SetLocation("village", _loc.Name, _loc.Description);
-                _ren.AddMsg("Has huido de la mazmorra. Progreso perdido.");
+                _ren.AddMsg(Loc.T("Has huido de la mazmorra. Progreso perdido."));
                 IrMain();
             }
             else
@@ -556,7 +558,7 @@ public sealed class Game : IDisposable
         var saves = _saveManager.ListSaves();
         _saveSlots = saves.Count > 0
             ? saves.Select((s, i) => "[" + (i + 1) + "] " + s.PlayerInfo + "  (" + s.LastSavedAt.ToString("yyyy-MM-dd HH:mm") + ")").ToArray()
-            : ["(No hay partidas guardadas)"];
+            : [Loc.T("(No hay partidas guardadas)")];
     }
 
     private void EjecutarGuardado(int index)
@@ -564,7 +566,7 @@ public sealed class Game : IDisposable
         if (_gs == null) return;
         var slotName = "slot_" + (index + 1);
         _saveManager.Save(_gs, slotName);
-        _saveMsg = "Partida guardada correctamente.";
+        _saveMsg = Loc.T("Partida guardada correctamente.");
         CargarSlotsGuardado();
         Menus.ShowSave(_ren, _saveSlots, _saveMsg);
     }
@@ -576,11 +578,11 @@ public sealed class Game : IDisposable
         try
         {
             loaded = _saveManager.Load(slotName);
-            if (loaded == null) _saveMsg = "Esa partida no existe.";
+            if (loaded == null) _saveMsg = Loc.T("Esa partida no existe.");
         }
-        catch (InvalidDataException) { _saveMsg = "La partida está dañada y no se puede cargar."; }
+        catch (InvalidDataException) { _saveMsg = Loc.T("La partida está dañada y no se puede cargar."); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { _saveMsg = "No se pudo leer el archivo de la partida."; }
+        { _saveMsg = Loc.T("No se pudo leer el archivo de la partida."); }
 
         if (loaded == null)
         {
@@ -593,7 +595,7 @@ public sealed class Game : IDisposable
         _ren.SetLocation(_gs.CurrentLocationId, _loc.Name, _loc.Description);
         _enemy = null;
         _ren.ClearEnemy();
-        _ren.AddMsg("Partida cargada. Bienvenido de vuelta, " + _gs.Player.Name + "!");
+        _ren.AddMsg(Loc.F("Partida cargada. Bienvenido de vuelta, {0}!", _gs.Player.Name));
         IrMain();
     }
 
