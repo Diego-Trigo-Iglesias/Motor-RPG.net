@@ -149,7 +149,7 @@
         vgBot.addColorStop(1, 'rgba(0,0,0,0.55)');
         offCtx.fillStyle = vgBot;
         offCtx.fillRect(0, H - 80, W, 80);
-        if (state.screen === 'Title') { drawTitle(); return; }
+        if (state.screen === 'Title') { drawTitle(); drawSfxIcon(); return; }
 
         let sx = !reduceMotion && animState.shakeX > 0.5 ? (Math.sin(animTime * 130) * animState.shakeX) : 0;
         let sy = !reduceMotion && animState.shakeY > 0.5 ? (Math.cos(animTime * 150) * animState.shakeY) : 0;
@@ -174,6 +174,7 @@
             offCtx.fillRect(0, 0, W, H);
         }
 
+        drawSfxIcon();
         drawLog();
     }
 
@@ -968,6 +969,11 @@
         offCtx.fillText('ATK:' + (state.playerAtk || 0) + ' DEF:' + (state.playerDef || 0), W - 10, 266);
         offCtx.fillText('EXP:' + (state.playerExp || 0) + '/' + (state.playerExpNext || 0), W - 10, 282);
         offCtx.fillText('Oro:' + (state.playerGold || 0), W - 10, 298);
+        offCtx.font = '10px monospace';
+        offCtx.fillText('Semilla: ' + (state.seed || 0) + (state.isDaily ? ' 🎯' : ''), W - 10, 314);
+        if (state.isInDungeon) {
+            offCtx.fillText('Antorcha: ' + (state.dungeonTorch || 0) + ' · ' + (state.dungeonRoom || ''), W - 10, 328);
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -1040,6 +1046,23 @@
         offCtx.font = '11px monospace';
         offCtx.textAlign = 'center';
         offCtx.fillText('Ronda ' + (state.combatRound || 0), W / 2, 200);
+
+        // Habilidad de clase disponible
+        if (state.skillName) {
+            offCtx.fillStyle = (state.skillUses || 0) > 0 ? rgb(170, 220, 255) : rgb(110, 115, 135);
+            offCtx.font = '10px monospace';
+            offCtx.fillText(state.skillName + ': ' + (state.skillUses || 0) + ' uso', px, py + 160);
+        }
+
+        // Oscuridad: antorcha apagada
+        if (state.darkness) {
+            offCtx.fillStyle = rgb(20, 10, 35, 0.35);
+            offCtx.fillRect(0, 0, W, H);
+            offCtx.fillStyle = rgb(190, 150, 255);
+            offCtx.font = 'bold 11px monospace';
+            offCtx.textAlign = 'center';
+            offCtx.fillText('🌑 A OSCURAS (-25% daño)', W / 2, 218);
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════════════════
@@ -1134,6 +1157,7 @@
             else if (msg.includes('VICTORIA') || msg.includes('Victoria') || msg.includes('SUBISTE') || msg.includes('NIVEL')) color = [80, 220, 80];
             else if (msg.includes('Derrota') || msg.includes('caído') || msg.includes('caido') || msg.includes('derrotado')) color = [240, 60, 60];
             else if (msg.includes('Oro') || msg.includes('oro') || msg.includes('EXP')) color = [255, 210, 60];
+            else if (msg.includes('Misión') || msg.includes('Botín') || msg.includes('Semilla') || msg.includes('Antorcha')) color = [255, 210, 60];
             else if (msg.includes('esquiva') || msg.includes('Esquivas')) color = [100, 200, 220];
             else if (msg.includes('Veneno') || msg.includes('VENENO') || msg.includes('Intención')) color = [200, 150, 230];
             offCtx.fillStyle = rgb(color[0], color[1], color[2]);
@@ -1169,6 +1193,157 @@
         catch(e) { return false; }
     }
 
+    // ═══════════════════════════════════════════════════════════════════════════════
+    //  INDICADOR DE SONIDO EN EL LIENZO
+    // ═══════════════════════════════════════════════════════════════════════════════
+    function drawSfxIcon() {
+        if (!state) return;
+        offCtx.font = '11px monospace';
+        offCtx.textAlign = 'right';
+        offCtx.fillStyle = rgb(150, 160, 185, 0.85);
+        offCtx.fillText(state.sfxMuted ? '🔇 [M]' : '🔊 [M]', W - 10, 18);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════════
+    //  SONIDO (WebAudio sintetizado, opcional y silenciable con M)
+    // ═══════════════════════════════════════════════════════════════════════════════
+    let audioCtx = null;
+    let sfxMuted = false;
+    try { sfxMuted = localStorage.getItem('TextRPG_muted') === '1'; } catch (e) {}
+
+    function ensureAudio() {
+        if (sfxMuted) return null;
+        try {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return null;
+                audioCtx = new AC();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        } catch (e) { return null; }
+    }
+
+    function tone(ctx, freq, start, dur, type, vol) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'square';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + start);
+        gain.gain.exponentialRampToValueAtTime(vol || 0.08, ctx.currentTime + start + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + start);
+        osc.stop(ctx.currentTime + start + dur + 0.02);
+    }
+
+    function playSfx(name) {
+        if (sfxMuted) return;
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        try {
+            switch (name) {
+                case 'attack': tone(ctx, 220, 0, 0.08, 'square', 0.05); break;
+                case 'hit': tone(ctx, 140, 0, 0.12, 'sawtooth', 0.07); tone(ctx, 90, 0.05, 0.1, 'square', 0.05); break;
+                case 'critical': tone(ctx, 440, 0, 0.08, 'square', 0.08); tone(ctx, 660, 0.07, 0.12, 'square', 0.08); break;
+                case 'skill': tone(ctx, 300, 0, 0.07, 'triangle', 0.07); tone(ctx, 520, 0.06, 0.1, 'triangle', 0.08); tone(ctx, 740, 0.13, 0.12, 'triangle', 0.08); break;
+                case 'miss': tone(ctx, 180, 0, 0.06, 'sine', 0.04); break;
+                case 'heal': tone(ctx, 523, 0, 0.1, 'sine', 0.07); tone(ctx, 784, 0.1, 0.14, 'sine', 0.07); break;
+                case 'victory': tone(ctx, 523, 0, 0.1, 'square', 0.07); tone(ctx, 659, 0.12, 0.1, 'square', 0.07); tone(ctx, 784, 0.24, 0.22, 'square', 0.08); break;
+                case 'defeat': tone(ctx, 330, 0, 0.16, 'sawtooth', 0.06); tone(ctx, 247, 0.18, 0.18, 'sawtooth', 0.06); tone(ctx, 165, 0.38, 0.3, 'sawtooth', 0.06); break;
+                case 'coin': tone(ctx, 880, 0, 0.06, 'square', 0.05); tone(ctx, 1175, 0.07, 0.09, 'square', 0.05); break;
+                case 'flee': tone(ctx, 400, 0, 0.1, 'triangle', 0.05); tone(ctx, 250, 0.1, 0.15, 'triangle', 0.05); break;
+                case 'loot': tone(ctx, 660, 0, 0.07, 'triangle', 0.06); tone(ctx, 880, 0.08, 0.1, 'triangle', 0.06); break;
+            }
+        } catch (e) {}
+    }
+
+    function isMuted() { return sfxMuted; }
+
+    function toggleMute() {
+        sfxMuted = !sfxMuted;
+        try { localStorage.setItem('TextRPG_muted', sfxMuted ? '1' : '0'); } catch (e) {}
+        if (!sfxMuted) playSfx('heal');
+        return sfxMuted;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════════
+    //  MARCAS LOCALES (mejores puntuaciones)
+    // ═══════════════════════════════════════════════════════════════════════════════
+    const RECORDS_KEY = 'TextRPG_records';
+
+    function getRecords() {
+        try {
+            const raw = localStorage.getItem(RECORDS_KEY);
+            const list = raw ? JSON.parse(raw) : [];
+            return Array.isArray(list) ? list : [];
+        } catch (e) { return []; }
+    }
+
+    function saveRecord(score, summary) {
+        try {
+            const list = getRecords();
+            list.push({ score: Number(score) || 0, summary: String(summary || ''), date: new Date().toISOString().slice(0, 10) });
+            list.sort(function (a, b) { return b.score - a.score; });
+            localStorage.setItem(RECORDS_KEY, JSON.stringify(list.slice(0, 5)));
+            return true;
+        } catch (e) { return false; }
+    }
+
+    function getBestRecordText() {
+        const list = getRecords();
+        if (!list.length) return '';
+        const best = list[0];
+        return 'Mejor marca: ' + best.score + ' · ' + best.summary;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════════
+    //  EXPORTAR / IMPORTAR COPIA
+    // ═══════════════════════════════════════════════════════════════════════════════
+    function exportSave() {
+        return loadGame() || '';
+    }
+
+    function copyText(text) {
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text);
+                return true;
+            }
+        } catch (e) {}
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            return ok;
+        } catch (e) { return false; }
+    }
+
+    function downloadText(filename, text) {
+        try {
+            const blob = new Blob([text], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename || 'textrpg-partida.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        } catch (e) {}
+    }
+
     window.TextRPG = window.TextRPG || {};
-    window.TextRPG.Renderer = { init, pushState, focusGame, saveGame, loadGame, deleteSave, hasSave };
+    window.TextRPG.Renderer = {
+        init, pushState, focusGame, saveGame, loadGame, deleteSave, hasSave,
+        playSfx, isMuted, toggleMute,
+        saveRecord, getBestRecordText,
+        exportSave, copyText, downloadText
+    };
 })();
