@@ -9,12 +9,21 @@
         {
             <button class="menu-btn" @onclick="OnContinueGame">[2] Continuar partida</button>
         }
-        <div class="help-bar">[ENTER] Seleccionar</div>
+        <button class="menu-btn daily-btn" @onclick="OnStartDaily">[3] Reto diario</button>
+        <button class="menu-btn" @onclick="OnOpenBackup">[4] Copia de seguridad</button>
+        @if (!string.IsNullOrEmpty(BestRecord))
+        {
+            <div class="records-line">🏆 @BestRecord</div>
+        }
+        <div class="help-bar">[1-4] Seleccionar</div>
     </div>
 </div>
 
 @code {
     [Parameter] public bool HasSavedGame { get; set; }
+    [Parameter] public string BestRecord { get; set; } = "";
     [Parameter] public EventCallback OnStartNewGame { get; set; }
     [Parameter] public EventCallback OnContinueGame { get; set; }
+    [Parameter] public EventCallback OnStartDaily { get; set; }
+    [Parameter] public EventCallback OnOpenBackup { get; set; }
 }

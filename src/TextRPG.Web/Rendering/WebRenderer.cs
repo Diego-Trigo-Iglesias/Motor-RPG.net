@@ -33,6 +33,8 @@ public sealed class WebRenderer
     public int DungeonFloor { get; set; } = 0;
     public int DungeonMaxFloor { get; set; } = 5;
     public bool HasPoison { get; set; }
+    /// <summary>Estado del silencio, para dibujar el indicador en el lienzo.</summary>
+    public bool SfxMuted { get; set; }
 
     public SpriteData? PlayerSprite { get; set; }
     public SpriteData? EnemySprite { get; set; }
@@ -59,6 +61,7 @@ public sealed class WebRenderer
         Travel,
         Save,
         Paused,
+        SaveTransfer,
         // Nuevas
         DungeonEntrance,
         DungeonFloor
@@ -94,9 +97,10 @@ public sealed class WebRenderer
         PlayerSprite = SpriteData.FromPixelSprite(PlayerSprites.ForClass(p.Class));
         PlayerHp = new HpBarData { Current = p.CurrentHp, Max = p.MaxHp, Label = "HP" };
 
-        string poison = p.PoisonTurnsRemaining > 0 ? $" ☠ Veneno ({p.PoisonTurnsRemaining}t)" : "";
-        StatusLine = $"{p.Name}  ({p.Class} Lv.{p.Level})  " +
-                     $"Oro: {p.Gold}  ATK: {p.TotalAttack}  DEF: {p.TotalDefense}{poison}";
+        string poison = p.PoisonTurnsRemaining > 0 ? " ☠ Veneno (" + p.PoisonTurnsRemaining + "t)" : "";
+        string dark = p.IsInDarkness ? " 🌑 A oscuras" : "";
+        StatusLine = p.Name + "  (" + p.Class + " Lv." + p.Level + ")  " +
+                     "Oro: " + p.Gold + "  ATK: " + p.TotalAttack + "  DEF: " + p.TotalDefense + poison + dark;
     }
 
     public void PrintLocation(Location loc)
@@ -113,8 +117,8 @@ public sealed class WebRenderer
         EnemyName = enemy.Name;
         PlayerSprite = SpriteData.FromPixelSprite(PlayerSprites.ForClass(player.Class));
         EnemySprite = SpriteData.FromPixelSprite(EnemySprites.ForName(enemy.Name));
-        PlayerHp = new HpBarData { Current = player.CurrentHp, Max = player.MaxHp, Label = $"{player.Name} HP" };
-        EnemyHp = new HpBarData { Current = enemy.CurrentHp, Max = enemy.MaxHp, Label = $"{enemy.Name} HP" };
+        PlayerHp = new HpBarData { Current = player.CurrentHp, Max = player.MaxHp, Label = player.Name + " HP" };
+        EnemyHp = new HpBarData { Current = enemy.CurrentHp, Max = enemy.MaxHp, Label = enemy.Name + " HP" };
 
         // Información de comportamiento
         EnemyBehaviorLabel = GetBehaviorLabel(enemy);
@@ -122,9 +126,19 @@ public sealed class WebRenderer
         EnemyIntent = enemy.IntentText;
         HasPoison = player.PoisonTurnsRemaining > 0;
 
-        Messages.Add($"¡Encuentras a {enemy.Name}!");
+        Messages.Add("¡Encuentras a " + enemy.Name + "!");
         if (enemy.Behavior != EnemyBehavior.Normal)
-            Messages.Add($"⚠ {GetBehaviorDescription(enemy.Behavior)} ⚠");
+            Messages.Add("⚠ " + GetBehaviorDescription(enemy.Behavior) + " ⚠");
+    }
+
+    /// <summary>Refresca las barras de HP y el estado de veneno tras usar un objeto o poción en combate.</summary>
+    public void RefreshHpBars(Player player, Enemy enemy)
+    {
+        PlayerHp = new HpBarData { Current = player.CurrentHp, Max = player.MaxHp, Label = player.Name + " HP" };
+        EnemyHp = new HpBarData { Current = Math.Max(0, enemy.CurrentHp), Max = enemy.MaxHp, Label = enemy.Name + " HP" };
+        HasPoison = player.PoisonTurnsRemaining > 0;
+        EnemyIntent = enemy.IntentText;
+        PlayerSprite = SpriteData.FromPixelSprite(PlayerSprites.ForClass(player.Class));
     }
 
     public void PrintCombatRound(Player player, Enemy enemy, CombatRound round, int roundNum)
@@ -132,8 +146,8 @@ public sealed class WebRenderer
         LastRound = round;
         LastRoundNum = roundNum;
         EnemyIntent = enemy.IntentText;
-        PlayerHp = new HpBarData { Current = player.CurrentHp, Max = player.MaxHp, Label = $"{player.Name} HP" };
-        EnemyHp = new HpBarData { Current = Math.Max(0, enemy.CurrentHp), Max = enemy.MaxHp, Label = $"{enemy.Name} HP" };
+        PlayerHp = new HpBarData { Current = player.CurrentHp, Max = player.MaxHp, Label = player.Name + " HP" };
+        EnemyHp = new HpBarData { Current = Math.Max(0, enemy.CurrentHp), Max = enemy.MaxHp, Label = enemy.Name + " HP" };
         HasPoison = player.PoisonTurnsRemaining > 0;
 
         // Mensaje de comportamiento
@@ -142,33 +156,43 @@ public sealed class WebRenderer
 
         // Veneno
         if (round.PoisonDamage > 0)
-            Messages.Add($"☠ Veneno: -{round.PoisonDamage} HP ({player.PoisonTurnsRemaining} turnos restantes)");
+            Messages.Add("☠ Veneno: -" + round.PoisonDamage + " HP (" + player.PoisonTurnsRemaining + " turnos restantes)");
 
         // Ataque del jugador
-        string actionName = round.WasHeavyAttack ? "Ataque Fuerte" : round.PlayerDefended ? "Defensa" : "Ataque";
+        string actionName = round.WasClassSkill ? round.SkillName
+            : round.WasHeavyAttack ? "Ataque Fuerte"
+            : round.PlayerDefended ? "Defensa"
+            : "Ataque";
+
         if (round.EnemyDodged)
-            Messages.Add($"{enemy.Name} esquivó tu {actionName}.");
+            Messages.Add(enemy.Name + " esquivó tu " + actionName + ".");
+        else if (round.IgnoredShield)
+            Messages.Add((round.IsCritical ? "¡GOLPE CRÍTICO! " : "") + actionName + " perfora la defensa: " + round.PlayerDamage + " de daño a " + enemy.Name + ".");
         else if (round.ShieldActive)
-            Messages.Add($"{actionName} golpea el escudo! Daño reducido: {round.PlayerDamage}");
+            Messages.Add(actionName + " golpea el escudo! Daño reducido: " + round.PlayerDamage);
         else if (round.IsCritical)
-            Messages.Add($"¡GOLPE CRÍTICO! {round.PlayerDamage} de daño.");
+            Messages.Add("¡GOLPE CRÍTICO! " + actionName + ": " + round.PlayerDamage + " de daño.");
         else
-            Messages.Add($"{actionName}: {round.PlayerDamage} de daño a {enemy.Name}.");
+            Messages.Add(actionName + ": " + round.PlayerDamage + " de daño a " + enemy.Name + ".");
 
         // Contraataque enemigo
-        if (enemy.IsAlive && !round.PlayerDodged && round.EnemyDamage > 0)
+        if (enemy.IsAlive && round.EnemyStunned)
+        {
+            Messages.Add(enemy.Name + " queda aturdido y pierde su turno.");
+        }
+        else if (enemy.IsAlive && !round.PlayerDodged && round.EnemyDamage > 0)
         {
             string defSuffix = round.PlayerDefended ? " (mitigado por defensa)" : "";
-            Messages.Add($"{enemy.Name} te golpea por {round.EnemyDamage}{defSuffix}.");
+            Messages.Add(enemy.Name + " te golpea por " + round.EnemyDamage + defSuffix + ".");
         }
         else if (enemy.IsAlive && round.PlayerDodged)
         {
-            Messages.Add($"Esquivas el ataque de {enemy.Name}!");
+            Messages.Add("Esquivas el ataque de " + enemy.Name + "!");
         }
 
         // Enfurecimiento
         if (round.EnemyIsEnraged)
-            Messages.Add($"¡{enemy.Name} está ENFURECIDO!");
+            Messages.Add("¡" + enemy.Name + " está ENFURECIDO!");
     }
 
     public void PrintVictory(Enemy enemy, int exp, int gold)
@@ -177,7 +201,7 @@ public sealed class WebRenderer
         EnemyIntent = "";
         HasPoison = false;
         EffectSprite = SpriteData.FromPixelSprite(EffectSprites.Victory);
-        Messages.Add($"¡Venciste a {enemy.Name}! +{exp} EXP  +{gold} Oro");
+        Messages.Add("¡Venciste a " + enemy.Name + "! +" + exp + " EXP  +" + gold + " Oro");
     }
 
     public void PrintDefeat()
@@ -188,7 +212,7 @@ public sealed class WebRenderer
 
     public void PrintLevelUp(Player p)
     {
-        Messages.Add($"¡SUBIDA DE NIVEL! Nivel {p.Level} — HP: {p.MaxHp} ATK: {p.Attack} DEF: {p.Defense}");
+        Messages.Add("¡SUBIDA DE NIVEL! Nivel " + p.Level + " — HP: " + p.MaxHp + " ATK: " + p.Attack + " DEF: " + p.Defense);
         EffectSprite = SpriteData.FromPixelSprite(PlayerSprites.ForClass(p.Class));
     }
 
@@ -197,28 +221,30 @@ public sealed class WebRenderer
     public void WritePlayerStats(Player player, GameState state)
     {
         PlayerSprite = SpriteData.FromPixelSprite(PlayerSprites.ForClass(player.Class));
-        Messages.Add($"=== {player.Name} ===");
-        Messages.Add($"Clase: {player.Class} | Nivel: {player.Level}");
-        Messages.Add($"HP: {player.CurrentHp}/{player.MaxHp} | ATK: {player.TotalAttack} | DEF: {player.TotalDefense}");
-        Messages.Add($"Oro: {player.Gold} | EXP: {player.Experience}/{player.ExperienceToNextLevel}");
-        Messages.Add($"Batallas: {state.TotalBattles} | Victorias: {state.TotalVictories}");
+        Messages.Add("=== " + player.Name + " ===");
+        Messages.Add("Clase: " + player.Class + " | Nivel: " + player.Level);
+        Messages.Add("HP: " + player.CurrentHp + "/" + player.MaxHp + " | ATK: " + player.TotalAttack + " | DEF: " + player.TotalDefense);
+        Messages.Add("Oro: " + player.Gold + " | EXP: " + player.Experience + "/" + player.ExperienceToNextLevel);
+        Messages.Add("Batallas: " + state.TotalBattles + " | Victorias: " + state.TotalVictories);
+        Messages.Add("Semilla: " + state.Seed + (state.IsDailyChallenge ? " (reto diario)" : ""));
         if (state.HasWon)
             Messages.Add("★ ¡HAS COMPLETADO EL JUEGO! ★");
         if (state.IsInDungeon)
-            Messages.Add($"⚠ EN MAZMORRA — Piso {state.DungeonFloor} ⚠");
+            Messages.Add("⚠ EN MAZMORRA — Piso " + state.DungeonFloor + " | Antorcha: " + state.DungeonTorch + "/" + GameConstants.MaxTorch + " | Sala: " + GameActions.GetRoomName(state.DungeonRoom) + " ⚠");
+        Messages.Add("Misiones completadas: " + player.CompletedQuests.Count + "/" + QuestCatalog.All.Length);
 
         var eq = player.GetEquippedItems();
         if (eq.Count > 0)
         {
             Messages.Add("[EQUIPADO]");
             foreach (var item in eq)
-                Messages.Add($"  * {item.ToDetailString()}");
+                Messages.Add("  * " + item.ToDetailString());
         }
         if (player.Inventory.Count > 0)
         {
             Messages.Add("Objetos:");
             foreach (var item in player.Inventory)
-                Messages.Add($"  - {item.ToDetailString()}");
+                Messages.Add("  - " + item.ToDetailString());
         }
     }
 
@@ -227,7 +253,7 @@ public sealed class WebRenderer
     public void PlayTravelAnimation(string fromId, string toId)
     {
         LocationSprite = SpriteData.FromPixelSprite(LocationSprites.ForId(toId));
-        Messages.Add($"Viajando a {World.Get(toId).Name}...");
+        Messages.Add("Viajando a " + World.Get(toId).Name + "...");
     }
 
     public void PlayHealAnimation()
@@ -265,6 +291,7 @@ public sealed class WebRenderer
             Screen.Shop => "Shop",
             Screen.Travel => "Travel",
             Screen.Inventory => "Inventory",
+            Screen.SaveTransfer => "SaveTransfer",
             Screen.DungeonEntrance => "DungeonEntrance",
             Screen.DungeonFloor => "DungeonFloor",
             _ => "MainMenu"
@@ -281,6 +308,7 @@ public sealed class WebRenderer
             Screen.Travel => GetTravelMenu(gameState),
             Screen.Shop => GetShopMenu(player),
             Screen.Inventory => new[] { "[Enter] Volver" },
+            Screen.SaveTransfer => new[] { "[1] Copiar", "[2] Descargar", "[3] Importar", "[B] Volver" },
             Screen.DungeonEntrance => new[] { "[1] Entrar", "[2] Volver" },
             Screen.DungeonFloor => GetDungeonFloorMenu(player),
             _ => Array.Empty<string>()
@@ -323,7 +351,18 @@ public sealed class WebRenderer
             playerExp = player?.Experience ?? 0,
             playerExpNext = player?.ExperienceToNextLevel ?? 0,
             playerMaxHp = player?.MaxHp ?? 0,
-            potionCount = player != null ? GameActions.PotionCount(player) : 0
+            potionCount = player != null ? GameActions.PotionCount(player) : 0,
+            // 1.2.0: semilla, antorcha, oscuridad, habilidad y sonido
+            seed = gameState?.Seed ?? 0,
+            isDaily = gameState?.IsDailyChallenge ?? false,
+            dungeonTorch = gameState?.DungeonTorch ?? 0,
+            dungeonRoom = gameState != null ? GameActions.GetRoomName(gameState.DungeonRoom) : "",
+            darkness = player?.IsInDarkness ?? false,
+            skillName = player?.SkillName ?? "",
+            skillUses = player?.SkillUsesRemaining ?? 0,
+            bombCount = player != null ? GameActions.ItemCount(player, "bomb") : 0,
+            antidoteCount = player != null ? GameActions.ItemCount(player, "antidote") : 0,
+            sfxMuted = SfxMuted
         };
     }
 
@@ -333,10 +372,11 @@ public sealed class WebRenderer
         if (loc?.HasEnemies ?? false) items.Add("[1] Explorar");
         items.Add("[2] Viajar");
         if (loc?.HasShop ?? false) items.Add("[3] Tienda");
-        if (loc?.HasHealer ?? false) items.Add($"[4] Curandero ({GameConstants.HealCost} oro)");
+        if (loc?.HasHealer ?? false) items.Add("[4] Curandero (" + GameConstants.HealCost + " oro)");
         items.Add("[5] Inventario");
         if (player != null && GameActions.HasUsablePotion(player))
-            items.Add($"[6] Usar poción ({GameActions.PotionCount(player)} en inventario)");
+            items.Add("[6] Usar poción (" + GameActions.PotionCount(player) + " en inventario)");
+        items.Add("[8] Copia de seguridad");
         return items.ToArray();
     }
 
@@ -348,9 +388,15 @@ public sealed class WebRenderer
             "[2] Ataque fuerte",
             "[3] Defender"
         };
+        if (player != null && player.SkillUsesRemaining > 0)
+            items.Add("[4] " + player.SkillName);
         if (player != null && GameActions.HasUsablePotion(player))
-            items.Add("[4] Usar poción");
-        items.Add("[5] Huir");
+            items.Add("[5] Usar poción");
+        if (player != null && GameActions.HasCombatItem(player, "bomb"))
+            items.Add("[6] Bomba");
+        if (player != null && player.PoisonTurnsRemaining > 0 && GameActions.HasCombatItem(player, "antidote"))
+            items.Add("[7] Antídoto");
+        items.Add("[8] Huir");
         return items.ToArray();
     }
 
@@ -358,8 +404,8 @@ public sealed class WebRenderer
     {
         var items = new List<string> { "[1] Continuar" };
         if (player != null && GameActions.HasUsablePotion(player))
-            items.Add("[2] Usar poción");
-        items.Add("[5] Huir de la mazmorra");
+            items.Add("[4] Usar poción");
+        items.Add("[8] Huir de la mazmorra");
         return items.ToArray();
     }
 
@@ -371,7 +417,7 @@ public sealed class WebRenderer
         foreach (var loc in World.Locations.Where(l => l.Id != gs.CurrentLocationId))
         {
             string marker = loc.IsDungeon ? " ⚠ MAZMORRA" : "";
-            items.Add($"[{i++}] {loc.Name}{marker}");
+            items.Add("[" + (i++) + "] " + loc.Name + marker);
         }
         items.Add("[B] Volver");
         return items.ToArray();
@@ -383,7 +429,7 @@ public sealed class WebRenderer
 
     private static string GetBehaviorLabel(Enemy e) => e.Behavior switch
     {
-        EnemyBehavior.Shielded  => $"🛡 Escudo ({e.ShieldTurns} turnos)",
+        EnemyBehavior.Shielded  => "🛡 Escudo (" + e.ShieldTurns + " turnos)",
         EnemyBehavior.Venomous  => "☠ Venenoso",
         EnemyBehavior.Berserker => e.IsEnraged ? "⚡ ENFURECIDO" : "⚡ Berserker",
         EnemyBehavior.Boss      => e.IsEnraged ? "👑 JEFE ⚡ ENFURECIDO" : "👑 JEFE FINAL",
