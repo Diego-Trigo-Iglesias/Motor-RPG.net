@@ -3,13 +3,13 @@
 
 <div class="menu-overlay">
     <div class="menu-box">
-        <div class="menu-title">Inventario</div>
+        <div class="menu-title">@Loc.T("Inventario")</div>
         @{
             var eq = EquippedItems;
             if (eq.Count > 0)
             {
                 <div class="equipped-section">
-                    <div class="inventory-section-title">EQUIPADO</div>
+                    <div class="inventory-section-title">@Loc.T("EQUIPADO")</div>
                     @foreach (var item in eq)
                     {
                         var slot = Player.SlotFor(item.Type);
@@ -17,7 +17,7 @@
                             <span class="inventory-item">• @item.ToDetailString()</span>
                             @if (slot != EquipmentSlot.None)
                             {
-                                <button class="mini-btn" @onclick="() => OnUnequip.InvokeAsync(slot)">Desequipar</button>
+                                <button class="mini-btn" @onclick="() => OnUnequip.InvokeAsync(slot)">@Loc.T("Desequipar")</button>
                             }
                         </div>
                     }
@@ -27,7 +27,7 @@
         @if (Inventory.Count > 0)
         {
             <div class="inventory-items">
-                <div class="inventory-section-title">INVENTARIO</div>
+                <div class="inventory-section-title">@Loc.T("INVENTARIO")</div>
                 @for (int i = 0; i < Inventory.Count; i++)
                 {
                     var item = Inventory[i];
@@ -37,7 +37,7 @@
                         <span class="inventory-item">• @item.ToDetailString()</span>
                         @if (canEquip)
                         {
-                            <button class="mini-btn" @onclick="() => OnEquip.InvokeAsync(index)">Equipar</button>
+                            <button class="mini-btn" @onclick="() => OnEquip.InvokeAsync(index)">@Loc.T("Equipar")</button>
                         }
                     </div>
                 }
@@ -45,12 +45,12 @@
         }
         else
         {
-            <div class="inventory-item empty">(inventario vacío)</div>
+            <div class="inventory-item empty">@Loc.T("(inventario vacío)")</div>
         }
         @if (Hero != null)
         {
             <div class="quests-section">
-                <div class="inventory-section-title">MISIONES</div>
+                <div class="inventory-section-title">@Loc.T("MISIONES")</div>
                 @foreach (var quest in QuestCatalog.All)
                 {
                     bool done = Hero.CompletedQuests.Contains(quest.Id);
@@ -62,10 +62,10 @@
         }
         @if (HasPotion)
         {
-            <button class="menu-btn potion-btn" @onclick="async () => await OnUsePotion.InvokeAsync()">[U] Usar poción (@PotionCount)</button>
+            <button class="menu-btn potion-btn" @onclick="async () => await OnUsePotion.InvokeAsync()">@Loc.F("[U] Usar poción ({0})", PotionCount)</button>
         }
-        <button class="menu-btn" @onclick="async () => await OnBack.InvokeAsync()">[ENTER] Volver</button>
-        <div class="help-bar">[U] Usar poción · [ENTER] Volver</div>
+        <button class="menu-btn" @onclick="async () => await OnBack.InvokeAsync()">@Loc.T("[ENTER] Volver")</button>
+        <div class="help-bar">@Loc.T("[U] Usar poción · [ENTER] Volver")</div>
     </div>
 </div>
 

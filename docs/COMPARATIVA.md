@@ -1,6 +1,6 @@
 # Comparativa con otros RPG y análisis de mejoras
 
-Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.2.0 (puntos 1–9 de la hoja de ruta); el punto 10 (internacionalización) sigue pendiente y se documenta al final. Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
+Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.3.0, que añade la internacionalización es/en (punto 10) y completa los diez puntos de la hoja de ruta original. Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
 
 ## 1. Dónde está TextRPG en el panorama
 
@@ -39,25 +39,26 @@ TextRPG es un **RPG por turnos de un solo personaje**, con combate 1 contra 1, s
 
 ## 3. Matriz de características
 
-| Capacidad | TextRPG 1.0.0 | TextRPG 1.1.0 | TextRPG 1.2.0 (esta iteración) |
-|-----------|---------------|---------------|-------------------------------|
-| Combate por turnos 1v1 | Sí | Sí | Sí, con habilidad de clase |
-| Acciones tácticas | Atacar, Fuerte, Defender, Poción, Huir | Igual, con coste real en Ataque Fuerte (sin esquiva) | **8 acciones**: Atacar, Fuerte, Defender, Habilidad, Poción, Bomba, Antídoto y Huir |
-| Intención enemiga visible | Parcial (solo mensajes del jefe) | Sí (todos los enemigos; panel, canvas y escritorio) | Igual |
-| Identidad de clase | Solo estadísticas iniciales | Stats + pasiva (Mago +10 % crítico, Pícaro +10 % evasión) | **Stats + pasiva + habilidad activa** (1 uso por combate): Embestida aturde, Misil arcano ignora escudo/defensa/esquiva, Puñalada trapera crítico ×2 |
-| Efectos de estado | Veneno y escudo | Igual, se limpian al terminar el combate | Igual + aturdimiento enemigo y **oscuridad** (antorcha apagada: −25 % daño del héroe) |
-| Derrota | Bloqueo de partida (bug) | Reaparece en la aldea, pierde 25 % del oro y la mazmorra | Igual + registro de la puntuación en las marcas locales |
-| Guardado | Autoguardado web + slots escritorio | Igual, con carga correcta en mazmorra | **Esquema versionado (v2) con migración** + exportar/importar copia de seguridad en web |
-| Objetos | 5 (2 pociones, 3 equipo) | Igual | **7 en tienda** (+ Antídoto y Bomba), **botín al vencer** (25 %; el jefe garantiza Poción grande), **venta** a mitad de precio y equipar/desequipar desde el inventario |
-| Localizaciones | 6 | 6 | 6 |
-| Mazmorra | 5 pisos + jefe | Igual, con carga coherente | **Salas por piso** (normal, descanso, tesoro y élite; dos opciones deterministas por semilla), **antorcha** como recurso (100; −10 por piso, −15 por combate, +25 al descansar), piso récord |
-| Misiones | — | — | **3 misiones** con recompensa: Primera sangre (+25 oro), Explorador de la mazmorra (Poción grande al llegar al piso 3) y Cazador de dragones (+200 oro al ganar) |
-| Semilla y reto diario | — | — | **Semilla opcional** en la creación, **reto diario** (`yyyyMMdd`), puntuación (nivel ×100 + victorias ×10 + mejor piso ×50 + oro/10 + 500 si gana) y mejores marcas locales |
-| Sonido | No | No | **WebAudio sintetizado en web** (silencio persistente) y **Raylib en escritorio** (WAV en `Assets/`), tecla M |
-| Accesibilidad | Teclado básico | focus-visible, reduced-motion, más contraste, Esc/B coherente | Igual + teclas [1]–[8], [E], [V], [M] y botones de equipar/desequipar |
-| HUD | HP y stats parciales | HP numérico y EXP en el canvas | Igual + semilla, antorcha, aviso de oscuridad, habilidad y estado de silencio |
-| Tests | 58 de dominio | 69 de dominio | **97 de dominio + 6 bUnit** de componentes Razor en CI |
-| Rendimiento web | Clonado doble del estado, clave de sprite por fotograma, menú fuera del lienzo | Corregido | Se mantiene |
+| Capacidad | TextRPG 1.0.0 | TextRPG 1.1.0 | TextRPG 1.2.0 | TextRPG 1.3.0 (esta iteración) |
+|-----------|---------------|---------------|-------------------------------|------|
+| Combate por turnos 1v1 | Sí | Sí | Sí, con habilidad de clase | Igual |
+| Acciones tácticas | Atacar, Fuerte, Defender, Poción, Huir | Igual, con coste real en Ataque Fuerte (sin esquiva) | **8 acciones**: Atacar, Fuerte, Defender, Habilidad, Poción, Bomba, Antídoto y Huir | Igual |
+| Intención enemiga visible | Parcial (solo mensajes del jefe) | Sí (todos los enemigos; panel, canvas y escritorio) | Igual | Igual |
+| Identidad de clase | Solo estadísticas iniciales | Stats + pasiva (Mago +10 % crítico, Pícaro +10 % evasión) | **Stats + pasiva + habilidad activa** (1 uso por combate): Embestida aturde, Misil arcano ignora escudo/defensa/esquiva, Puñalada trapera crítico ×2 | Igual |
+| Efectos de estado | Veneno y escudo | Igual, se limpian al terminar el combate | Igual + aturdimiento enemigo y **oscuridad** (antorcha apagada: −25 % daño del héroe) | Igual |
+| Derrota | Bloqueo de partida (bug) | Reaparece en la aldea, pierde 25 % del oro y la mazmorra | Igual + registro de la puntuación en las marcas locales | Igual |
+| Guardado | Autoguardado web + slots escritorio | Igual, con carga correcta en mazmorra | **Esquema versionado (v2) con migración** + exportar/importar copia de seguridad en web | Igual |
+| Objetos | 5 (2 pociones, 3 equipo) | Igual | **7 en tienda** (+ Antídoto y Bomba), **botín al vencer** (25 %; el jefe garantiza Poción grande), **venta** a mitad de precio y equipar/desequipar desde el inventario | Igual |
+| Localizaciones | 6 | 6 | 6 | Igual |
+| Mazmorra | 5 pisos + jefe | Igual, con carga coherente | **Salas por piso** (normal, descanso, tesoro y élite; dos opciones deterministas por semilla), **antorcha** como recurso (100; −10 por piso, −15 por combate, +25 al descansar), piso récord | Igual |
+| Misiones | — | — | **3 misiones** con recompensa: Primera sangre (+25 oro), Explorador de la mazmorra (Poción grande al llegar al piso 3) y Cazador de dragones (+200 oro al ganar) | Igual |
+| Semilla y reto diario | — | — | **Semilla opcional** en la creación, **reto diario** (`yyyyMMdd`), puntuación (nivel ×100 + victorias ×10 + mejor piso ×50 + oro/10 + 500 si gana) y mejores marcas locales | Igual |
+| Sonido | No | No | **WebAudio sintetizado en web** (silencio persistente) y **Raylib en escritorio** (WAV en `Assets/`), tecla M | Igual |
+| Accesibilidad | Teclado básico | focus-visible, reduced-motion, más contraste, Esc/B coherente | Igual + teclas [1]–[8], [E], [V], [M] y botones de equipar/desequipar | Igual |
+| HUD | HP y stats parciales | HP numérico y EXP en el canvas | Igual + semilla, antorcha, aviso de oscuridad, habilidad y estado de silencio | Igual |
+| Tests | 58 de dominio | 69 de dominio | **97 de dominio + 6 bUnit** de componentes Razor en CI | **110 de dominio + 7 bUnit** (incluye 13 tests de localización) |
+| Idioma | Español | Español | Español | **Español / English** en dominio, web (canvas y componentes) y escritorio; cambio en caliente con `L`, persistencia en web |
+| Rendimiento web | Clonado doble del estado, clave de sprite por fotograma, menú fuera del lienzo | Corregido | Se mantiene | Igual |
 
 ## 4. Mejoras implementadas en esta iteración (1.1.0)
 
@@ -88,19 +89,27 @@ Todas las reglas nuevas viven en `TextRPG.Core` y están cubiertas por tests de 
 8. **Tests de interfaz (prioridad 8)** — nuevo proyecto `src/TextRPG.Web.Tests` con **bUnit 1.40** y 6 tests de componentes Razor (título, combate con habilidad y objetos, aviso de oscuridad, inventario y misiones, tienda con compra/venta, importación de copia), ejecutados en el workflow CI. bUnit encontró un bug real en la tienda web: los botones de compra capturaban la variable del bucle y siempre enviaban el índice final; se corrigió en `ShopPanel.razor` copiando el índice a una variable local. **Playwright sobre el canvas queda pendiente** (necesita navegador y no se ha podido ejecutar en este entorno); se documenta en la hoja de ruta restante.
 9. **Sonido opcional (prioridad 9)** — en web, `WebAudio` sintetizado en `canvasRenderer.js` (ataque, golpe, victoria, derrota, curación, moneda) con silencio persistente (`TextRPG_muted`) y tecla M; en escritorio, `Audio/SoundFx.cs` con Raylib y seis WAV sintetizados en `src/TextRPG/Assets/`, también con tecla M. El audio nunca bloquea la interacción y está encapsulado en `try/catch`.
 
-El punto 10 de la hoja de ruta (**internacionalización es/en**) no se ha implementado en esta iteración: requiere extraer los textos del dominio y de ambas interfaces a recursos, y se deja planificado abajo.
+El punto 10 de la hoja de ruta (**internacionalización es/en**) se implementó en la versión 1.3.0; se detalla en la sección siguiente.
 
-## 6. Hoja de ruta restante (no implementada)
+## 6. Mejoras implementadas en la iteración 1.3.0 (punto 10: internacionalización es/en)
+
+Se ha localizado todo el juego sin duplicar plantillas: el texto español es la clave (`Loc.T("texto")` / `Loc.F("texto {0}", args)`) y un diccionario inglés por área (`LocEnglishCore`, `LocEnglishWeb`, `LocEnglishDesktop`, fusionados en `LocEnglish`) devuelve la traducción cuando el idioma activo es `en`. Si falta una clave o el idioma es español, se devuelve el texto original, de modo que los tests existentes siguen esperando exactamente las mismas cadenas en español.
+
+1. **Núcleo (`TextRPG.Core.Localization`)** — `Loc` expone `Language`, `IsEnglish`, `SetLanguage`, `Normalize` (cualquier variante `en*` → inglés; el resto → español), `T`, `F` y el evento `LanguageChanged`. Los catálogos (`ItemCatalog`, `QuestCatalog`, `World.Locations`, `Enemy.Templates`, `ShopCatalog.Items`) pasan de campos estáticos a **propiedades** que se recrean con el idioma activo, por lo que el cambio se aplica en caliente a objetos, misiones, lugares, enemigos y tienda. Las partidas guardadas re-traducen nombre y descripción de los objetos por `Id` en `SaveMigrations.Normalize`.
+2. **Web (Blazor WASM + canvas)** — `WebRenderer`, los ocho componentes Razor y `Game.razor` usan `Loc`; el título muestra un botón `🌐 Español / English` y la tecla `L` cambia el idioma desde cualquier pantalla. `canvasRenderer.js` añade `L(es, en)`, `getLanguage()` (almacenado en `localStorage['TextRPG_lang']` o, por defecto, `navigator.language`), `setLanguageAndReload()` y palabras clave inglesas para colorear el registro de combate. `document.documentElement.lang` refleja el idioma activo.
+3. **Escritorio (Raylib)** — `Menus.cs`, `Core/Actions.cs`, `Rendering/GameRenderer.cs`, `Drawing/UIElements.cs` y `Game.cs` usan `Loc`; el idioma inicial sale de `CultureInfo.CurrentUICulture` y la tecla `L` alterna en la pantalla de título. El dibujo de sprites enemigos y el color del registro aceptan nombres e intenciones en inglés.
+4. **Tests y verificación** — nuevo `LocalizationTests` (13 casos: diccionario de dominio, normalización, evento de cambio, acciones y vuelta al español) y un test bUnit que renderiza título y combate en inglés; total **110 tests de dominio + 7 bUnit**. La ejecución en CI valida ambos. **No se ha podido verificar visualmente** la interfaz ni el canvas en un navegador real en este entorno (sin SDK .NET local ni navegador controlable): la compilación, los tests y el despliegue se validan en GitHub Actions.
+
+## 7. Hoja de ruta restante (no implementada)
 
 | Prioridad | Mejora | Por qué | Esfuerzo |
 |-----------|--------|---------|----------|
-| 1 | **Internacionalización es/en** (punto 10 original): recursos para dominio y UI | El portfolio y el perfil ya son bilingües; la demo y el escritorio solo están en español | Medio-alto |
-| 2 | **Tests Playwright sobre el canvas** (teclado, derrota, carga en mazmorra, copia de seguridad) | bUnit cubre componentes Razor, no el canvas ni la interacción real del navegador; los bugs C5 y C6 de la auditoría siguen sin test automático de extremo a extremo | Medio |
-| 3 | **Balance con simulación Monte Carlo** (antorcha, élites, botín, jefe) | Los valores son razonables pero no se han medido con datos | Bajo-medio |
-| 4 | **Más profundidad de construcción**: subclases, estados adicionales (quemadura, sangrado) y encuentros propios por localización | La construcción de personaje es el principal motor de rejugabilidad según Caves of Qud y Shattered PD | Medio |
-| 5 | **Música de fondo y remapeo de teclas** | Pulido de experiencia | Bajo |
+| 1 | **Tests Playwright sobre el canvas** (teclado, derrota, carga en mazmorra, copia de seguridad) | bUnit cubre componentes Razor, no el canvas ni la interacción real del navegador; los bugs C5 y C6 de la auditoría siguen sin test automático de extremo a extremo | Medio |
+| 2 | **Balance con simulación Monte Carlo** (antorcha, élites, botín, jefe) | Los valores son razonables pero no se han medido con datos | Bajo-medio |
+| 3 | **Más profundidad de construcción**: subclases, estados adicionales (quemadura, sangrado) y encuentros propios por localización | La construcción de personaje es el principal motor de rejugabilidad según Caves of Qud y Shattered PD | Medio |
+| 4 | **Música de fondo y remapeo de teclas** | Pulido de experiencia | Bajo |
 
-## 7. Fuentes consultadas
+## 8. Fuentes consultadas
 
 - Repositorios y métricas (API de GitHub, 31-12-2026): [00-Evan/shattered-pixel-dungeon](https://github.com/00-Evan/shattered-pixel-dungeon), [crawl/crawl](https://github.com/crawl/crawl), [BrogueCE/BrogueCE](https://github.com/BrogueCE/BrogueCE), [CleverRaven/Cataclysm-DDA](https://github.com/CleverRaven/Cataclysm-DDA), [FaronBracy/RogueSharp](https://github.com/FaronBracy/RogueSharp), [Thraka/SadConsole](https://github.com/Thraka/SadConsole), [raylib-cs/raylib-cs](https://github.com/raylib-cs/raylib-cs).
 - [Shattered Pixel Dungeon — ficha con características](https://pixeldungeon.fandom.com/wiki/Shattered_Pixel_Dungeon)

@@ -54,16 +54,16 @@ public class Enemy
     public string IntentText => Behavior switch
     {
         EnemyBehavior.Boss => BossChargeCounter == 0
-            ? "¡Aliento de dragón! Ataque masivo (×3)"
-            : "Cargando aliento (daño reducido a la mitad)",
+            ? Loc.T("¡Aliento de dragón! Ataque masivo (×3)")
+            : Loc.T("Cargando aliento (daño reducido a la mitad)"),
         EnemyBehavior.Berserker => IsEnraged
-            ? "Ataca enfurecido (×1,5 de daño)"
-            : "Ataque normal; se enfurecerá al bajar del 50% de HP",
+            ? Loc.T("Ataca enfurecido (×1,5 de daño)")
+            : Loc.T("Ataque normal; se enfurecerá al bajar del 50% de HP"),
         EnemyBehavior.Shielded => ShieldTurns > 0
-            ? $"Escudo activo ({ShieldTurns} golpes)"
-            : "Ataca sin escudo",
-        EnemyBehavior.Venomous => $"Ataque venenoso ({GameConstants.PoisonDamagePerTurn} HP/turno durante {GameConstants.PoisonDuration} turnos)",
-        _ => "Ataque normal"
+            ? Loc.F("Escudo activo ({0} golpes)", ShieldTurns)
+            : Loc.T("Ataca sin escudo"),
+        EnemyBehavior.Venomous => Loc.F("Ataque venenoso ({0} HP/turno durante {1} turnos)", GameConstants.PoisonDamagePerTurn, GameConstants.PoisonDuration),
+        _ => Loc.T("Ataque normal")
     };
 
     /// <summary>Factor de escalado por nivel del jugador: 10% por nivel.</summary>
@@ -133,13 +133,14 @@ public class Enemy
     //   TEMPLATES DE ENEMIGOS (exploración libre)
     // ══════════════════════════════════════════════════
 
-    public static readonly Enemy[] Templates =
+    /// <summary>Plantillas de exploración libre con el nombre en el idioma activo.</summary>
+    public static Enemy[] Templates =>
     [
-        new() { Name = "Rata Gigante",   IconKey = IconPalette.Bullet,  MaxHp = 20,  CurrentHp = 20,  Attack = 5,  Defense = 1, ExpReward = 15, GoldReward = 3  },
-        new() { Name = "Goblin",         IconKey = IconPalette.Dodge,   MaxHp = 35,  CurrentHp = 35,  Attack = 10, Defense = 3, ExpReward = 30, GoldReward = 7  },
-        new() { Name = "Esqueleto",      IconKey = IconPalette.Cross,   MaxHp = 50,  CurrentHp = 50,  Attack = 14, Defense = 5, ExpReward = 50, GoldReward = 12 },
-        new() { Name = "Orco Berserker", IconKey = IconPalette.Attack,  MaxHp = 80,  CurrentHp = 80,  Attack = 20, Defense = 8, ExpReward = 80, GoldReward = 20 },
-        new() { Name = "Dragon Menor",   IconKey = IconPalette.Critical,MaxHp = 150, CurrentHp = 150, Attack = 30, Defense = 15, ExpReward = 200, GoldReward = 50 },
+        new() { Name = Loc.T("Rata Gigante"),   IconKey = IconPalette.Bullet,  MaxHp = 20,  CurrentHp = 20,  Attack = 5,  Defense = 1, ExpReward = 15, GoldReward = 3  },
+        new() { Name = Loc.T("Goblin"),         IconKey = IconPalette.Dodge,   MaxHp = 35,  CurrentHp = 35,  Attack = 10, Defense = 3, ExpReward = 30, GoldReward = 7  },
+        new() { Name = Loc.T("Esqueleto"),      IconKey = IconPalette.Cross,   MaxHp = 50,  CurrentHp = 50,  Attack = 14, Defense = 5, ExpReward = 50, GoldReward = 12 },
+        new() { Name = Loc.T("Orco Berserker"), IconKey = IconPalette.Attack,  MaxHp = 80,  CurrentHp = 80,  Attack = 20, Defense = 8, ExpReward = 80, GoldReward = 20 },
+        new() { Name = Loc.T("Dragon Menor"),   IconKey = IconPalette.Critical,MaxHp = 150, CurrentHp = 150, Attack = 30, Defense = 15, ExpReward = 200, GoldReward = 50 },
     ];
 
     /// <summary>Crea un enemigo aleatorio escalado al nivel del jugador (exploración libre).</summary>
@@ -207,7 +208,7 @@ public class Enemy
 
         var enemy = new Enemy
         {
-            Name = template.Name,
+            Name = Loc.T(template.Name),
             IconKey = template.IconKey,
             Behavior = template.Behavior,
             MaxHp = (int)Math.Round(template.MaxHp * multiplier),

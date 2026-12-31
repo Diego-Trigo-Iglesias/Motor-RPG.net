@@ -24,7 +24,8 @@
                      OnStartNewGame="DoStartNewGame"
                      OnContinueGame="DoContinueGame"
                      OnStartDaily="DoStartDailyGame"
-                     OnOpenBackup="DoOpenBackup" />
+                     OnOpenBackup="DoOpenBackup"
+                     OnToggleLanguage="ToggleLanguage" />
     }
 
     @* Character creation *@
@@ -125,15 +126,15 @@
     {
         <div class="menu-overlay">
             <div class="menu-box danger-box">
-                <div class="menu-title danger-text">⚠ MAZMORRA PROFUNDA ⚠</div>
+                <div class="menu-title danger-text">@Loc.T("⚠ MAZMORRA PROFUNDA ⚠")</div>
                 <div class="dungeon-desc">
-                    <p>@GameConstants.DungeonFloorCount pisos de oscuridad y muerte.</p>
-                    <p>Antorcha inicial: @GameConstants.MaxTorch. Cada combate y cada piso la consumen; si se apaga, lucharás a oscuras (-25% de daño).</p>
-                    <p>Las salas de descanso recuperan HP y antorcha. Una vez dentro, NO podrás salir hasta vencer o morir.</p>
+                    <p>@Loc.F("{0} pisos de oscuridad y muerte.", GameConstants.DungeonFloorCount)</p>
+                    <p>@Loc.F("Antorcha inicial: {0}. Cada combate y cada piso la consumen; si se apaga, lucharás a oscuras (-25% de daño).", GameConstants.MaxTorch)</p>
+                    <p>@Loc.T("Las salas de descanso recuperan HP y antorcha. Una vez dentro, NO podrás salir hasta vencer o morir.")</p>
                 </div>
-                <button class="menu-btn danger-btn" @onclick="DoEnterDungeon">[1] Entrar a la mazmorra</button>
-                <button class="menu-btn" @onclick="BackToMain">[2] Volver a prepararme</button>
-                <div class="help-bar">[1] Entrar · [2] Volver</div>
+                <button class="menu-btn danger-btn" @onclick="DoEnterDungeon">@Loc.T("[1] Entrar a la mazmorra")</button>
+                <button class="menu-btn" @onclick="BackToMain">@Loc.T("[2] Volver a prepararme")</button>
+                <div class="help-bar">@Loc.T("[1] Entrar · [2] Volver")</div>
             </div>
         </div>
     }
@@ -144,21 +145,21 @@
         var choices = NextFloorRooms();
         <div class="menu-overlay">
             <div class="menu-box">
-                <div class="menu-title">PISO @(_state.DungeonFloor) SUPERADO</div>
+                <div class="menu-title">@Loc.F("PISO {0} SUPERADO", _state.DungeonFloor)</div>
                 <div class="dungeon-stats">
                     <span>HP: @(_player?.CurrentHp ?? 0)/@(_player?.MaxHp ?? 0)</span>
-                    <span>Pociones: @(_player != null ? GameActions.PotionCount(_player) : 0)</span>
-                    <span>Antorcha: @_state.DungeonTorch/@GameConstants.MaxTorch</span>
+                    <span>@Loc.F("Pociones: {0}", _player != null ? GameActions.PotionCount(_player) : 0)</span>
+                    <span>@Loc.F("Antorcha: {0}/{1}", _state.DungeonTorch, GameConstants.MaxTorch)</span>
                 </div>
                 @if (_state.DungeonFloor >= GameConstants.DungeonFloorCount)
                 {
-                    <div class="boss-warning">⭐ EL DRAGÓN ANCESTRAL TE ESPERA ⭐</div>
-                    <button class="menu-btn boss-btn" @onclick="DoFightBossFloor">[1] Enfrentar al Dragón</button>
+                    <div class="boss-warning">@Loc.T("⭐ EL DRAGÓN ANCESTRAL TE ESPERA ⭐")</div>
+                    <button class="menu-btn boss-btn" @onclick="DoFightBossFloor">@Loc.T("[1] Enfrentar al Dragón")</button>
                 }
                 else if (_state.DungeonFloor + 1 >= GameConstants.DungeonFloorCount)
                 {
-                    <div class="boss-warning">⭐ EL DRAGÓN ANCESTRAL TE ESPERA EN EL PISO @GameConstants.DungeonFloorCount ⭐</div>
-                    <button class="menu-btn boss-btn" @onclick="DoAdvanceToNextFloor">[1] Bajar al Trono del Dragón</button>
+                    <div class="boss-warning">@Loc.F("⭐ EL DRAGÓN ANCESTRAL TE ESPERA EN EL PISO {0} ⭐", GameConstants.DungeonFloorCount)</div>
+                    <button class="menu-btn boss-btn" @onclick="DoAdvanceToNextFloor">@Loc.T("[1] Bajar al Trono del Dragón")</button>
                 }
                 else
                 {
@@ -175,10 +176,10 @@
                 }
                 @if (_player != null && GameActions.HasUsablePotion(_player))
                 {
-                    <button class="menu-btn potion-btn" @onclick="DoUsePotionDungeon">[4] Usar poción (@GameActions.PotionCount(_player) disp.)</button>
+                    <button class="menu-btn potion-btn" @onclick="DoUsePotionDungeon">@Loc.F("[4] Usar poción ({0} disp.)", GameActions.PotionCount(_player))</button>
                 }
-                <button class="menu-btn flee-btn" @onclick="DoFleeDungeon">[8] Huir de la mazmorra (pierdes progreso)</button>
-                <div class="help-bar">[1-2] Elegir sala · [4] Usar poción · [8] Huir</div>
+                <button class="menu-btn flee-btn" @onclick="DoFleeDungeon">@Loc.T("[8] Huir de la mazmorra (pierdes progreso)")</button>
+                <div class="help-bar">@Loc.T("[1-2] Elegir sala · [4] Usar poción · [8] Huir")</div>
             </div>
         </div>
     }
@@ -188,23 +189,23 @@
     {
         <div class="menu-overlay">
             <div class="menu-box victory-final-box">
-                <div class="menu-title victory-text">¡HAS GANADO EL JUEGO!</div>
+                <div class="menu-title victory-text">@Loc.T("¡HAS GANADO EL JUEGO!")</div>
                 <div class="victory-stats">
-                    <p>@_state.Player.Name ha purificado la Mazmorra Profunda.</p>
-                    <p>Nivel: @_state.Player.Level | Clase: @_state.Player.Class</p>
-                    <p>Batallas: @_state.TotalBattles | Victorias: @_state.TotalVictories</p>
-                    <p>Oro acumulado: @_state.Player.Gold</p>
-                    <p>Puntuación: @GameActions.ComputeScore(_state)</p>
+                    <p>@Loc.F("{0} ha purificado la Mazmorra Profunda.", _state.Player.Name)</p>
+                    <p>@Loc.F("Nivel: {0} | Clase: {1}", _state.Player.Level, _state.Player.Class)</p>
+                    <p>@Loc.F("Batallas: {0} | Victorias: {1}", _state.TotalBattles, _state.TotalVictories)</p>
+                    <p>@Loc.F("Oro acumulado: {0}", _state.Player.Gold)</p>
+                    <p>@Loc.F("Puntuación: {0}", GameActions.ComputeScore(_state))</p>
                     @if (_state.IsDailyChallenge)
                     {
-                        <p>🎯 Reto diario (semilla @_state.Seed)</p>
+                        <p>@Loc.F("🎯 Reto diario (semilla {0})", _state.Seed)</p>
                     }
                     @if (!string.IsNullOrEmpty(_bestRecord))
                     {
                         <p>@_bestRecord</p>
                     }
                 </div>
-                <button class="menu-btn" @onclick="DoRestartGame">[Enter] Volver al inicio</button>
+                <button class="menu-btn" @onclick="DoRestartGame">@Loc.T("[Enter] Volver al inicio")</button>
             </div>
         </div>
     }
@@ -217,7 +218,7 @@
     private Location? _currentLocation;
     private Enemy? _currentEnemy;
     private readonly CombatEngine _combat = new();
-    private string _heroName = "Héroe";
+    private string _heroName = Loc.T("Héroe");
     private string _seedInput = "";
     private bool _isDailyChallenge = false;
     private bool _hasSavedGame = false;
@@ -248,6 +249,13 @@
         catch { }
     }
 
+    private async Task ToggleLanguage()
+    {
+        var next = Loc.IsEnglish ? Loc.Spanish : Loc.English;
+        try { await JS.InvokeVoidAsync("TextRPG.Renderer.setLanguageAndReload", next); }
+        catch { }
+    }
+
     private async Task AutoSave()
     {
         if (_state == null) return;
@@ -265,7 +273,7 @@
         try
         {
             int score = GameActions.ComputeScore(_state);
-            string summary = _state.Player.Name + " · " + _state.Player.Class + " Lv." + _state.Player.Level + " · " + label + (_state.IsDailyChallenge ? " (reto diario)" : "");
+            string summary = _state.Player.Name + " · " + _state.Player.Class + " Lv." + _state.Player.Level + " · " + label + (_state.IsDailyChallenge ? Loc.T(" (reto diario)") : "");
             await JS.InvokeVoidAsync("TextRPG.Renderer.saveRecord", score, summary);
             _bestRecord = await JS.InvokeAsync<string>("TextRPG.Renderer.getBestRecordText");
         }
@@ -301,14 +309,14 @@
             if (_state.HasWon)
             {
                 Renderer.SetScreen(WebRenderer.Screen.Title);
-                Renderer.MarkupLine("★ ¡HAS COMPLETADO EL JUEGO! ★");
+                Renderer.MarkupLine(Loc.T("★ ¡HAS COMPLETADO EL JUEGO! ★"));
             }
             else if (_state.IsInDungeon)
             {
                 // Se guardó en la mazmorra: se retoma en el piso donde estaba el héroe.
                 Renderer.DungeonFloor = _state.DungeonFloor;
                 Renderer.SetScreen(WebRenderer.Screen.DungeonFloor);
-                Renderer.MarkupLine("Estás en el piso " + _state.DungeonFloor + " de la Mazmorra Profunda.");
+                Renderer.MarkupLine(Loc.F("Estás en el piso {0} de la Mazmorra Profunda.", _state.DungeonFloor));
             }
             else if (_currentLocation.IsDungeon)
             {
@@ -317,7 +325,7 @@
             else
             {
                 Renderer.SetScreen(WebRenderer.Screen.MainMenu);
-                Renderer.MarkupLine("Partida cargada.");
+                Renderer.MarkupLine(Loc.T("Partida cargada."));
             }
             return true;
         }
@@ -330,7 +338,7 @@
         var loaded = await TryAutoLoad();
         if (!loaded)
         {
-            Renderer.MarkupLine("No se encontró partida guardada.");
+            Renderer.MarkupLine(Loc.T("No se encontró partida guardada."));
             Renderer.SetScreen(WebRenderer.Screen.Title);
         }
         await PushRenderState();
@@ -359,6 +367,12 @@
                 Renderer.SfxMuted = _sfxMuted;
             }
             catch { }
+            try
+            {
+                var lang = await JS.InvokeAsync<string>("TextRPG.Renderer.getLanguage");
+                Loc.SetLanguage(lang);
+            }
+            catch { }
             Renderer.PrintTitle();
             StateHasChanged();
         }
@@ -372,6 +386,12 @@
         if (e.Key is "M" or "m")
         {
             await ToggleMute();
+            return;
+        }
+
+        if (e.Key is "L" or "l")
+        {
+            await ToggleLanguage();
             return;
         }
 
@@ -619,9 +639,9 @@
         Renderer.PrintStatus(_state.Player);
         Renderer.PrintLocation(_state.CurrentLocation);
         if (_state.IsDailyChallenge)
-            Renderer.MarkupLine("🎯 Reto diario: semilla " + _state.Seed + ". ¡La misma mazmorra para todo el mundo hoy!");
+            Renderer.MarkupLine(Loc.F("🎯 Reto diario: semilla {0}. ¡La misma mazmorra para todo el mundo hoy!", _state.Seed));
         else
-            Renderer.MarkupLine("Semilla de la partida: " + _state.Seed + ".");
+            Renderer.MarkupLine(Loc.F("Semilla de la partida: {0}.", _state.Seed));
         Renderer.SetScreen(WebRenderer.Screen.MainMenu);
         await AutoSave();
         _hasSavedGame = true;
@@ -661,7 +681,7 @@
 
         if (action == PlayerAction.Flee)
         {
-            Renderer.MarkupLine("Huyes del combate!");
+            Renderer.MarkupLine(Loc.T("Huyes del combate!"));
             _currentEnemy = null;
             if (_state.IsInDungeon)
             {
@@ -724,7 +744,7 @@
             Renderer.MarkupLine(outcome.Message);
             Renderer.PrintStatus(_state.Player);
             Renderer.PrintLocation(_state.CurrentLocation);
-            await RecordScore("Cayó en combate");
+            await RecordScore(Loc.T("Cayó en combate"));
             await PlaySfx("defeat");
             await AutoSave();
             await PushRenderState();
@@ -743,9 +763,9 @@
         var reward = GameActions.ResolveVictory(_state, enemy);
         Renderer.PrintVictory(enemy, reward.ExpGained, reward.GoldGained);
         if (reward.Loot != null)
-            Renderer.MarkupLine("Botín: " + reward.Loot.Name + " (añadido al inventario).");
+            Renderer.MarkupLine(Loc.F("Botín: {0} (añadido al inventario).", reward.Loot.Name));
         foreach (var quest in reward.QuestsCompleted ?? Array.Empty<Quest>())
-            Renderer.MarkupLine("¡Misión completada! " + quest.Name + ": " + quest.Description);
+            Renderer.MarkupLine(Loc.F("¡Misión completada! {0}: {1}", quest.Name, quest.Description));
 
         if (reward.LevelsGained > 0)
             Renderer.PrintLevelUp(_state.Player);
@@ -755,12 +775,12 @@
         {
             var quests = GameActions.SetVictory(_state);
             foreach (var quest in quests)
-                Renderer.MarkupLine("¡Misión completada! " + quest.Name + ": " + quest.Description);
+                Renderer.MarkupLine(Loc.F("¡Misión completada! {0}: {1}", quest.Name, quest.Description));
             _currentEnemy = null;
             Renderer.DungeonFloor = 0;
-            Renderer.MarkupLine("╔══ ¡HAS GANADO EL JUEGO! ══╗");
+            Renderer.MarkupLine(Loc.T("╔══ ¡HAS GANADO EL JUEGO! ══╗"));
             Renderer.SetScreen(WebRenderer.Screen.Title);
-            await RecordScore("¡Has ganado el juego!");
+            await RecordScore(Loc.T("¡Has ganado el juego!"));
             await PlaySfx("victory");
             await AutoSave();
             await PushRenderState();
@@ -816,7 +836,7 @@
         {
             Renderer.PrintStatus(_state.Player);
             Renderer.PrintLocation(_state.CurrentLocation);
-            Renderer.MarkupLine("Despiertas en la aldea, maltrecho pero vivo.");
+            Renderer.MarkupLine(Loc.T("Despiertas en la aldea, maltrecho pero vivo."));
         }
         Renderer.SetScreen(WebRenderer.Screen.MainMenu);
         await PushRenderState();
@@ -889,9 +909,9 @@
     private void PrintDungeonAtmosphere()
     {
         if (_state == null) return;
-        Renderer.MarkupLine("Antorcha: " + _state.DungeonTorch + "/" + GameConstants.MaxTorch + " · Sala: " + GameActions.GetRoomName(_state.DungeonRoom));
+        Renderer.MarkupLine(Loc.F("Antorcha: {0}/{1} · Sala: {2}", _state.DungeonTorch, GameConstants.MaxTorch, GameActions.GetRoomName(_state.DungeonRoom)));
         if (_state.Player.IsInDarkness)
-            Renderer.MarkupLine("🌑 La antorcha se ha apagado: luchas a oscuras (-25% de daño).");
+            Renderer.MarkupLine(Loc.T("🌑 La antorcha se ha apagado: luchas a oscuras (-25% de daño)."));
     }
 
     private async Task StartDungeonCombatAtCurrentFloor(string intro)
@@ -902,7 +922,7 @@
         Renderer.DungeonFloor = _state.DungeonFloor;
         Renderer.Clear();
         if (!string.IsNullOrEmpty(intro)) Renderer.MarkupLine(intro);
-        Renderer.MarkupLine("PISO " + _state.DungeonFloor + " — " + GameActions.GetDungeonFloorName(_state.DungeonFloor));
+        Renderer.MarkupLine(Loc.F("PISO {0} — {1}", _state.DungeonFloor, GameActions.GetDungeonFloorName(_state.DungeonFloor)));
         Renderer.PrintStatus(_state.Player);
         PrintDungeonAtmosphere();
         Renderer.PrintCombatHeader(_state.Player, _currentEnemy);
@@ -919,9 +939,9 @@
         Renderer.DungeonFloor = _state.DungeonFloor;
         Renderer.Clear();
         Renderer.MarkupLine("╔════════════════════════╗");
-        Renderer.MarkupLine("║ TE ADENTRAS EN LA     ║");
-        Renderer.MarkupLine("║ MAZMORRA PROFUNDA...   ║");
-        Renderer.MarkupLine("║ No hay vuelta atrás    ║");
+        Renderer.MarkupLine(Loc.T("║ TE ADENTRAS EN LA     ║"));
+        Renderer.MarkupLine(Loc.T("║ MAZMORRA PROFUNDA...   ║"));
+        Renderer.MarkupLine(Loc.T("║ No hay vuelta atrás    ║"));
         Renderer.MarkupLine("╚════════════════════════╝");
         Renderer.PrintStatus(_state.Player);
         PrintDungeonAtmosphere();
@@ -973,7 +993,7 @@
         _currentLocation = _state.CurrentLocation;
         _currentEnemy = null;
         Renderer.Clear();
-        Renderer.MarkupLine("Escapas de la mazmorra, cubierto de vergüenza...");
+        Renderer.MarkupLine(Loc.T("Escapas de la mazmorra, cubierto de vergüenza..."));
         Renderer.PrintStatus(_state.Player);
         Renderer.PrintLocation(_state.CurrentLocation);
         Renderer.SetScreen(WebRenderer.Screen.MainMenu);
@@ -1072,7 +1092,7 @@
             if (_state.HasWon)
             {
                 // Mostrar pantalla de victoria
-                Renderer.MarkupLine("¡HAS GANADO EL JUEGO!");
+                Renderer.MarkupLine(Loc.T("¡HAS GANADO EL JUEGO!"));
                 Renderer.SetScreen(WebRenderer.Screen.Title);
                 return;
             }
@@ -1095,7 +1115,7 @@
         if (string.IsNullOrEmpty(_saveJson) && _state != null)
             _saveJson = System.Text.Json.JsonSerializer.Serialize(_state, IndentedJson);
         if (string.IsNullOrEmpty(_saveJson))
-            _backupMessage = "No hay ninguna partida guardada todavía.";
+            _backupMessage = Loc.T("No hay ninguna partida guardada todavía.");
 
         Renderer.SetScreen(WebRenderer.Screen.SaveTransfer);
         await PushRenderState();
@@ -1105,16 +1125,16 @@
     {
         if (string.IsNullOrWhiteSpace(_saveJson))
         {
-            _backupMessage = "No hay nada que copiar.";
+            _backupMessage = Loc.T("No hay nada que copiar.");
             await PushRenderState();
             return;
         }
         try
         {
             bool ok = await JS.InvokeAsync<bool>("TextRPG.Renderer.copyText", _saveJson);
-            _backupMessage = ok ? "Copia copiada al portapapeles." : "No se pudo copiar; selecciona el texto manualmente.";
+            _backupMessage = ok ? Loc.T("Copia copiada al portapapeles.") : Loc.T("No se pudo copiar; selecciona el texto manualmente.");
         }
-        catch { _backupMessage = "No se pudo copiar; selecciona el texto manualmente."; }
+        catch { _backupMessage = Loc.T("No se pudo copiar; selecciona el texto manualmente."); }
         await PushRenderState();
     }
 
@@ -1122,16 +1142,16 @@
     {
         if (string.IsNullOrWhiteSpace(_saveJson))
         {
-            _backupMessage = "No hay nada que descargar.";
+            _backupMessage = Loc.T("No hay nada que descargar.");
             await PushRenderState();
             return;
         }
         try
         {
-            await JS.InvokeVoidAsync("TextRPG.Renderer.downloadText", "textrpg-partida.json", _saveJson);
-            _backupMessage = "Descarga iniciada.";
+            await JS.InvokeVoidAsync("TextRPG.Renderer.downloadText", Loc.IsEnglish ? "textrpg-save.json" : "textrpg-partida.json", _saveJson);
+            _backupMessage = Loc.T("Descarga iniciada.");
         }
-        catch { _backupMessage = "No se pudo descargar."; }
+        catch { _backupMessage = Loc.T("No se pudo descargar."); }
         await PushRenderState();
     }
 
@@ -1139,7 +1159,7 @@
     {
         if (string.IsNullOrWhiteSpace(json))
         {
-            _backupMessage = "Pega primero el contenido de una copia.";
+            _backupMessage = Loc.T("Pega primero el contenido de una copia.");
             await PushRenderState();
             return;
         }
@@ -1148,7 +1168,7 @@
             var imported = System.Text.Json.JsonSerializer.Deserialize<GameState>(json);
             if (imported?.Player == null)
             {
-                _backupMessage = "El texto no contiene una partida válida.";
+                _backupMessage = Loc.T("El texto no contiene una partida válida.");
                 await PushRenderState();
                 return;
             }
@@ -1179,18 +1199,18 @@
             else
             {
                 Renderer.SetScreen(WebRenderer.Screen.MainMenu);
-                Renderer.MarkupLine("Partida importada correctamente.");
+                Renderer.MarkupLine(Loc.T("Partida importada correctamente."));
             }
             await PushRenderState();
         }
         catch (System.Text.Json.JsonException)
         {
-            _backupMessage = "El texto no es una copia válida (JSON incorrecto).";
+            _backupMessage = Loc.T("El texto no es una copia válida (JSON incorrecto).");
             await PushRenderState();
         }
         catch (Exception)
         {
-            _backupMessage = "No se pudo importar la partida.";
+            _backupMessage = Loc.T("No se pudo importar la partida.");
             await PushRenderState();
         }
     }

@@ -8,11 +8,11 @@ using TextRPG.Core.PixelArt;
 
 namespace TextRPG.Web.Rendering;
 
-/// 
+/// <summary>
 /// WebRenderer para Blazor WASM.
 /// Captura el estado de renderizado para que el componente Blazor lo muestre.
-/// Los métodos de entrada son asíncronos y se resuelven mediante la UI.
-/// 
+/// Los textos se localizan con Loc (es/en).
+/// </summary>
 public sealed class WebRenderer
 {
     // Estado de la UI
@@ -88,8 +88,8 @@ public sealed class WebRenderer
     {
         CurrentScreen = Screen.Title;
         Title = "TextRPG";
-        Messages.Add("RPG de Texto Premium");
-        Messages.Add("Creado con .NET 8 + Blazor WASM.");
+        Messages.Add(Loc.T("RPG de Texto Premium"));
+        Messages.Add(Loc.T("Creado con .NET 8 + Blazor WASM."));
     }
 
     public void PrintStatus(Player p)
@@ -97,10 +97,10 @@ public sealed class WebRenderer
         PlayerSprite = SpriteData.FromPixelSprite(PlayerSprites.ForClass(p.Class));
         PlayerHp = new HpBarData { Current = p.CurrentHp, Max = p.MaxHp, Label = "HP" };
 
-        string poison = p.PoisonTurnsRemaining > 0 ? " ☠ Veneno (" + p.PoisonTurnsRemaining + "t)" : "";
-        string dark = p.IsInDarkness ? " 🌑 A oscuras" : "";
+        string poison = p.PoisonTurnsRemaining > 0 ? Loc.F(" ☠ Veneno ({0}t)", p.PoisonTurnsRemaining) : "";
+        string dark = p.IsInDarkness ? Loc.T(" 🌑 A oscuras") : "";
         StatusLine = p.Name + "  (" + p.Class + " Lv." + p.Level + ")  " +
-                     "Oro: " + p.Gold + "  ATK: " + p.TotalAttack + "  DEF: " + p.TotalDefense + poison + dark;
+                     Loc.F("Oro: {0}  ATK: {1}  DEF: {2}", p.Gold, p.TotalAttack, p.TotalDefense) + poison + dark;
     }
 
     public void PrintLocation(Location loc)
@@ -126,7 +126,7 @@ public sealed class WebRenderer
         EnemyIntent = enemy.IntentText;
         HasPoison = player.PoisonTurnsRemaining > 0;
 
-        Messages.Add("¡Encuentras a " + enemy.Name + "!");
+        Messages.Add(Loc.F("¡Encuentras a {0}!", enemy.Name));
         if (enemy.Behavior != EnemyBehavior.Normal)
             Messages.Add("⚠ " + GetBehaviorDescription(enemy.Behavior) + " ⚠");
     }
@@ -156,43 +156,43 @@ public sealed class WebRenderer
 
         // Veneno
         if (round.PoisonDamage > 0)
-            Messages.Add("☠ Veneno: -" + round.PoisonDamage + " HP (" + player.PoisonTurnsRemaining + " turnos restantes)");
+            Messages.Add(Loc.F("☠ Veneno: -{0} HP ({1} turnos restantes)", round.PoisonDamage, player.PoisonTurnsRemaining));
 
         // Ataque del jugador
         string actionName = round.WasClassSkill ? round.SkillName
-            : round.WasHeavyAttack ? "Ataque Fuerte"
-            : round.PlayerDefended ? "Defensa"
-            : "Ataque";
+            : round.WasHeavyAttack ? Loc.T("Ataque Fuerte")
+            : round.PlayerDefended ? Loc.T("Defensa")
+            : Loc.T("Ataque");
 
         if (round.EnemyDodged)
-            Messages.Add(enemy.Name + " esquivó tu " + actionName + ".");
+            Messages.Add(Loc.F("{0} esquivó tu {1}.", enemy.Name, actionName));
         else if (round.IgnoredShield)
-            Messages.Add((round.IsCritical ? "¡GOLPE CRÍTICO! " : "") + actionName + " perfora la defensa: " + round.PlayerDamage + " de daño a " + enemy.Name + ".");
+            Messages.Add((round.IsCritical ? Loc.T("¡GOLPE CRÍTICO! ") : "") + Loc.F("{0} perfora la defensa: {1} de daño a {2}.", actionName, round.PlayerDamage, enemy.Name));
         else if (round.ShieldActive)
-            Messages.Add(actionName + " golpea el escudo! Daño reducido: " + round.PlayerDamage);
+            Messages.Add(Loc.F("{0} golpea el escudo! Daño reducido: {1}", actionName, round.PlayerDamage));
         else if (round.IsCritical)
-            Messages.Add("¡GOLPE CRÍTICO! " + actionName + ": " + round.PlayerDamage + " de daño.");
+            Messages.Add(Loc.F("¡GOLPE CRÍTICO! {0}: {1} de daño.", actionName, round.PlayerDamage));
         else
-            Messages.Add(actionName + ": " + round.PlayerDamage + " de daño a " + enemy.Name + ".");
+            Messages.Add(Loc.F("{0}: {1} de daño a {2}.", actionName, round.PlayerDamage, enemy.Name));
 
         // Contraataque enemigo
         if (enemy.IsAlive && round.EnemyStunned)
         {
-            Messages.Add(enemy.Name + " queda aturdido y pierde su turno.");
+            Messages.Add(Loc.F("{0} queda aturdido y pierde su turno.", enemy.Name));
         }
         else if (enemy.IsAlive && !round.PlayerDodged && round.EnemyDamage > 0)
         {
-            string defSuffix = round.PlayerDefended ? " (mitigado por defensa)" : "";
-            Messages.Add(enemy.Name + " te golpea por " + round.EnemyDamage + defSuffix + ".");
+            string defSuffix = round.PlayerDefended ? Loc.T(" (mitigado por defensa)") : "";
+            Messages.Add(Loc.F("{0} te golpea por {1}{2}.", enemy.Name, round.EnemyDamage, defSuffix));
         }
         else if (enemy.IsAlive && round.PlayerDodged)
         {
-            Messages.Add("Esquivas el ataque de " + enemy.Name + "!");
+            Messages.Add(Loc.F("Esquivas el ataque de {0}!", enemy.Name));
         }
 
         // Enfurecimiento
         if (round.EnemyIsEnraged)
-            Messages.Add("¡" + enemy.Name + " está ENFURECIDO!");
+            Messages.Add(Loc.F("¡{0} está ENFURECIDO!", enemy.Name));
     }
 
     public void PrintVictory(Enemy enemy, int exp, int gold)
@@ -201,18 +201,18 @@ public sealed class WebRenderer
         EnemyIntent = "";
         HasPoison = false;
         EffectSprite = SpriteData.FromPixelSprite(EffectSprites.Victory);
-        Messages.Add("¡Venciste a " + enemy.Name + "! +" + exp + " EXP  +" + gold + " Oro");
+        Messages.Add(Loc.F("¡Venciste a {0}! +{1} EXP  +{2} Oro", enemy.Name, exp, gold));
     }
 
     public void PrintDefeat()
     {
         CurrentScreen = Screen.Defeat;
-        Messages.Add("Has sido derrotado...");
+        Messages.Add(Loc.T("Has sido derrotado..."));
     }
 
     public void PrintLevelUp(Player p)
     {
-        Messages.Add("¡SUBIDA DE NIVEL! Nivel " + p.Level + " — HP: " + p.MaxHp + " ATK: " + p.Attack + " DEF: " + p.Defense);
+        Messages.Add(Loc.F("¡SUBIDA DE NIVEL! Nivel {0} — HP: {1} ATK: {2} DEF: {3}", p.Level, p.MaxHp, p.Attack, p.Defense));
         EffectSprite = SpriteData.FromPixelSprite(PlayerSprites.ForClass(p.Class));
     }
 
@@ -222,27 +222,27 @@ public sealed class WebRenderer
     {
         PlayerSprite = SpriteData.FromPixelSprite(PlayerSprites.ForClass(player.Class));
         Messages.Add("=== " + player.Name + " ===");
-        Messages.Add("Clase: " + player.Class + " | Nivel: " + player.Level);
+        Messages.Add(Loc.F("Clase: {0} | Nivel: {1}", player.Class, player.Level));
         Messages.Add("HP: " + player.CurrentHp + "/" + player.MaxHp + " | ATK: " + player.TotalAttack + " | DEF: " + player.TotalDefense);
-        Messages.Add("Oro: " + player.Gold + " | EXP: " + player.Experience + "/" + player.ExperienceToNextLevel);
-        Messages.Add("Batallas: " + state.TotalBattles + " | Victorias: " + state.TotalVictories);
-        Messages.Add("Semilla: " + state.Seed + (state.IsDailyChallenge ? " (reto diario)" : ""));
+        Messages.Add(Loc.F("Oro: {0} | EXP: {1}/{2}", player.Gold, player.Experience, player.ExperienceToNextLevel));
+        Messages.Add(Loc.F("Batallas: {0} | Victorias: {1}", state.TotalBattles, state.TotalVictories));
+        Messages.Add(Loc.F("Semilla: {0}", state.Seed) + (state.IsDailyChallenge ? Loc.T(" (reto diario)") : ""));
         if (state.HasWon)
-            Messages.Add("★ ¡HAS COMPLETADO EL JUEGO! ★");
+            Messages.Add(Loc.T("★ ¡HAS COMPLETADO EL JUEGO! ★"));
         if (state.IsInDungeon)
-            Messages.Add("⚠ EN MAZMORRA — Piso " + state.DungeonFloor + " | Antorcha: " + state.DungeonTorch + "/" + GameConstants.MaxTorch + " | Sala: " + GameActions.GetRoomName(state.DungeonRoom) + " ⚠");
-        Messages.Add("Misiones completadas: " + player.CompletedQuests.Count + "/" + QuestCatalog.All.Length);
+            Messages.Add(Loc.F("⚠ EN MAZMORRA — Piso {0} | Antorcha: {1}/{2} | Sala: {3} ⚠", state.DungeonFloor, state.DungeonTorch, GameConstants.MaxTorch, GameActions.GetRoomName(state.DungeonRoom)));
+        Messages.Add(Loc.F("Misiones completadas: {0}/{1}", player.CompletedQuests.Count, QuestCatalog.All.Length));
 
         var eq = player.GetEquippedItems();
         if (eq.Count > 0)
         {
-            Messages.Add("[EQUIPADO]");
+            Messages.Add(Loc.T("[EQUIPADO]"));
             foreach (var item in eq)
                 Messages.Add("  * " + item.ToDetailString());
         }
         if (player.Inventory.Count > 0)
         {
-            Messages.Add("Objetos:");
+            Messages.Add(Loc.T("Objetos:"));
             foreach (var item in player.Inventory)
                 Messages.Add("  - " + item.ToDetailString());
         }
@@ -253,25 +253,25 @@ public sealed class WebRenderer
     public void PlayTravelAnimation(string fromId, string toId)
     {
         LocationSprite = SpriteData.FromPixelSprite(LocationSprites.ForId(toId));
-        Messages.Add("Viajando a " + World.Get(toId).Name + "...");
+        Messages.Add(Loc.F("Viajando a {0}...", World.Get(toId).Name));
     }
 
     public void PlayHealAnimation()
     {
         EffectSprite = SpriteData.FromPixelSprite(EffectSprites.Heal);
-        Messages.Add("✦ HP restaurado!");
+        Messages.Add(Loc.T("✦ HP restaurado!"));
     }
 
     public void PlayExploreAnimation(string locationId)
     {
         LocationSprite = SpriteData.FromPixelSprite(LocationSprites.ForId(locationId));
-        Messages.Add("Te adentras en la oscuridad...");
+        Messages.Add(Loc.T("Te adentras en la oscuridad..."));
     }
 
     public void PlayClassSelectionAnimation(CharacterClass cls)
     {
         PlayerSprite = SpriteData.FromPixelSprite(PlayerSprites.ForClass(cls));
-        Messages.Add("¡Has elegido a tu héroe!");
+        Messages.Add(Loc.T("¡Has elegido a tu héroe!"));
     }
 
     // UI State
@@ -301,15 +301,15 @@ public sealed class WebRenderer
         {
             Screen.MainMenu => GetMainMenu(gameState?.CurrentLocation, player, gameState),
             Screen.Combat => GetCombatMenu(player),
-            Screen.Victory => new[] { "[Enter] Continuar" },
-            Screen.Defeat => new[] { "[Enter] Volver al inicio" },
-            Screen.Title => new[] { "[Enter] Iniciar Aventura" },
-            Screen.CreateCharacter => new[] { "[1] Guerrero", "[2] Mago", "[3] Pícaro" },
+            Screen.Victory => new[] { Loc.T("[Enter] Continuar") },
+            Screen.Defeat => new[] { Loc.T("[Enter] Volver al inicio") },
+            Screen.Title => new[] { Loc.T("[Enter] Iniciar Aventura") },
+            Screen.CreateCharacter => new[] { Loc.T("[1] Guerrero"), Loc.T("[2] Mago"), Loc.T("[3] Pícaro") },
             Screen.Travel => GetTravelMenu(gameState),
             Screen.Shop => GetShopMenu(player),
-            Screen.Inventory => new[] { "[Enter] Volver" },
-            Screen.SaveTransfer => new[] { "[1] Copiar", "[2] Descargar", "[3] Importar", "[B] Volver" },
-            Screen.DungeonEntrance => new[] { "[1] Entrar", "[2] Volver" },
+            Screen.Inventory => new[] { Loc.T("[Enter] Volver") },
+            Screen.SaveTransfer => new[] { Loc.T("[1] Copiar"), Loc.T("[2] Descargar"), Loc.T("[3] Importar"), Loc.T("[B] Volver") },
+            Screen.DungeonEntrance => new[] { Loc.T("[1] Entrar"), Loc.T("[2] Volver") },
             Screen.DungeonFloor => GetDungeonFloorMenu(player),
             _ => Array.Empty<string>()
         };
@@ -362,21 +362,22 @@ public sealed class WebRenderer
             skillUses = player?.SkillUsesRemaining ?? 0,
             bombCount = player != null ? GameActions.ItemCount(player, "bomb") : 0,
             antidoteCount = player != null ? GameActions.ItemCount(player, "antidote") : 0,
-            sfxMuted = SfxMuted
+            sfxMuted = SfxMuted,
+            language = Loc.Language
         };
     }
 
     private string[] GetMainMenu(Location? loc, Player? player, GameState? gs)
     {
         var items = new List<string>();
-        if (loc?.HasEnemies ?? false) items.Add("[1] Explorar");
-        items.Add("[2] Viajar");
-        if (loc?.HasShop ?? false) items.Add("[3] Tienda");
-        if (loc?.HasHealer ?? false) items.Add("[4] Curandero (" + GameConstants.HealCost + " oro)");
-        items.Add("[5] Inventario");
+        if (loc?.HasEnemies ?? false) items.Add(Loc.T("[1] Explorar"));
+        items.Add(Loc.T("[2] Viajar"));
+        if (loc?.HasShop ?? false) items.Add(Loc.T("[3] Tienda"));
+        if (loc?.HasHealer ?? false) items.Add(Loc.F("[4] Curandero ({0} oro)", GameConstants.HealCost));
+        items.Add(Loc.T("[5] Inventario"));
         if (player != null && GameActions.HasUsablePotion(player))
-            items.Add("[6] Usar poción (" + GameActions.PotionCount(player) + " en inventario)");
-        items.Add("[8] Copia de seguridad");
+            items.Add(Loc.F("[6] Usar poción ({0} en inventario)", GameActions.PotionCount(player)));
+        items.Add(Loc.T("[8] Copia de seguridad"));
         return items.ToArray();
     }
 
@@ -384,42 +385,42 @@ public sealed class WebRenderer
     {
         var items = new List<string>
         {
-            "[1] Atacar",
-            "[2] Ataque fuerte",
-            "[3] Defender"
+            Loc.T("[1] Atacar"),
+            Loc.T("[2] Ataque fuerte"),
+            Loc.T("[3] Defender")
         };
         if (player != null && player.SkillUsesRemaining > 0)
             items.Add("[4] " + player.SkillName);
         if (player != null && GameActions.HasUsablePotion(player))
-            items.Add("[5] Usar poción");
+            items.Add(Loc.T("[5] Usar poción"));
         if (player != null && GameActions.HasCombatItem(player, "bomb"))
-            items.Add("[6] Bomba");
+            items.Add(Loc.T("[6] Bomba"));
         if (player != null && player.PoisonTurnsRemaining > 0 && GameActions.HasCombatItem(player, "antidote"))
-            items.Add("[7] Antídoto");
-        items.Add("[8] Huir");
+            items.Add(Loc.T("[7] Antídoto"));
+        items.Add(Loc.T("[8] Huir"));
         return items.ToArray();
     }
 
     private string[] GetDungeonFloorMenu(Player? player)
     {
-        var items = new List<string> { "[1] Continuar" };
+        var items = new List<string> { Loc.T("[1] Continuar") };
         if (player != null && GameActions.HasUsablePotion(player))
-            items.Add("[4] Usar poción");
-        items.Add("[8] Huir de la mazmorra");
+            items.Add(Loc.T("[4] Usar poción"));
+        items.Add(Loc.T("[8] Huir de la mazmorra"));
         return items.ToArray();
     }
 
     private string[] GetTravelMenu(GameState? gs)
     {
-        if (gs == null) return new[] { "[Enter] Volver" };
+        if (gs == null) return new[] { Loc.T("[Enter] Volver") };
         var items = new List<string>();
         int i = 1;
         foreach (var loc in World.Locations.Where(l => l.Id != gs.CurrentLocationId))
         {
-            string marker = loc.IsDungeon ? " ⚠ MAZMORRA" : "";
+            string marker = loc.IsDungeon ? Loc.T(" ⚠ MAZMORRA") : "";
             items.Add("[" + (i++) + "] " + loc.Name + marker);
         }
-        items.Add("[B] Volver");
+        items.Add(Loc.T("[B] Volver"));
         return items.ToArray();
     }
 
@@ -429,10 +430,10 @@ public sealed class WebRenderer
 
     private static string GetBehaviorLabel(Enemy e) => e.Behavior switch
     {
-        EnemyBehavior.Shielded  => "🛡 Escudo (" + e.ShieldTurns + " turnos)",
-        EnemyBehavior.Venomous  => "☠ Venenoso",
-        EnemyBehavior.Berserker => e.IsEnraged ? "⚡ ENFURECIDO" : "⚡ Berserker",
-        EnemyBehavior.Boss      => e.IsEnraged ? "👑 JEFE ⚡ ENFURECIDO" : "👑 JEFE FINAL",
+        EnemyBehavior.Shielded  => Loc.F("🛡 Escudo ({0} turnos)", e.ShieldTurns),
+        EnemyBehavior.Venomous  => Loc.T("☠ Venenoso"),
+        EnemyBehavior.Berserker => e.IsEnraged ? Loc.T("⚡ ENFURECIDO") : "⚡ Berserker",
+        EnemyBehavior.Boss      => e.IsEnraged ? Loc.T("👑 JEFE ⚡ ENFURECIDO") : Loc.T("👑 JEFE FINAL"),
         _                       => ""
     };
 
@@ -447,10 +448,10 @@ public sealed class WebRenderer
 
     private static string GetBehaviorDescription(EnemyBehavior behavior) => behavior switch
     {
-        EnemyBehavior.Shielded  => "Escudo mágico: reduce el daño los primeros 2 turnos",
-        EnemyBehavior.Venomous  => "Ataque venenoso: aplica veneno que daña por turno",
-        EnemyBehavior.Berserker => "Enfurece al 50% de HP: aumenta su ataque un 50%",
-        EnemyBehavior.Boss      => "JEFE FINAL: carga energía 2 turnos y desata un ataque masivo",
+        EnemyBehavior.Shielded  => Loc.T("Escudo mágico: reduce el daño los primeros 2 turnos"),
+        EnemyBehavior.Venomous  => Loc.T("Ataque venenoso: aplica veneno que daña por turno"),
+        EnemyBehavior.Berserker => Loc.T("Enfurece al 50% de HP: aumenta su ataque un 50%"),
+        EnemyBehavior.Boss      => Loc.T("JEFE FINAL: carga energía 2 turnos y desata un ataque masivo"),
         _                       => ""
     };
 }

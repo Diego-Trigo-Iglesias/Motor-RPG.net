@@ -196,22 +196,22 @@ public sealed class CombatEngine : ICombatEngine
     {
         if (enemy.Behavior == EnemyBehavior.Shielded && enemy.ShieldTurns > 0)
             return enemy.ShieldTurns == 2
-                ? "El escudo del enemigo brilla con energía oscura..."
-                : "El escudo del enemigo comienza a agrietarse...";
+                ? Loc.T("El escudo del enemigo brilla con energía oscura...")
+                : Loc.T("El escudo del enemigo comienza a agrietarse...");
 
         if (enemy.Behavior == EnemyBehavior.Venomous && enemy.AppliedPoisonThisTurn)
-            return "El veneno corre por tus venas! (-" + GameConstants.PoisonDamagePerTurn + " HP por " + GameConstants.PoisonDuration + " turnos)";
+            return Loc.F("El veneno corre por tus venas! (-{0} HP por {1} turnos)", GameConstants.PoisonDamagePerTurn, GameConstants.PoisonDuration);
 
         if (enemy.Behavior == EnemyBehavior.Berserker && enemy.IsEnraged)
-            return "╔══ EL BERSERKER ENFURECE! ══╗";
+            return Loc.T("╔══ EL BERSERKER ENFURECE! ══╗");
 
         // La furia del jefe la anuncia la UI con CombatRound.EnemyIsEnraged.
         if (enemy.Behavior == EnemyBehavior.Boss)
             return bossCharge switch
             {
-                2 => "El Dragón Ancestral comienza a cargar su aliento...",
-                1 => "El Dragón acumula energía...  PREPARA TU DEFENSA!",
-                _ => "╔══ ¡¡ALIENTO DE DRAGÓN ANCESTRAL!! ══╗"
+                2 => Loc.T("El Dragón Ancestral comienza a cargar su aliento..."),
+                1 => Loc.T("El Dragón acumula energía...  PREPARA TU DEFENSA!"),
+                _ => Loc.T("╔══ ¡¡ALIENTO DE DRAGÓN ANCESTRAL!! ══╗")
             };
 
         return "";
