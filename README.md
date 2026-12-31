@@ -2,7 +2,7 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.1.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
@@ -31,12 +31,19 @@ Demo en WebAssembly sin instalación.
 | **Efectos visuales** | Partículas en críticos, texto flotante de daño, screen shake, flash en impactos |
 | **Respiración idle** | El personaje se mueve ligeramente arriba y abajo |
 | **Barras de HP animadas** | Transición suave entre valores actual y nuevo |
-| **Menús numerados** | Navegación con teclas 1-6 |
-| **Inventario de pociones** | Comprar y usar pociones manualmente en cualquier momento |
-| **Historial coloreado** | Mensajes clasificados por tipo con colores distintos |
+| **Menús numerados** | Navegación con teclas 1-8 y atajos contextuales |
 | **Intención enemiga** | Cada enemigo anuncia su próxima acción: aliento del jefe (×3), carga, escudo restante, veneno o furia |
+| **Habilidades de clase** | 1 uso por combate: Embestida (Guerrero, aturde), Misil arcano (Mago, ignora escudo y defensa), Puñalada trapera (Pícaro, crítico ×2 garantizado que ignora escudo y defensa) |
 | **Pasivas de clase** | Mago: +10 % de crítico · Pícaro: +10 % de evasión · Guerrero: más HP y defensa |
 | **Ataque fuerte con riesgo** | 1,5× de daño, pero ese turno no puedes esquivar el contraataque |
+| **Botín y consumibles** | 25 % de botín por combate (poción pequeña, antídoto o bomba) y poción grande garantizada del jefe; antídoto y bomba (30 daño directo) en tienda |
+| **Inventario y tienda completos** | Equipar y desequipar objetos, vender por la mitad de precio, 7 artículos en tienda |
+| **Misiones** | Primera sangre (+25 oro), Explorador de la mazmorra (poción grande al llegar al piso 3) y Cazador de dragones (+200 oro) |
+| **Mazmorra con decisiones** | Antorcha (100; −15 por combate, −10 por piso), oscuridad con −25 % de daño si se apaga, y elección entre 2 salas por piso: común, descanso (25 % HP y +25 antorcha), tesoro (oro extra) o élite (enemigo ×1,2, recompensas ×1,5) |
+| **Semilla y reto diario** | Semilla visible y opcional al crear la partida; reto diario con la misma mazmorra para todos y mejor marca local (top 5) |
+| **Copia de seguridad** | Exportar e importar la partida en web como texto JSON, con validación y migración |
+| **Guardado versionado** | Esquema 2 con migraciones automáticas de partidas antiguas (semilla, antorcha, misiones, usos de habilidad) |
+| **Sonido opcional** | Efectos sintetizados con WebAudio en web y WAV con Raylib en escritorio; tecla `M` para silenciar |
 | **Derrota sin bloqueo** | Si caes, despiertas en la aldea con el HP al máximo y pierdes el 25 % de tu oro y el progreso de la mazmorra |
 | **Accesibilidad** | Navegación completa por teclado, foco visible y respeto por `prefers-reduced-motion` |
 
@@ -53,11 +60,14 @@ dotnet run --project src/TextRPG
 
 | Tecla | Acción |
 |-------|--------|
-| `1` `2` `3` `4` `5` `6` | Elegir opción del menú |
+| `1`–`8` | Elegir opción del menú (combate: 1 Atacar, 2 Fuerte, 3 Defender, 4 Habilidad, 5 Poción, 6 Bomba, 7 Antídoto, 8 Huir) |
 | `U` | Usar poción desde el inventario |
+| `E` | Equipar el primer objeto equipable desde el inventario (escritorio) |
+| `V` | Vender el primer objeto en la tienda |
+| `M` | Silenciar / activar el sonido |
 | `ENTER` / `SPACE` | Confirmar / Atacar |
 | `B` / `ESC` | Volver / Huir / Salir (incluido el inventario) |
-| Teclado alfanumérico | Escribir nombre del personaje |
+| Teclado alfanumérico | Escribir nombre del personaje o semilla |
 
 ---
 
@@ -71,6 +81,9 @@ TextRPG.sln
 ├── TextRPG/                     -- Juego principal (Raylib)
 │   ├── Program.cs               -- Entry point
 │   ├── Game.cs                  -- Bucle 60fps + state machine
+│   ├── Audio/
+│   │   └── SoundFx.cs           -- Efectos de sonido con Raylib (M para silenciar)
+│   ├── Assets/                  -- WAV sintetizados para el escritorio
 │   ├── Input/
 │   │   └── InputManager.cs      -- Teclado con detección por frame
 │   ├── Rendering/
@@ -86,16 +99,18 @@ TextRPG.sln
 │       └── Actions.cs           -- Puente dominio ↔ UI Desktop
 │
 ├── TextRPG.Core/                -- Librería compartida
-│   ├── Models/                  -- Player, Enemy, Location, GameState
-│   ├── Engine/                  -- CombatEngine, ICombatEngine
+│   ├── Models/                  -- Player, Enemy, Location, GameState, Item, Quest, DungeonRoomType
+│   ├── Engine/                  -- CombatEngine, ICombatEngine, CombatRound, PlayerAction
 │   ├── PixelArt/                -- Sprites pixel art (48×48, 32×32, 16×16)
-│   ├── SaveSystem/              -- ISaveManager, SaveManager (JSON)
+│   ├── SaveSystem/              -- ISaveManager, SaveManager (JSON) y SaveMigrations
 │   ├── Rendering/               -- IconPalette
+│   ├── Constants/               -- GameConstants, ShopCatalog
 │   ├── GameActions.cs           -- Lógica pura de dominio (usado por Desktop y Web)
 │   └── Enums/                   -- CharacterClass
 │
 ├── TextRPG.Web/                 -- Demo para GitHub Pages (Blazor WASM)
-└── TextRPG.Tests/               -- Tests unitarios
+├── TextRPG.Tests/               -- Tests unitarios de dominio (xUnit)
+└── TextRPG.Web.Tests/           -- Tests de componentes Razor (bUnit)
 ```
 
 ---
@@ -103,18 +118,25 @@ TextRPG.sln
 ## Tests
 
 ```bash
-dotnet test
+dotnet test TextRPG.sln
+dotnet test src/TextRPG.Web.Tests/TextRPG.Web.Tests.csproj
 ```
 
-69 tests que cubren:
+**97 tests de dominio** (xUnit) que cubren:
 - **Combate**: simulación de rondas, victoria/derrota y comportamientos de los enemigos (escudo, veneno, furia, ciclo del jefe)
 - **Reglas**: un enemigo que cae no contraataca, el escudo no gasta turnos con esquivas, el Ataque Fuerte no se esquiva, pasivas de clase e intención del jefe
-- **Acciones**: tienda, equipo, pociones, mazmorra y destinos de viaje válidos
+- **Habilidades**: Embestida aturde y gasta el uso, sin usos actúa como ataque normal, Misil arcano ignora escudo con daño fijo, Puñalada trapera critica siempre ignorando escudo, oscuridad −25 %
+- **Botín y misiones**: probabilidades, poción del jefe, multiplicadores de élite, misiones únicas y recompensas
+- **Mazmorra**: salas deterministas por semilla, descanso/tesoro/élite, antorcha y oscuridad, mejor piso
+- **Acciones**: tienda, venta, equipar/desequipar, pociones, bomba, antídoto, destinos de viaje válidos
 - **Resolución**: recompensas con subida de nivel y derrota (aldea, −25 % de oro, HP al máximo)
 - **Jugador**: creación por clase, level up, curación, experiencia
-- **Saves**: guardado/carga JSON, múltiples slots, archivos corruptos
+- **Saves**: guardado/carga JSON, múltiples slots, archivos corruptos, migración de partidas antiguas (esquema 2)
+- **Semilla y puntuación**: reto diario determinista, puntuación creciente
 
-GitHub Actions los ejecuta en cada push a `master` y en cada pull request.
+**6 tests de componentes Razor** (bUnit): título con reto diario/marca/copia, panel de combate con habilidad y objetos (y sin habilidad si no quedan usos), inventario con misiones y equipar/desequipar, tienda con compra/venta y panel de copia de seguridad.
+
+GitHub Actions ejecuta ambos proyectos en cada push a `master` y en cada pull request.
 
 ---
 
@@ -128,18 +150,31 @@ GitHub Actions los ejecuta en cada push a `master` y en cada pull request.
 | Atacar | Daño normal |
 | Ataque fuerte | ×1,5 de daño; ese turno no puedes esquivar |
 | Defender | −50 % daño recibido y −50 % daño infligido |
+| Habilidad de clase | 1 uso por combate. Guerrero: Embestida (golpe seguro sin crítico que aturde un turno). Mago: Misil arcano (daño fijo ATK+5 que ignora escudo, defensa, esquiva y crítico). Pícaro: Puñalada trapera (crítico ×2 garantizado que ignora escudo y defensa) |
 | Escudado | −50 % de daño durante sus 2 primeros golpes recibidos |
 | Venenoso | Aplica veneno: 3 HP por turno durante 3 turnos |
 | Berserker | Al bajar del 50 % de HP ataca con ×1,5 |
 | Jefe | Carga 2 turnos (daño a la mitad) y desata su aliento (×3); se enfurece al 30 % de HP (×1,5) |
+| Oscuridad | Con la antorcha a 0, todo el daño que infliges se multiplica por 0,75 |
+| Botín | 25 % de probabilidad por combate (45 % poción pequeña, 30 % antídoto, 25 % bomba); el jefe suelta siempre poción grande |
+| Venta | Mitad del precio de compra (mínimo 1 de oro) |
 | Derrota | Despiertas en la aldea con el HP al máximo y pierdes el 25 % de tu oro |
+
+## Mazmorra, misiones y guardado
+
+- **Antorcha**: empiezas con 100; cada combate gasta 15 y cada piso 10. La sala de descanso recupera 25 de antorcha y un 25 % del HP máximo.
+- **Salas**: en los pisos 2–4 eliges entre 2 salas distintas generadas de forma determinista con la semilla: Salón común, Sala de descanso, Cámara del tesoro (20 + 10 × piso de oro) o Guarida de élite (enemigo ×1,2 de stats y nombre "Élite · …", recompensas ×1,5).
+- **Misiones**: *Primera sangre* (gana un combate, +25 oro), *Explorador de la mazmorra* (alcanza el piso 3, poción grande) y *Cazador de dragones* (vence al jefe final, +200 oro).
+- **Semilla y reto diario**: la semilla decide las salas; el reto diario usa la fecha (yyyyMMdd) como semilla. Las mejores marcas (puntuación = nivel ×100 + victorias ×10 + mejor piso ×50 + oro/10 + 500 si ganas) se guardan localmente (top 5).
+- **Guardado**: esquema 2; `SaveMigrations.Normalize` completa partidas antiguas al cargarlas (semilla derivada de la fecha de creación, antorcha, usos de habilidad, listas nulas).
+- **Copia de seguridad web**: menú `[8]` o título `[4]`; exporta el JSON al portapapeles o archivo y lo importa validándolo.
 
 ---
 
 ## Documentación
 
 - [Auditoría](docs/AUDITORIA.md): bugs críticos y altos encontrados, correcciones, optimizaciones y trabajo pendiente.
-- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta.
+- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.2.0).
 
 ---
 
@@ -152,10 +187,12 @@ La demo se actualiza sola: con cada cambio en `src/`, el workflow `gh-pages.yml`
 ## Tecnologías
 
 - **[.NET 8](https://dotnet.microsoft.com/)** — Runtime y SDK
-- **[Raylib-cs](https://github.com/ChrisDill/Raylib-cs)** — Renderizado 2D con aceleración hardware
+- **[Raylib-cs](https://github.com/ChrisDill/Raylib-cs)** — Renderizado 2D con aceleración hardware y audio
 - **[Blazor WASM](https://dotnet.microsoft.com/apps/aspnet/web-apps/blazor)** — Versión web para GitHub Pages
 - **[xUnit](https://xunit.net/)** — Tests unitarios
+- **[bUnit](https://bunit.dev/)** — Tests de componentes Razor
 - **System.Text.Json** — Serialización de partidas
+- **WebAudio** — Efectos de sonido sintetizados en el navegador
 
 ---
 
