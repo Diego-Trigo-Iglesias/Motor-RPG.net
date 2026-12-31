@@ -85,7 +85,7 @@ public sealed class LocalizationTests
             Assert.Equal("Restores 30 HP", ItemCatalog.PotionSmall.Description);
             Assert.Equal("Antidote", ItemCatalog.Antidote.Name);
             Assert.Equal("Iron Sword", ItemCatalog.IronSword.Name);
-            Assert.Equal("+6 ATK", ItemCatalog.IronSword.ToStatString());
+            Assert.Equal("+6ATK", ItemCatalog.IronSword.ToStatString());
             Assert.Equal("First Blood", QuestCatalog.FirstBlood.Name);
             Assert.Equal("Win your first battle.", QuestCatalog.FirstBlood.Description);
             Assert.Equal("Dungeon Crawler", QuestCatalog.DungeonCrawler.Name);
