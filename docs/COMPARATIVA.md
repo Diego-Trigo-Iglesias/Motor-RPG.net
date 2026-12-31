@@ -53,7 +53,7 @@ TextRPG es un **RPG por turnos de un solo personaje**, con combate 1 contra 1, s
 | Mazmorra | 5 pisos + jefe | Igual, con carga coherente | Generación por semilla, salas y eventos |
 | Accesibilidad | Teclado básico | **focus-visible, reduced-motion, más contraste, Esc/B coherente** | Remapeo de teclas, escalado de texto |
 | HUD | HP y stats parciales | **HP numérico y EXP en el canvas** | Historial de daño, comparación de objetos |
-| Tests | 57 de dominio | **68 (+11 de reglas nuevas)** | Tests de UI (bUnit/Playwright) y cobertura |
+| Tests | 58 de dominio | **69 (+11 de reglas nuevas)** | Tests de UI (bUnit/Playwright) y cobertura |
 | Rendimiento web | Clonado doble del estado, clave de sprite por fotograma, menú fuera del lienzo | **Corregido** | Cachear fondos por capas si hiciera falta |
 
 ## 4. Mejoras implementadas en esta iteración (1.1.0)

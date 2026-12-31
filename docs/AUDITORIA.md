@@ -167,4 +167,4 @@ El README no mencionaba las reglas de combate, la derrota, las pasivas ni la int
 | Balance con simulación | Los valores (×3 del jefe, 25 % de oro perdido) son razonables pero no se han medido con Monte Carlo | Tests / herramienta |
 | Música y efectos de sonido | No hay audio en ninguna versión | WebAudio / Raylib |
 
-*Nota de verificación: los cambios de código se han revisado y compilado con `dotnet test` (ver el historial de commits); las pruebas de interfaz (web y escritorio) requieren navegador o ventana y se detallan en el README.*
+*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa y los 69 tests pasan; la demo web se compila en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK local; se recomienda una pasada manual tras el despliegue de GitHub Pages.*
