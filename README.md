@@ -2,11 +2,11 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.3.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.4.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
-**TextRPG** es un juego de rol por turnos con sprites pixel art (48×48) renderizados con Raylib, fondos dinámicos con profundidad 3D por localización, animación de viaje con transición de sprites, y versión web en Blazor WebAssembly.
+**TextRPG** es un juego de rol por turnos con sprites pixel art (personajes 64×64 y enemigos 32×32) con rampas de color y contorno, fondos multicapa con atmósfera animada (nubes, haces de luz, niebla, partículas y luces), animaciones de combate con partículas y sombras, y versión web en Blazor WebAssembly.
 
 ---
 
@@ -22,15 +22,16 @@ Demo en WebAssembly sin instalación.
 
 | Característica | Descripción |
 |---------------|-------------|
-| **Sprites 48×48** | Personajes construidos con shapes programáticas |
+| **Sprites 64×64** | Héroes con rampas de color (30+ tonos), sombreado, contorno y detalles propios: armadura, capa, escudo y espada (Guerrero); sombrero, barba y bastón con orbe (Mago); capucha, cuero y dagas gemelas (Pícaro) |
+| **Enemigos 32×32** | Rata, goblin, esqueleto, orco y dragón rediseñados con sombreado, ojos brillantes, armas y contorno |
 | **Sprites de localización 32×16** | Pixel art detallado con paletas de 6-7 colores |
-| **Animaciones de ataque** | El personaje se desplaza hacia el enemigo, este retrocede al recibir golpe |
-| **Fondos dinámicos 3D** | Cada localización tiene 3 capas de profundidad: fondo, siluetas y foreground |
-| **6 localizaciones** | Aldea, Bosque, Cueva, Ruinas, Delta, Mazmorra — cada una con atmósfera única |
+| **Animaciones de ataque** | Embestida con estela, squash & stretch al atacar y al recibir golpe, destello de impacto, partículas propias (chispas doradas en críticos), temblor y flash |
+| **Fondos dinámicos con atmósfera** | Capas con perspectiva atmosférica (montañas y templos lejanos, copas, techos rocosos, muros de ladrillo), nubes a la deriva, haces de luz, niebla, ondas en el agua, antorchas parpadeantes con halo, motas y brasas; viñeta radial |
+| **6 localizaciones** | Aldea, Bosque, Cueva, Ruinas, Delta, Mazmorra — cada una con paleta, luces y partículas propias |
 | **Animación de viaje** | Transición animada con sprites al cambiar de localización |
-| **Efectos visuales** | Partículas en críticos, texto flotante de daño, screen shake, flash en impactos |
+| **Efectos visuales** | 6 efectos de combate rediseñados en pixel art multicolor (corte, explosión crítica, curación, fuego, esquiva y victoria), partículas, texto flotante de daño, screen shake y flash |
 | **Respiración idle** | El personaje se mueve ligeramente arriba y abajo |
-| **Barras de HP animadas** | Transición suave entre valores actual y nuevo |
+| **Barras de HP animadas** | Degradado, divisiones, marco con brillo y barra fantasma que marca el daño recibido |
 | **Menús numerados** | Navegación con teclas 1-8 y atajos contextuales |
 | **Intención enemiga** | Cada enemigo anuncia su próxima acción: aliento del jefe (×3), carga, escudo restante, veneno o furia |
 | **Habilidades de clase** | 1 uso por combate: Embestida (Guerrero, aturde), Misil arcano (Mago, ignora escudo y defensa), Puñalada trapera (Pícaro, crítico ×2 garantizado que ignora escudo y defensa) |
@@ -103,7 +104,7 @@ TextRPG.sln
 ├── TextRPG.Core/                -- Librería compartida
 │   ├── Models/                  -- Player, Enemy, Location, GameState, Item, Quest, DungeonRoomType
 │   ├── Engine/                  -- CombatEngine, ICombatEngine, CombatRound, PlayerAction
-│   ├── PixelArt/                -- Sprites pixel art (48×48, 32×32, 16×16)
+│   ├── PixelArt/                -- Sprites pixel art (64×64, 32×32, 16×16 y efectos)
 │   ├── SaveSystem/              -- ISaveManager, SaveManager (JSON) y SaveMigrations
 │   ├── Rendering/               -- IconPalette
 │   ├── Constants/               -- GameConstants, ShopCatalog
@@ -125,7 +126,7 @@ dotnet test TextRPG.sln
 dotnet test src/TextRPG.Web.Tests/TextRPG.Web.Tests.csproj
 ```
 
-**110 tests de dominio** (xUnit) que cubren:
+**123 tests de dominio** (xUnit) que cubren:
 - **Combate**: simulación de rondas, victoria/derrota y comportamientos de los enemigos (escudo, veneno, furia, ciclo del jefe)
 - **Reglas**: un enemigo que cae no contraataca, el escudo no gasta turnos con esquivas, el Ataque Fuerte no se esquiva, pasivas de clase e intención del jefe
 - **Habilidades**: Embestida aturde y gasta el uso, sin usos actúa como ataque normal, Misil arcano ignora escudo con daño fijo, Puñalada trapera critica siempre ignorando escudo, oscuridad −25 %
@@ -137,6 +138,7 @@ dotnet test src/TextRPG.Web.Tests/TextRPG.Web.Tests.csproj
 - **Saves**: guardado/carga JSON, múltiples slots, archivos corruptos, migración de partidas antiguas (esquema 2)
 - **Semilla y puntuación**: reto diario determinista, puntuación creciente
 - **Localización es/en**: catálogo inglés de objetos, misiones, localizaciones, habilidades, enemigos, intenciones y acciones; normalización de códigos de idioma, evento de cambio y vuelta al español
+- **Pixel art**: personajes 64×64 y enemigos 32×32 con detalle, contorno y paleta rica, diseños distintos por clase/enemigo, mapeo bilingüe de enemigos, efectos multicolor y mezcla de color
 
 **7 tests de componentes Razor** (bUnit): título con reto diario/marca/copia, panel de combate con habilidad y objetos (y sin habilidad si no quedan usos), inventario con misiones y equipar/desequipar, tienda con compra/venta, panel de copia de seguridad y título/combate en inglés.
 
@@ -176,10 +178,26 @@ GitHub Actions ejecuta ambos proyectos en cada push a `master` y en cada pull re
 
 ---
 
+## Mejora visual (1.4.0)
+
+La versión 1.4.0 rediseña el apartado gráfico a partir de referencias de pixel art y render 2D:
+
+- **Sprites propios** — Héroes de 64×64 (antes 48×48) y enemigos de 32×32 (antes 16×16) dibujados con rampas de 3–5 tonos, luz superior izquierda, contorno oscuro de 1 px y detalles característicos; 6 efectos de combate multicolor (24×10–18).
+- **Render web (`canvasRenderer.js`)** — Caché de sprites con hash de contenido y silueta coloreada para destellos de impacto, sombras elípticas, halos radiales, partículas de combate, barra de vida con degradado y fantasma de daño, registro con panel degradado y título animado con los tres héroes.
+- **Fondos y atmósfera** — Capas lejanas con perspectiva atmosférica y capa viva por localización: nubes a la deriva, haces de luz, niebla, ondas en el agua, antorchas con parpadeo, motas de polvo y brasas ascendentes.
+- **Escritorio (Raylib)** — Capa de atmósfera animada en `Backgrounds.cs`, sombras y resplandores en combate en `GameRenderer.cs`, y los mismos sprites del núcleo.
+- **Interfaz web** — Paneles con degradado y bisel, botones con brillo al pasar el ratón, título con degradado y foco visible; se respeta `prefers-reduced-motion`.
+
+El arte se previsualizó con un script local que compone hojas PNG a partir de las mismas coordenadas C#; la verificación visual en navegador o Raylib queda pendiente de revisión manual tras el despliegue, como se indica en [AUDITORIA.md](docs/AUDITORIA.md).
+
+Referencias usadas para el diseño: [tiny-dungeon](https://github.com/FireZenk/tiny-dungeon) (lienzo 2D y máscara de luz), [pixel-art shading](https://makepixel.ai/guide/pixel-art-shading/) (foco único, rampas y brillos), [pixel-art animation](https://pixor.art/learn/pixel-art-animation/) (poses clave y squash & stretch), [técnicas de sprites](https://www.spritecook.ai/learn/techniques) (perspectiva atmosférica y agua), [fondos animados](https://www.skillleaderboard.com/skill/mengto/animated-pixel-backgrounds), [postprocesado en Raylib-cs](https://github.com/meatcorps/Documentation/blob/main/docs/raylibcs/postprocessing.md) y [Ebb visual polish](https://a327ex.com/logs/ebb-visual-polish).
+
+---
+
 ## Documentación
 
 - [Auditoría](docs/AUDITORIA.md): bugs críticos y altos encontrados, correcciones, optimizaciones y trabajo pendiente.
-- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.3.0).
+- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.4.0).
 
 ---
 

@@ -318,6 +318,12 @@ public sealed class WebRenderer
         {
             screen,
             location = LocationId,
+            titleSprites = new[]
+            {
+                SpriteData.FromPixelSprite(PlayerSprites.Warrior),
+                SpriteData.FromPixelSprite(PlayerSprites.Mage),
+                SpriteData.FromPixelSprite(PlayerSprites.Rogue)
+            },
             playerSprite = PlayerSprite,
             enemySprite = screen == "Combat" || screen == "Victory" ? EnemySprite : null,
             effectSprite = EffectSprite,
