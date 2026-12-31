@@ -220,6 +220,9 @@ public sealed class GameRenderer : IDisposable
         // Enemigo (derecha)
         int ex = SW - M - 180, ey = arenaTop + 20;
         int spriteSize = 120;
+        // Sombra y resplandor del enemigo (1.4.0)
+        DrawEllipse(ex, ey + spriteSize - 2, 46, 10, C(0, 0, 0, 110));
+        DrawCircle(ex, ey + spriteSize / 2, 68, C(255, 90, 70, 18));
         if (_tex.TryGetValue(_eKey, out var et))
         {
             float hf = _fx.HitAnim > 0 ? MathF.Sin(_fx.HitAnim * 30) * 0.4f + 0.6f : 1f;
@@ -248,6 +251,8 @@ public sealed class GameRenderer : IDisposable
         // Jugador (izquierda)
         int px = M + 180, py = arenaTop + 20;
         float breath = _fx.AtkAnim > 0 ? 0 : MathF.Sin(t * 2.5f) * 2f;
+        DrawEllipse(px, py + spriteSize - 2, 46, 10, C(0, 0, 0, 110));
+        DrawCircle(px, py + spriteSize / 2, 68, C(255, 205, 130, 16));
         if (_tex.TryGetValue(_pClass, out var pt))
             DrawTexturePro(pt, new(0, 0, pt.Width, pt.Height), new(px - spriteSize / 2 - (int)(sx / 2 - aOff), py + (int)breath, spriteSize, spriteSize), default, 0, C(225, 230, 240));
         float np = 1f + MathF.Sin(t * 2f) * 0.05f;
