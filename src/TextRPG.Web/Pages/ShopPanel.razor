@@ -10,13 +10,28 @@
             var item = ShopCatalog.Items[idx];
             <button class="menu-btn" @onclick="async () => await OnBuy.InvokeAsync(idx)">@ShopCatalog.HtmlMenuItem(idx + 1)</button>
         }
+        @if (Inventory.Count > 0)
+        {
+            <div class="inventory-section-title">VENTA (mitad de precio)</div>
+            @for (int i = 0; i < Inventory.Count; i++)
+            {
+                var item = Inventory[i];
+                int index = i;
+                int price = Math.Max(1, (int)(item.Price * GameConstants.SellPriceFraction));
+                <button class="menu-btn sell-btn" @onclick="async () => await OnSell.InvokeAsync(index)">
+                    Vender @item.Name (+@price oro) — @item.ToStatString()
+                </button>
+            }
+        }
         <button class="menu-btn" @onclick="async () => await OnBack.InvokeAsync()">[B] Salir</button>
-        <div class="help-bar">[1-5] Comprar · [B] Salir</div>
+        <div class="help-bar">[1-@ShopCatalog.Items.Length] Comprar · [V] Vender 1er objeto · [B] Salir</div>
     </div>
 </div>
 
 @code {
     [Parameter] public Player? Player { get; set; }
+    [Parameter] public List<Item> Inventory { get; set; } = [];
     [Parameter] public EventCallback<int> OnBuy { get; set; }
+    [Parameter] public EventCallback<int> OnSell { get; set; }
     [Parameter] public EventCallback OnBack { get; set; }
 }

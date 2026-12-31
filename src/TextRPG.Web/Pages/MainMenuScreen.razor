@@ -22,7 +22,8 @@
         {
             <button class="menu-btn potion-btn" @onclick="async () => await OnUsePotion.InvokeAsync()">[6] Usar poción (@GameActions.PotionCount(Player) en inventario)</button>
         }
-        <div class="help-bar">[1-6] Acciones · [ENTER] Seleccionar</div>
+        <button class="menu-btn" @onclick="OnBackup">[8] Copia de seguridad</button>
+        <div class="help-bar">[1-8] Acciones · [M] Silencio · [ENTER] Seleccionar</div>
     </div>
 </div>
 
@@ -35,4 +36,5 @@
     [Parameter] public EventCallback OnHeal { get; set; }
     [Parameter] public EventCallback OnInventory { get; set; }
     [Parameter] public EventCallback OnUsePotion { get; set; }
+    [Parameter] public EventCallback OnBackup { get; set; }
 }
