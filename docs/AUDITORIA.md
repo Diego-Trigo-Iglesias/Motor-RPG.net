@@ -1,10 +1,10 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.4.0
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.5.0
 
 Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
 
-La primera parte documenta la auditoría de la versión 1.0.0 y su corrección en la 1.1.0. La sección **Iteración 1.2.0** recoge la implementación de la hoja de ruta (puntos 1–9) y el único bug nuevo que encontraron los tests de interfaz. La sección **Iteración 1.3.0** recoge la internacionalización es/en (punto 10). La sección **Iteración 1.4.0** recoge la mejora visual (sprites 64×64/32×32, animaciones, atmósfera y UI) y mantiene la limitación de verificación visual.
+La primera parte documenta la auditoría de la versión 1.0.0 y su corrección en la 1.1.0. La sección **Iteración 1.2.0** recoge la implementación de la hoja de ruta (puntos 1–9) y el único bug nuevo que encontraron los tests de interfaz. La sección **Iteración 1.3.0** recoge la internacionalización es/en (punto 10). La sección **Iteración 1.4.0** recoge la mejora visual (sprites 64×64/32×32, animaciones, atmósfera y UI). La sección **Iteración 1.5.0** recoge la mejora de interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada) y mantiene la limitación de verificación visual.
 
 ## Resumen
 
@@ -202,7 +202,23 @@ Implementada en la rama `feat/visual-v1.4.0`: el objetivo era dejar atrás el as
 
 El arte procedural se revisó con un previsualizador Node local (renderiza los sprites a PNG y cuenta colores/píxeles) y la sintaxis del canvas con `node --check`. La compilación C#, los tests y el despliegue se validan en GitHub Actions; el render real en Raylib y en navegador no se ha podido inspeccionar en este entorno y queda pendiente de una pasada humana tras el despliegue.
 
-## Trabajo pendiente (actualizado tras 1.4.0)
+## Iteración 1.5.0 (interfaz, iconos y móvil)
+
+Implementada en la rama `feat/ui-v1.5.0`: el objetivo era aprovechar toda la pantalla en móvil, eliminar los emojis en favor de iconos reales, hacer la selección de clase visual y animada y simplificar la semilla para jugadores nuevos.
+
+- **Iconos vectoriales:** nuevo `Components/Icon.razor` (SVG stroke, 29 iconos) usado en todos los paneles web; en `canvasRenderer.js` se añaden `drawIconOn`/`drawIcon` para altavoz, luna y diana (sin emojis en el lienzo); en escritorio y núcleo se eliminan `★`, `⚠`, `☠`, `⚔`, `✓` y `○` de textos y render, el jefe se llama «Dragón Ancestral» y los estados usan etiquetas `[...]`.
+- **Layout móvil:** CSS 1.5.0 con `100dvh`, ocultación del pie, scroll interno del panel, canvas fijo arriba y modo horizontal a dos columnas; compactado por debajo de 480 px.
+- **Selección de clase:** tarjetas con miniatura animada (`initClassPreviews`/`renderClassPreviews`: idle, ataque y tajo), datos reales de `Player` y escena `drawCharacterSelect` en el lienzo con haces de luz, pedestales y `drawSlashFx`.
+- **Semilla:** oculta tras el interruptor «Jugar una aventura concreta (opcional)» con explicación, solo dígitos (máx. 9), botón aleatorio, pista dinámica; el reto diario muestra la semilla de hoy sin campo.
+- **Viaje y menús:** descripciones de destinos, distintivo de Mazmorra, iconos en todos los botones, separación de la tecla y el icono, y claves es→en añadidas en `LocEnglishWeb.cs` (reescrito sin emojis) y actualizadas en `LocEnglishDesktop.cs`/`LocEnglishCore.cs`.
+- **Tests:** 5 nuevos tests bUnit (iconos SVG sin emojis en título/combate, tres clases con miniaturas animadas, callback de selección de clase, semilla opcional solo con dígitos, reto diario con semilla de hoy) → **123 tests de dominio + 12 bUnit**.
+- **Documentación:** `README.md` (sección "Interfaz, iconos y móvil (1.5.0)"), `docs/COMPARATIVA.md` (§8) y este documento.
+
+### Limitación de verificación
+
+La sintaxis del canvas se valida con `node --check` y la compilación Razor/C#, los tests y el despliegue se validan en GitHub Actions; el aspecto real en móvil y escritorio (iconos, layout a pantalla completa, animaciones de clase y semilla) no se ha podido inspeccionar en navegador ni Raylib en este entorno y queda pendiente de una pasada humana tras el despliegue.
+
+## Trabajo pendiente (actualizado tras 1.5.0)
 
 | Idea | Estado | Motivo / dónde encaja |
 |------|--------|-----------------------|
@@ -216,6 +232,7 @@ El arte procedural se revisó con un previsualizador Node local (renderiza los s
 | Balance con simulación Monte Carlo (antorcha, élites, botín, jefe) | **Pendiente** | Los valores nuevos usan constantes y están testeados en casos límite, pero no se han medido con datos |
 | Internacionalización es/en (punto 10 de la hoja de ruta) | **Hecho en 1.3.0** | `Loc` + diccionarios por área; cambio con `L` en web y escritorio; detalle en [COMPARATIVA.md](COMPARATIVA.md) §6 |
 | Mejora visual (sprites, animación, atmósfera, UI) | **Hecho en 1.4.0** | Sprites 64×64/32×32, partículas y atmósfera en canvas, sombras/glows en escritorio; detalle en [COMPARATIVA.md](COMPARATIVA.md) §7 |
+| Interfaz sin emojis, móvil a pantalla completa, clases animadas y semilla explicada | **Hecho en 1.5.0** | Componente `Icon` SVG + iconos en canvas, CSS `100dvh`, escena y miniaturas de clase animadas, semilla opcional explicada; detalle en [COMPARATIVA.md](COMPARATIVA.md) §8 |
 | Pruebas visuales automatizadas (capturas del canvas) | **Pendiente** | `PixelArtTests` cubre el arte procedural; falta comparar capturas reales del render (no hay navegador controlable en este entorno) |
 
-*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **123 tests de dominio** (`TextRPG.Tests`, 13 de localización y 13 de pixel art) y los **7 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente sprites, animaciones, atmósfera, idioma, audio, copia de seguridad y salas de mazmorra).*
+*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **123 tests de dominio** (`TextRPG.Tests`, 13 de localización y 13 de pixel art) y los **12 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente sprites, animaciones, atmósfera, idioma, audio, copia de seguridad y salas de mazmorra).*

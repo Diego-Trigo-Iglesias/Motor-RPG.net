@@ -97,8 +97,8 @@ public sealed class WebRenderer
         PlayerSprite = SpriteData.FromPixelSprite(PlayerSprites.ForClass(p.Class));
         PlayerHp = new HpBarData { Current = p.CurrentHp, Max = p.MaxHp, Label = "HP" };
 
-        string poison = p.PoisonTurnsRemaining > 0 ? Loc.F(" ☠ Veneno ({0}t)", p.PoisonTurnsRemaining) : "";
-        string dark = p.IsInDarkness ? Loc.T(" 🌑 A oscuras") : "";
+        string poison = p.PoisonTurnsRemaining > 0 ? Loc.F(" · Veneno ({0}t)", p.PoisonTurnsRemaining) : "";
+        string dark = p.IsInDarkness ? Loc.T(" · A oscuras") : "";
         StatusLine = p.Name + "  (" + p.Class + " Lv." + p.Level + ")  " +
                      Loc.F("Oro: {0}  ATK: {1}  DEF: {2}", p.Gold, p.TotalAttack, p.TotalDefense) + poison + dark;
     }
@@ -128,7 +128,7 @@ public sealed class WebRenderer
 
         Messages.Add(Loc.F("¡Encuentras a {0}!", enemy.Name));
         if (enemy.Behavior != EnemyBehavior.Normal)
-            Messages.Add("⚠ " + GetBehaviorDescription(enemy.Behavior) + " ⚠");
+            Messages.Add(GetBehaviorDescription(enemy.Behavior) + ".");
     }
 
     /// <summary>Refresca las barras de HP y el estado de veneno tras usar un objeto o poción en combate.</summary>
@@ -156,7 +156,7 @@ public sealed class WebRenderer
 
         // Veneno
         if (round.PoisonDamage > 0)
-            Messages.Add(Loc.F("☠ Veneno: -{0} HP ({1} turnos restantes)", round.PoisonDamage, player.PoisonTurnsRemaining));
+            Messages.Add(Loc.F("Veneno: -{0} HP ({1} turnos restantes)", round.PoisonDamage, player.PoisonTurnsRemaining));
 
         // Ataque del jugador
         string actionName = round.WasClassSkill ? round.SkillName
@@ -228,9 +228,9 @@ public sealed class WebRenderer
         Messages.Add(Loc.F("Batallas: {0} | Victorias: {1}", state.TotalBattles, state.TotalVictories));
         Messages.Add(Loc.F("Semilla: {0}", state.Seed) + (state.IsDailyChallenge ? Loc.T(" (reto diario)") : ""));
         if (state.HasWon)
-            Messages.Add(Loc.T("★ ¡HAS COMPLETADO EL JUEGO! ★"));
+            Messages.Add(Loc.T("¡HAS COMPLETADO EL JUEGO!"));
         if (state.IsInDungeon)
-            Messages.Add(Loc.F("⚠ EN MAZMORRA — Piso {0} | Antorcha: {1}/{2} | Sala: {3} ⚠", state.DungeonFloor, state.DungeonTorch, GameConstants.MaxTorch, GameActions.GetRoomName(state.DungeonRoom)));
+            Messages.Add(Loc.F("EN MAZMORRA — Piso {0} | Antorcha: {1}/{2} | Sala: {3}", state.DungeonFloor, state.DungeonTorch, GameConstants.MaxTorch, GameActions.GetRoomName(state.DungeonRoom)));
         Messages.Add(Loc.F("Misiones completadas: {0}/{1}", player.CompletedQuests.Count, QuestCatalog.All.Length));
 
         var eq = player.GetEquippedItems();
@@ -259,7 +259,7 @@ public sealed class WebRenderer
     public void PlayHealAnimation()
     {
         EffectSprite = SpriteData.FromPixelSprite(EffectSprites.Heal);
-        Messages.Add(Loc.T("✦ HP restaurado!"));
+        Messages.Add(Loc.T("HP restaurado."));
     }
 
     public void PlayExploreAnimation(string locationId)
@@ -423,7 +423,7 @@ public sealed class WebRenderer
         int i = 1;
         foreach (var loc in World.Locations.Where(l => l.Id != gs.CurrentLocationId))
         {
-            string marker = loc.IsDungeon ? Loc.T(" ⚠ MAZMORRA") : "";
+            string marker = loc.IsDungeon ? Loc.T(" (MAZMORRA)") : "";
             items.Add("[" + (i++) + "] " + loc.Name + marker);
         }
         items.Add(Loc.T("[B] Volver"));
@@ -436,20 +436,20 @@ public sealed class WebRenderer
 
     private static string GetBehaviorLabel(Enemy e) => e.Behavior switch
     {
-        EnemyBehavior.Shielded  => Loc.F("🛡 Escudo ({0} turnos)", e.ShieldTurns),
-        EnemyBehavior.Venomous  => Loc.T("☠ Venenoso"),
-        EnemyBehavior.Berserker => e.IsEnraged ? Loc.T("⚡ ENFURECIDO") : "⚡ Berserker",
-        EnemyBehavior.Boss      => e.IsEnraged ? Loc.T("👑 JEFE ⚡ ENFURECIDO") : Loc.T("👑 JEFE FINAL"),
+        EnemyBehavior.Shielded  => Loc.F("Escudo ({0} turnos)", e.ShieldTurns),
+        EnemyBehavior.Venomous  => Loc.T("Venenoso"),
+        EnemyBehavior.Berserker => e.IsEnraged ? Loc.T("ENFURECIDO") : "Berserker",
+        EnemyBehavior.Boss      => e.IsEnraged ? Loc.T("JEFE ENFURECIDO") : Loc.T("JEFE FINAL"),
         _                       => ""
     };
 
     private static string GetBehaviorIcon(Enemy e) => e.Behavior switch
     {
-        EnemyBehavior.Shielded  => "🛡",
-        EnemyBehavior.Venomous  => "☠",
-        EnemyBehavior.Berserker => "⚡",
-        EnemyBehavior.Boss      => "👑",
-        _                       => "⚔"
+        EnemyBehavior.Shielded  => "shield",
+        EnemyBehavior.Venomous  => "skull",
+        EnemyBehavior.Berserker => "bolt",
+        EnemyBehavior.Boss      => "crown",
+        _                       => "sword"
     };
 
     private static string GetBehaviorDescription(EnemyBehavior behavior) => behavior switch
