@@ -1,6 +1,6 @@
 # Comparativa con otros RPG y análisis de mejoras
 
-Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.3.0 (internacionalización es/en, punto 10) la versión 1.4.0, una mejora visual profunda de sprites, animaciones, fondos y UI guiada por proyectos de pixel art y render 2D referenciados al final, la versión 1.5.0, centrada en la interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada), la versión 1.6.0, centrada en animaciones de combate épicas y distintas por clase y acción, y la versión 1.7.0, centrada en el movimiento real del pixel art (poses por bandas del sprite, cámara de impacto y coreografía afinada). Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
+Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.3.0 (internacionalización es/en, punto 10) la versión 1.4.0, una mejora visual profunda de sprites, animaciones, fondos y UI guiada por proyectos de pixel art y render 2D referenciados al final, la versión 1.5.0, centrada en la interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada), la versión 1.6.0, centrada en animaciones de combate épicas y distintas por clase y acción, y la versión 1.7.0, centrada en el movimiento real del pixel art (poses por bandas del sprite, cámara de impacto y coreografía afinada), y la versión 1.8.0, centrada en la vida en todo el juego (título animado con ataques de exhibición y personalidad de movimiento por enemigo). Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
 
 ## 1. Dónde está TextRPG en el panorama
 
@@ -153,7 +153,17 @@ La 1.7.0 responde a la segunda queja sobre las animaciones: seguían viéndose p
 
 5. **Capturas y verificación** — Banco de pruebas local determinista (canvas real 800×450, `requestAnimationFrame` simulado, sprites transpilados del núcleo) para revisar fotograma a fotograma y generar las cuatro capturas de `docs/capturas/`; `node --check` y prueba de humo (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# y recursos versionados (`?v=170`).
 
-## 11. Hoja de ruta restante (no implementada)
+## 11. Mejoras implementadas en la iteración 1.8.0 (vida en todo el juego)
+
+La 1.8.0 continúa la línea de movimiento real del pixel art fuera del combate y da a cada enemigo un sello de movimiento propio.
+
+1. **Título animado** — `drawTitle` sustituye el sprite estático por `drawSpriteFlex` con `idlePose` y añade un ataque de exhibición por clase cada pocos segundos: tajo con estela del guerrero, orbe sobre círculo mágico del mago y dash con tajo en X del pícaro, con el resplandor y el pedestal reaccionando al gesto.
+
+2. **Personalidad por enemigo** — `enemyKind` identifica Rata/Rat, Goblin, Esqueleto/Skeleton, Orco/Orc y Dragón/Dragon por el nombre mostrado y `applyEnemyKind` aplica saltitos de rata, rebote de goblin, traqueteo de esqueleto, respiración pesada de orco o aleteo flotante del dragón; el sello se atenúa mientras la criatura ataca. El resto de enemigos usa una pose genérica.
+
+3. **Capturas y verificación** — Nueva captura `docs/capturas/titulo.webp` revisada en el banco de pruebas local; `node --check` y prueba de humo (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# y recursos versionados (`?v=180`).
+
+## 12. Hoja de ruta restante (no implementada)
 
 | Prioridad | Mejora | Por qué | Esfuerzo |
 |-----------|--------|---------|----------|
@@ -162,7 +172,7 @@ La 1.7.0 responde a la segunda queja sobre las animaciones: seguían viéndose p
 | 3 | **Más profundidad de construcción**: subclases, estados adicionales (quemadura, sangrado) y encuentros propios por localización | La construcción de personaje es el principal motor de rejugabilidad según Caves of Qud y Shattered PD | Medio |
 | 4 | **Música de fondo y remapeo de teclas** | Pulido de experiencia | Bajo |
 
-## 12. Fuentes consultadas
+## 13. Fuentes consultadas
 
 - Repositorios y métricas (API de GitHub, 31-12-2026): [00-Evan/shattered-pixel-dungeon](https://github.com/00-Evan/shattered-pixel-dungeon), [crawl/crawl](https://github.com/crawl/crawl), [BrogueCE/BrogueCE](https://github.com/BrogueCE/BrogueCE), [CleverRaven/Cataclysm-DDA](https://github.com/CleverRaven/Cataclysm-DDA), [FaronBracy/RogueSharp](https://github.com/FaronBracy/RogueSharp), [Thraka/SadConsole](https://github.com/Thraka/SadConsole), [raylib-cs/raylib-cs](https://github.com/raylib-cs/raylib-cs).
 - [Shattered Pixel Dungeon — ficha con características](https://pixeldungeon.fandom.com/wiki/Shattered_Pixel_Dungeon)

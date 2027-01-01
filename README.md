@@ -2,7 +2,7 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.7.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.8.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
@@ -249,10 +249,26 @@ La versión 1.7.0 ataca la queja de que las animaciones seguían siendo planas: 
 
 ---
 
+## Vida en todo el juego (1.8.0)
+
+La versión 1.8.0 saca el movimiento del combate y lo lleva al resto del juego, con sello propio para cada criatura:
+
+- **Título animado** — Los tres héroes del título usan poses flexibles (respiran, se inclinan y la capa ondea) y, cada pocos segundos, cada clase ensaya su ataque con su propio efecto: el guerrero lanza un tajo con estela, el mago enciende un orbe sobre un círculo mágico y el pícaro se lanza en un dash con tajo en X.
+
+- **Cada enemigo se mueve a su aire** — La rata da saltitos nerviosos, el goblin rebota al andar, el esqueleto traquetea y se tambalea, el orco respira pesado con zancada lenta y el dragón flota con aleteo y vaivén; el sello se atenúa mientras la criatura ataca para no tapar su embestida. Se reconoce por el nombre del enemigo en español o inglés y el resto usa una pose genérica.
+
+- **Captura de la nueva versión** — Pantalla de título con el mago invocando su orbe:
+
+![Pantalla de título con el guerrero, el mago con un orbe y círculo mágico, y el pícaro](docs/capturas/titulo.webp)
+
+- **Verificación** — `node --check` al canvas y prueba de humo en Node con canvas simulado (132 escenarios y 31 860 fotogramas sin errores); sin cambios en C# y recursos versionados (`?v=180`).
+
+---
+
 ## Documentación
 
 - [Auditoría](docs/AUDITORIA.md): bugs críticos y altos encontrados, correcciones, optimizaciones y trabajo pendiente.
-- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.7.0).
+- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.8.0).
 
 ---
 

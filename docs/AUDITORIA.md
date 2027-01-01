@@ -1,10 +1,10 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.7.0
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.8.0
 
 Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
 
-La primera parte documenta la auditoría de la versión 1.0.0 y su corrección en la 1.1.0. La sección **Iteración 1.2.0** recoge la implementación de la hoja de ruta (puntos 1–9) y el único bug nuevo que encontraron los tests de interfaz. La sección **Iteración 1.3.0** recoge la internacionalización es/en (punto 10). La sección **Iteración 1.4.0** recoge la mejora visual (sprites 64×64/32×32, animaciones, atmósfera y UI). La sección **Iteración 1.5.0** recoge la mejora de interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada). La sección **Iteración 1.6.0** recoge las animaciones de combate épicas y distintas por clase y acción, y mantiene la limitación de verificación visual. La sección **Iteración 1.7.0** recoge el movimiento real del pixel art en el canvas (poses por bandas del sprite, cámara de impacto) y las capturas revisadas en un banco de pruebas local.
+La primera parte documenta la auditoría de la versión 1.0.0 y su corrección en la 1.1.0. La sección **Iteración 1.2.0** recoge la implementación de la hoja de ruta (puntos 1–9) y el único bug nuevo que encontraron los tests de interfaz. La sección **Iteración 1.3.0** recoge la internacionalización es/en (punto 10). La sección **Iteración 1.4.0** recoge la mejora visual (sprites 64×64/32×32, animaciones, atmósfera y UI). La sección **Iteración 1.5.0** recoge la mejora de interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada). La sección **Iteración 1.6.0** recoge las animaciones de combate épicas y distintas por clase y acción, y mantiene la limitación de verificación visual. La sección **Iteración 1.7.0** recoge el movimiento real del pixel art en el canvas (poses por bandas del sprite, cámara de impacto) y las capturas revisadas en un banco de pruebas local. La sección **Iteración 1.8.0** recoge la vida fuera del combate: el título con poses y ataques de exhibición y una personalidad de movimiento propia para cada enemigo.
 
 ## Resumen
 
@@ -249,7 +249,19 @@ Implementada en la rama `feat/combat-motion-v1.7.0`: tras la 1.6.0 las animacion
 
 - **Verificación:** `node --check` y prueba de humo en Node (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# (los 123 tests de dominio y 16 bUnit siguen vigentes) y recursos versionados (`?v=170`). El escritorio conserva la coreografía 1.6.0.
 
-## Trabajo pendiente (actualizado tras 1.6.0)
+## Iteración 1.8.0 (vida en todo el juego)
+
+Implementada en la rama `feat/title-enemy-motion-v1.8.0`: el movimiento real del pixel art sale del combate y cada enemigo deja de compartir la misma respiración.
+
+- **Título:** `drawTitle` dibuja a los tres héroes con `drawSpriteFlex` e `idlePose` y añade un ataque de exhibición por clase cada pocos segundos (tajo con estela del guerrero, orbe sobre círculo mágico del mago, dash con tajo en X del pícaro), con resplandor y pedestal que reaccionan al gesto.
+
+- **Personalidad enemiga:** `enemyKind` reconoce Rata/Rat, Goblin, Esqueleto/Skeleton, Orco/Orc y Dragón/Dragon por el nombre mostrado (con pose genérica para el resto) y `applyEnemyKind` aplica su sello: saltitos de rata, rebote de goblin, traqueteo de esqueleto, respiración pesada de orco y aleteo flotante del dragón; el sello se atenúa durante las acciones ofensivas.
+
+- **Captura y documentación:** nueva captura `docs/capturas/titulo.webp` (título con el mago invocando su orbe) usada en `README.md` (sección "Vida en todo el juego (1.8.0)") y en la galería del portfolio.
+
+- **Verificación:** `node --check` y prueba de humo en Node (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# (123 tests de dominio y 16 bUnit siguen vigentes) y recursos versionados (`?v=180`). El escritorio conserva la coreografía 1.6.0.
+
+## Trabajo pendiente (actualizado tras 1.8.0)
 
 | Idea | Estado | Motivo / dónde encaja |
 |------|--------|-----------------------|
@@ -266,6 +278,7 @@ Implementada en la rama `feat/combat-motion-v1.7.0`: tras la 1.6.0 las animacion
 | Interfaz sin emojis, móvil a pantalla completa, clases animadas y semilla explicada | **Hecho en 1.5.0** | Componente `Icon` SVG + iconos en canvas, CSS `100dvh`, escena y miniaturas de clase animadas, semilla opcional explicada; detalle en [COMPARATIVA.md](COMPARATIVA.md) §8 |
 | Animaciones de combate épicas y distintas por clase y acción | **Hecho en 1.6.0** | Motor de coreografía en canvas y escritorio (Guerrero, Mago, Pícaro, Defensa, enemigo/jefe), hit-stop, números flotantes y ataque propio en la selección de clase; detalle en [COMPARATIVA.md](COMPARATIVA.md) §9 |
 | Movimiento real del pixel art (poses, cámara de impacto y capturas) | **Hecho en 1.7.0** | Sprite deformado por bandas con poses por clase/acción, zoom de impacto sin suavizado, idle en escena principal y selección de clase, 4 capturas revisadas en banco local; detalle en [COMPARATIVA.md](COMPARATIVA.md) §10 |
+| Vida en todo el juego: título animado y personalidad por enemigo | **Hecho en 1.8.0** | Título con poses flexibles y ataque de exhibición por clase; sello de movimiento propio para Rata, Goblin, Esqueleto, Orco y Dragón; captura del título en README y portfolio; detalle en [COMPARATIVA.md](COMPARATIVA.md) §11 |
 | Pruebas visuales automatizadas (capturas del canvas) | **Pendiente** | `PixelArtTests` cubre el arte procedural; falta comparar capturas reales del render (no hay navegador controlable en este entorno) |
 
 *Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **123 tests de dominio** (`TextRPG.Tests`, 13 de localización y 13 de pixel art) y los **16 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente sprites, animaciones, atmósfera, idioma, audio, copia de seguridad y salas de mazmorra). En la 1.7.0 el canvas de combate sí se revisó visualmente en un banco de pruebas local determinista con los sprites y estados reales; el resto de pantallas sigue pendiente de esa pasada humana.*
