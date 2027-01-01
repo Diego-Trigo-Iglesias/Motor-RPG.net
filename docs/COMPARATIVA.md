@@ -1,6 +1,6 @@
 # Comparativa con otros RPG y análisis de mejoras
 
-Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.3.0 (internacionalización es/en, punto 10) la versión 1.4.0, una mejora visual profunda de sprites, animaciones, fondos y UI guiada por proyectos de pixel art y render 2D referenciados al final, la versión 1.5.0, centrada en la interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada), y la versión 1.6.0, centrada en animaciones de combate épicas y distintas por clase y acción. Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
+Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.3.0 (internacionalización es/en, punto 10) la versión 1.4.0, una mejora visual profunda de sprites, animaciones, fondos y UI guiada por proyectos de pixel art y render 2D referenciados al final, la versión 1.5.0, centrada en la interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada), la versión 1.6.0, centrada en animaciones de combate épicas y distintas por clase y acción, y la versión 1.7.0, centrada en el movimiento real del pixel art (poses por bandas del sprite, cámara de impacto y coreografía afinada). Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
 
 ## 1. Dónde está TextRPG en el panorama
 
@@ -139,7 +139,21 @@ La 1.6.0 responde a la queja de que todos los ataques se veían iguales y planos
 7. **Escritorio (Raylib)** — `Drawing/Effects.cs` añade la misma línea temporal con posturas (`GetPlayerPose`/`GetEnemyPose`), `DrawCombatGround`, `DrawCombatFront` y `EnemyFlash`; `GameRenderer.DrawCombat` dibuja estelas fantasma, sprites rotados/escalados, destellos de impacto, sombras dinámicas y efectos por clase con primitivas de Raylib. Se añaden las claves es→en `¡ESQUIVADO!`, `¡CRÍTICO!` y `BLOQUEADO` en `LocEnglishCore.cs`.
 8. **Tests y verificación** — Nuevo `CombatFxRenderStateTests` (4 casos: habilidad de clase con crítico/aturdimiento/escudo perforado/furia, ataque fuerte vs defensa, esquivas y escudo activo, aliento del jefe y enemigo derrotado) hasta **123 tests de dominio + 16 bUnit**. La sintaxis del canvas se valida con `node --check` y se ejecutó una prueba de humo en Node con canvas simulado (132 escenarios y 17 340 fotogramas) sin errores; compilación y despliegue en GitHub Actions con recursos versionados (`?v=160`).
 
-## 10. Hoja de ruta restante (no implementada)
+## 10. Mejoras implementadas en la iteración 1.7.0 (movimiento real del pixel art)
+
+La 1.7.0 responde a la segunda queja sobre las animaciones: seguían viéndose planas. El cambio clave es que el sprite deja de ser una imagen rígida que se desplaza y pasa a deformarse con poses, mientras la cámara acompaña el golpe.
+
+1. **Sprite animado por bandas** — `drawSpriteFlexOn` dibuja el sprite oficial del núcleo en 16 bandas (8 en los enemigos) aplicando `lean`, `bend`, `step`, `wave/waveAmp`, rotación, escala y alfa; `drawGhostSprite` genera las estelas fantasma con las mismas poses. `idlePose`, `playerPoseAt` y `enemyPoseAt` describen preparación, carrera, salto, aterrizaje, levitación, teletransporte, puñalada, retroceso, esquiva, aturdimiento, muerte y furia.
+
+2. **Cámara de impacto** — `cameraPunch` guarda el punto de impacto y `loop()` aplica un zoom breve con recorte centrado e `imageSmoothingEnabled = false`; se suma a la sacudida y al hit-stop ya existentes.
+
+3. **Coreografía afinada** — Tras revisar capturas: el salto del Ataque Fuerte del guerrero cabe en el lienzo, los arcos de tajo son más cortos y llevan halo cálido con núcleo blanco, la insignia «Ronda» se mueve arriba y los anillos de choque son elipses continuas. El haz arcano con anillos viajeros, el orbe del mago, el humo del pícaro y el cono del jefe comparten la nueva línea temporal.
+
+4. **Fuera de combate** — La escena principal y la selección de clase usan las poses flexibles; las miniaturas de clase mantienen su ataque propio.
+
+5. **Capturas y verificación** — Banco de pruebas local determinista (canvas real 800×450, `requestAnimationFrame` simulado, sprites transpilados del núcleo) para revisar fotograma a fotograma y generar las cuatro capturas de `docs/capturas/`; `node --check` y prueba de humo (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# y recursos versionados (`?v=170`).
+
+## 11. Hoja de ruta restante (no implementada)
 
 | Prioridad | Mejora | Por qué | Esfuerzo |
 |-----------|--------|---------|----------|
@@ -148,7 +162,7 @@ La 1.6.0 responde a la queja de que todos los ataques se veían iguales y planos
 | 3 | **Más profundidad de construcción**: subclases, estados adicionales (quemadura, sangrado) y encuentros propios por localización | La construcción de personaje es el principal motor de rejugabilidad según Caves of Qud y Shattered PD | Medio |
 | 4 | **Música de fondo y remapeo de teclas** | Pulido de experiencia | Bajo |
 
-## 11. Fuentes consultadas
+## 12. Fuentes consultadas
 
 - Repositorios y métricas (API de GitHub, 31-12-2026): [00-Evan/shattered-pixel-dungeon](https://github.com/00-Evan/shattered-pixel-dungeon), [crawl/crawl](https://github.com/crawl/crawl), [BrogueCE/BrogueCE](https://github.com/BrogueCE/BrogueCE), [CleverRaven/Cataclysm-DDA](https://github.com/CleverRaven/Cataclysm-DDA), [FaronBracy/RogueSharp](https://github.com/FaronBracy/RogueSharp), [Thraka/SadConsole](https://github.com/Thraka/SadConsole), [raylib-cs/raylib-cs](https://github.com/raylib-cs/raylib-cs).
 - [Shattered Pixel Dungeon — ficha con características](https://pixeldungeon.fandom.com/wiki/Shattered_Pixel_Dungeon)
