@@ -1484,7 +1484,8 @@
         offCtx.fillStyle = rgb(184, 194, 222);
         offCtx.fillText(L('RPG de Texto Premium', 'Premium Text RPG'), cx, 158);
 
-        // Personajes sobre pedestales de luz
+        // Personajes sobre pedestales de luz: respiran con poses reales y, cada pocos segundos,
+        // cada clase ensaya su ataque característico (tajo, orbe arcano o tajo gemelo).
         let heroes = state.titleSprites && state.titleSprites.length ? state.titleSprites : (state.playerSprite ? [state.playerSprite] : []);
         if (heroes.length) {
             let gap = heroes.length === 3 ? 150 : 96;
@@ -1492,13 +1493,48 @@
             for (let i = 0; i < heroes.length; i++) {
                 let hx = startX + i * gap;
                 let bob = Math.sin(animTime * 2 + i * 1.4) * 4;
-                drawRadialGlow(hx, 300, 86, 255, 200, 110, 0.14 + Math.sin(animTime * 2 + i) * 0.03);
-                drawShadow(hx, 334, 42, 9, 0.4);
-                offCtx.fillStyle = rgb(255, 214, 140, 0.08);
+                let cycle = (animTime * 0.24 + i * 0.31) % 1;
+                let strike = cycle < 0.16 ? Math.sin((cycle / 0.16) * Math.PI) : 0;
+                let ci = i % 3;
+                let tint = CLASS_TINTS[ci];
+                let lunge = strike * (ci === 0 ? 14 : (ci === 1 ? 3 : 22));
+                drawRadialGlow(hx, 300, 86, 255, 200, 110, 0.14 + Math.sin(animTime * 2 + i) * 0.03 + strike * 0.12);
+                drawShadow(hx + lunge * 0.6, 334, 42, 9, 0.4);
+                offCtx.fillStyle = rgb(255, 214, 140, 0.08 + strike * 0.07);
                 offCtx.beginPath();
-                offCtx.ellipse(hx, 332, 54, 12, 0, 0, Math.PI * 2);
+                offCtx.ellipse(hx, 332, 54 + strike * 5, 12, 0, 0, Math.PI * 2);
                 offCtx.fill();
-                drawSprite(heroes[i], hx - 56, 214 + bob, 112, 112);
+                if (ci === 1 && strike > 0.02) {
+                    drawMagicCircle(hx, 332, 48, Math.min(1, strike * 1.6), { main: tint, light: [206, 224, 255], glow: [120, 160, 255] }, 0.75, animTime * 1.5);
+                }
+                const pose = idlePose(i * 1.3 + 0.5);
+                pose.rot += -0.05 * strike;
+                pose.sx *= 1 + 0.06 * strike;
+                pose.sy *= 1 - 0.06 * strike;
+                pose.lean += 9 * strike;
+                pose.bend += -4 * strike;
+                pose.step = 4 * strike;
+                drawSpriteFlex(heroes[i], hx + lunge, 326 + bob - strike * 4, 0, -56, 112, 112, pose);
+                if (strike > 0.02) {
+                    if (ci === 0) {
+                        drawSlashArc(hx + 42 + lunge * 1.4, 252, 36, -2.45, 0.65, 9 + strike * 3, strike, [255, 226, 170], 1, null);
+                        if (strike > 0.2) drawStreak(hx + 18, 278, hx + 38 + lunge, 274, 4, [255, 224, 170], 0.6 * strike);
+                    } else if (ci === 1) {
+                        let mpal = { main: tint, light: [206, 224, 255], glow: [120, 160, 255] };
+                        let charge = clamp01((strike - 0.05) / 0.35);
+                        drawOrb(hx + 40, 252, 2.5 + charge * 6.5, mpal, 0.95, animTime);
+                        if (strike > 0.3) {
+                            let u = clamp01((strike - 0.3) / 0.6);
+                            let ox = hx + 44 + u * 94, oy = 252 - Math.sin(u * Math.PI) * 14;
+                            drawRadialGlow(ox, oy, 24, 120, 160, 255, 0.35 * (1 - u * 0.5));
+                            drawOrb(ox, oy, 6.5 + Math.sin(animTime * 20) * 1.2, mpal, 1, animTime);
+                        }
+                    } else {
+                        drawDashStreaks(hx - 46, hx - 46 + lunge * 2.4, 258, { light: [206, 255, 192] }, 0.75 * strike);
+                        let k1 = clamp01((strike - 0.08) / 0.5), k2 = clamp01((strike - 0.2) / 0.5);
+                        drawSlashX(hx + 50 + lunge * 1.5, 254, 38, k1, k2, 8, { main: [120, 230, 140], light: [206, 255, 192] }, 1);
+                    }
+                }
             }
         }
         if (state.enemySprite && !heroes.length) {
@@ -2897,6 +2933,65 @@
         return p;
     }
 
+    // ── Personalidad de movimiento por enemigo (1.8.0) ────────────────────────
+    function enemyKind() {
+        const n = String((state && state.enemyName) || '').toLowerCase();
+        if (n.indexOf('rat') === 0) return 'rat';
+        if (n.indexOf('goblin') === 0 || n.indexOf('trasgo') === 0) return 'goblin';
+        if (n.indexOf('skelet') >= 0 || n.indexOf('esquelet') >= 0) return 'skeleton';
+        if (n.indexOf('orc') === 0) return 'orc';
+        if (n.indexOf('drag') >= 0 || n.indexOf('dragón') >= 0 || n.indexOf('dragon') >= 0) return 'dragon';
+        return 'beast';
+    }
+
+    // Sello de cada criatura: saltitos de rata, rebote de goblin, traqueteo de esqueleto,
+    // respiración pesada de orco o aleteo del dragón. Se atenúa mientras la criatura ataca.
+    function applyEnemyKind(pose, kind) {
+        if (!pose) return pose;
+        const tm = animTime;
+        const act = 1 - Math.min(1, Math.max(0, pose.charge || 0)) * 0.75;
+        if (kind === 'rat') {
+            const hop = Math.abs(Math.sin(tm * 6.4 + 0.5));
+            pose.dy += -hop * 3.2 * act;
+            pose.sy *= 1 + Math.sin(tm * 12.8) * 0.035 * act;
+            pose.sx *= 1 - Math.sin(tm * 12.8) * 0.02 * act;
+            pose.lean += Math.sin(tm * 8.1) * 2.2 * act;
+            pose.waveAmp = 2.4; pose.wave = tm * 9;
+        } else if (kind === 'goblin') {
+            const hop = Math.abs(Math.sin(tm * 3.3 + 0.3));
+            pose.dy += -hop * 3.4 * act;
+            pose.sx *= 1 + (hop - 0.5) * 0.05 * act;
+            pose.sy *= 1 - (hop - 0.5) * 0.05 * act;
+            pose.lean += Math.sin(tm * 2.6 + 0.8) * 2.6 * act;
+            pose.bend += Math.sin(tm * 5.2) * 1.8 * act;
+            pose.waveAmp = 1.7; pose.wave = tm * 6.5;
+        } else if (kind === 'skeleton') {
+            pose.rot += Math.sin(tm * 4.2 + 0.2) * 0.032 * act;
+            pose.bend += Math.sin(tm * 6.8) * 2.6 * act;
+            pose.lean += Math.sin(tm * 3.1 + 1.1) * 1.8 * act;
+            pose.step += Math.sin(tm * 4.2 + 0.9) * 2.2 * act;
+            pose.waveAmp = 2.1; pose.wave = tm * 7.5;
+        } else if (kind === 'orc') {
+            const b = Math.sin(tm * 1.9);
+            pose.sy *= 1 - b * 0.04 * act;
+            pose.sx *= 1 + b * 0.035 * act;
+            pose.lean += Math.sin(tm * 1.3 + 0.6) * 3.0;
+            pose.bend += Math.sin(tm * 2.2) * 1.4;
+            pose.step += Math.sin(tm * 1.9) * 1.2 * act;
+            pose.waveAmp = 1.0; pose.wave = tm * 3.4;
+        } else if (kind === 'dragon') {
+            const hov = Math.sin(tm * 2.1 + 0.4);
+            pose.dy += hov * 4.2;
+            pose.rot += hov * 0.03;
+            pose.sx *= 1 + Math.sin(tm * 4.2) * 0.025;
+            pose.lean += Math.sin(tm * 1.7) * 2.4;
+            pose.waveAmp = 3.6; pose.wave = tm * 6.2;
+        } else {
+            pose.waveAmp = 1.5; pose.wave = tm * 5.2;
+        }
+        return pose;
+    }
+
     function enemyPoseAt(fx, t) {
         const e = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, alpha: 1, vis: true, charge: 0, lean: 0, bend: 0, step: 0, wave: 0, waveAmp: 1.2 };
         if (!fx) return e;
@@ -3426,6 +3521,7 @@
             ePose = idlePose(1.9);
             ePose.waveAmp = 1.2;
         }
+        if (!(fx && F.enemyDead) && ePose.vis) applyEnemyKind(ePose, enemyKind());
         const air = pPose.dy < 0 ? Math.min(1, -pPose.dy / 150) : 0;
 
         // Sombras
@@ -3454,7 +3550,6 @@
         if (state.enemySprite && ePose.vis && ePose.alpha > 0.02) {
             const eb = (!fx || !F.enemyDead) ? Math.sin(animState.breath + 1.3) * 2.5 : 0;
             const ecx = ex + ePose.dx, ecy = 124 + eb + ePose.dy;
-            ePose.wave = animTime * 5 + 1.3;
             drawSpriteFlex(state.enemySprite, ecx, ecy, 0, 0, 88, 88, ePose);
             let eFlash = 0, eFlashCol = [255, 255, 255];
             if (fx && fx.hitAt >= 0 && !F.enemyDodged && t >= fx.hitAt && t < fx.hitAt + 0.3) {
