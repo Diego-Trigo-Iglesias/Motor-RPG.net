@@ -12,8 +12,7 @@
 
 <div class="game-container" tabindex="0" @onkeydown="HandleKeyDown">
     <div class="canvas-wrapper">
-        <canvas id="gameCanvas" width="800" height="450"
-                style="width:100%;max-width:1200px;image-rendering:pixelated;background:#0a0e1e;"></canvas>
+        <canvas id="gameCanvas" width="800" height="450"></canvas>
     </div>
 
     @* Title screen *@
@@ -126,7 +125,7 @@
     {
         <div class="menu-overlay">
             <div class="menu-box danger-box">
-                <div class="menu-title danger-text">@Loc.T("⚠ MAZMORRA PROFUNDA ⚠")</div>
+                <div class="menu-title danger-text"><Icon Name="warning" Size="18" /> @Loc.T("MAZMORRA PROFUNDA")</div>
                 <div class="dungeon-desc">
                     <p>@Loc.F("{0} pisos de oscuridad y muerte.", GameConstants.DungeonFloorCount)</p>
                     <p>@Loc.F("Antorcha inicial: {0}. Cada combate y cada piso la consumen; si se apaga, lucharás a oscuras (-25% de daño).", GameConstants.MaxTorch)</p>
@@ -147,18 +146,18 @@
             <div class="menu-box">
                 <div class="menu-title">@Loc.F("PISO {0} SUPERADO", _state.DungeonFloor)</div>
                 <div class="dungeon-stats">
-                    <span>HP: @(_player?.CurrentHp ?? 0)/@(_player?.MaxHp ?? 0)</span>
-                    <span>@Loc.F("Pociones: {0}", _player != null ? GameActions.PotionCount(_player) : 0)</span>
-                    <span>@Loc.F("Antorcha: {0}/{1}", _state.DungeonTorch, GameConstants.MaxTorch)</span>
+                    <span><Icon Name="heart" Size="13" /> HP: @(_player?.CurrentHp ?? 0)/@(_player?.MaxHp ?? 0)</span>
+                    <span><Icon Name="flask" Size="13" /> @Loc.F("Pociones: {0}", _player != null ? GameActions.PotionCount(_player) : 0)</span>
+                    <span><Icon Name="flame" Size="13" /> @Loc.F("Antorcha: {0}/{1}", _state.DungeonTorch, GameConstants.MaxTorch)</span>
                 </div>
                 @if (_state.DungeonFloor >= GameConstants.DungeonFloorCount)
                 {
-                    <div class="boss-warning">@Loc.T("⭐ EL DRAGÓN ANCESTRAL TE ESPERA ⭐")</div>
+                    <div class="boss-warning"><Icon Name="star" Size="16" /> @Loc.T("EL DRAGÓN ANCESTRAL TE ESPERA")</div>
                     <button class="menu-btn boss-btn" @onclick="DoFightBossFloor">@Loc.T("[1] Enfrentar al Dragón")</button>
                 }
                 else if (_state.DungeonFloor + 1 >= GameConstants.DungeonFloorCount)
                 {
-                    <div class="boss-warning">@Loc.F("⭐ EL DRAGÓN ANCESTRAL TE ESPERA EN EL PISO {0} ⭐", GameConstants.DungeonFloorCount)</div>
+                    <div class="boss-warning"><Icon Name="star" Size="16" /> @Loc.F("EL DRAGÓN ANCESTRAL TE ESPERA EN EL PISO {0}", GameConstants.DungeonFloorCount)</div>
                     <button class="menu-btn boss-btn" @onclick="DoAdvanceToNextFloor">@Loc.T("[1] Bajar al Trono del Dragón")</button>
                 }
                 else
@@ -198,7 +197,7 @@
                     <p>@Loc.F("Puntuación: {0}", GameActions.ComputeScore(_state))</p>
                     @if (_state.IsDailyChallenge)
                     {
-                        <p>@Loc.F("🎯 Reto diario (semilla {0})", _state.Seed)</p>
+                        <p><Icon Name="target" Size="14" /> @Loc.F("Reto diario (semilla {0})", _state.Seed)</p>
                     }
                     @if (!string.IsNullOrEmpty(_bestRecord))
                     {
@@ -309,7 +308,7 @@
             if (_state.HasWon)
             {
                 Renderer.SetScreen(WebRenderer.Screen.Title);
-                Renderer.MarkupLine(Loc.T("★ ¡HAS COMPLETADO EL JUEGO! ★"));
+                Renderer.MarkupLine(Loc.T("¡HAS COMPLETADO EL JUEGO!"));
             }
             else if (_state.IsInDungeon)
             {
@@ -351,7 +350,11 @@
 
     private async Task OnCharacterCreate(CharacterClass cls) => await DoCreateCharacter(cls);
 
-    private void OnSeedChanged(string value) => _seedInput = value;
+    private void OnSeedChanged(string value)
+    {
+        // Solo dígitos y como máximo 9 cifras: evita que el jugador se pregunte por qué no funciona su semilla.
+        _seedInput = new string((value ?? string.Empty).Where(char.IsDigit).Take(9).ToArray());
+    }
     private void OnBackupJsonChanged(string value) => _saveJson = value;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -639,9 +642,9 @@
         Renderer.PrintStatus(_state.Player);
         Renderer.PrintLocation(_state.CurrentLocation);
         if (_state.IsDailyChallenge)
-            Renderer.MarkupLine(Loc.F("🎯 Reto diario: semilla {0}. ¡La misma mazmorra para todo el mundo hoy!", _state.Seed));
+            Renderer.MarkupLine(Loc.F("Reto diario: semilla {0}. ¡La misma mazmorra para todo el mundo hoy!", _state.Seed));
         else
-            Renderer.MarkupLine(Loc.F("Semilla de la partida: {0}.", _state.Seed));
+            Renderer.MarkupLine(Loc.F("Semilla de la partida: {0}. Compártela para repetir la misma aventura.", _state.Seed));
         Renderer.SetScreen(WebRenderer.Screen.MainMenu);
         await AutoSave();
         _hasSavedGame = true;
@@ -911,7 +914,7 @@
         if (_state == null) return;
         Renderer.MarkupLine(Loc.F("Antorcha: {0}/{1} · Sala: {2}", _state.DungeonTorch, GameConstants.MaxTorch, GameActions.GetRoomName(_state.DungeonRoom)));
         if (_state.Player.IsInDarkness)
-            Renderer.MarkupLine(Loc.T("🌑 La antorcha se ha apagado: luchas a oscuras (-25% de daño)."));
+            Renderer.MarkupLine(Loc.T("La antorcha se ha apagado: luchas a oscuras (-25% de daño)."));
     }
 
     private async Task StartDungeonCombatAtCurrentFloor(string intro)
