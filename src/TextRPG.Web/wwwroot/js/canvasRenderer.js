@@ -8,7 +8,7 @@
     let scale = 1;
     let animTime = 0, lastTime = 0;
     let state = null;
-    let animState = { atk: 0, hit: 0, shakeX: 0, shakeY: 0, flash: 0, flashTint: [255, 255, 255], breath: 0, hitPlayer: 0, crit: 0, hitStop: 0 };
+    let animState = { atk: 0, hit: 0, shakeX: 0, shakeY: 0, flash: 0, flashTint: [255, 255, 255], breath: 0, hitPlayer: 0, crit: 0, hitStop: 0, zoom: 0, zoomX: 400, zoomY: 225 };
     // Animación de ronda de combate (coreografía por clase y acción) y números flotantes
     let combatFx = null;
     let floatTexts = [];
@@ -345,13 +345,25 @@
         if (animState.flash > 0) animState.flash = Math.max(0, animState.flash - dt * 3);
         if (animState.hitPlayer > 0) animState.hitPlayer = Math.max(0, animState.hitPlayer - dt);
         if (animState.crit > 0) animState.crit = Math.max(0, animState.crit - dt);
+        if (animState.zoom > 0.0005) animState.zoom *= Math.exp(-dt * 11); else animState.zoom = 0;
         animState.breath += dt * 2.5;
         updateFloatTexts(dt);
         if (combatFx && combatFx.active) updateCombatFx(animState.hitStop > 0 ? 0 : dt);
         updateParticles(dt);
 
         render();
-        ctx.drawImage(offscreen, 0, 0);
+        // Cámara: golpe de zoom alrededor del impacto manteniendo el píxel art nítido
+        const zoomNow = (!reduceMotion && animState.zoom > 0.004 && state && state.screen === 'Combat') ? 1 + animState.zoom : 1;
+        if (zoomNow > 1.004) {
+            const fw = W / zoomNow, fh = H / zoomNow;
+            let fx0 = animState.zoomX - fw / 2, fy0 = animState.zoomY - fh / 2;
+            fx0 = Math.max(0, Math.min(W - fw, fx0));
+            fy0 = Math.max(0, Math.min(H - fh, fy0));
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(offscreen, fx0, fy0, fw, fh, 0, 0, W, H);
+        } else {
+            ctx.drawImage(offscreen, 0, 0);
+        }
         renderClassPreviews();
         requestAnimationFrame(loop);
     }
@@ -1627,17 +1639,16 @@
             offCtx.ellipse(hx, 334, 54 + strike * 6, 11 + strike, 0, 0, Math.PI * 2);
             offCtx.stroke();
 
-            // Héroe: respiración, embestida y deformación al atacar
-            offCtx.save();
-            offCtx.translate(lunge, 0);
-            if (strike > 0.08) {
-                let st = 1 + strike * 0.05;
-                offCtx.translate(hx, 244);
-                offCtx.scale(st, 2 - st);
-                offCtx.translate(-hx, -244);
-            }
-            drawSprite(heroes[i], hx - 62, baseY + bob - strike * 5, 124, 124);
-            offCtx.restore();
+            // Héroe: respiración, inclinación y estirón al atacar (bandas de píxel animadas)
+            const selPose = {
+                rot: -0.05 * strike + Math.sin(animTime * 1.4 + i) * 0.018,
+                sx: 1 + 0.06 * strike, sy: 1 - 0.06 * strike,
+                lean: 10 * strike + Math.sin(animTime * 1.1 + i) * 1.5,
+                bend: -4 * strike + Math.sin(animTime * 1.7 + i) * 1.6,
+                step: 4 * strike, wave: animTime * 5 + i, waveAmp: 1.5,
+                dx: 0, dy: 0, alpha: 1
+            };
+            drawSpriteFlex(heroes[i], hx + lunge, baseY + 100 + bob - strike * 6, 0, -38, 124, 124, selPose);
 
             // Ataque distintivo por clase (1.6.0): tajo, orbe arcano o tajo gemelo
             let ci = i % 3;
@@ -1828,20 +1839,20 @@
                 }
             }
 
-            // Héroe
+            // Héroe: miniatura animada por bandas (respiración, ataque y vaivén)
             if (heroes && heroes[p.index % heroes.length]) {
-                let tmp = getSpriteCanvas(heroes[p.index % heroes.length]);
-                if (tmp) {
-                    let drawSize = size * (96 / 144);
-                    let lunge = strike * (p.index % 3 === 0 ? 11 : (p.index % 3 === 1 ? 0 : 17));
-                    c.save();
-                    c.translate(size * 0.5 + lunge, size * 0.52);
-                    let st = 1 + strike * 0.06;
-                    c.scale(st, 2 - st);
-                    c.imageSmoothingEnabled = false;
-                    c.drawImage(tmp, -drawSize / 2, -drawSize / 2 - 2 + bob - strike * 4, drawSize, drawSize);
-                    c.restore();
-                }
+                let drawSize = size * (96 / 144);
+                let lunge = strike * (p.index % 3 === 0 ? 11 : (p.index % 3 === 1 ? 0 : 17));
+                const pvPose = {
+                    rot: -0.06 * strike + Math.sin(animTime * 1.5 + p.index) * 0.02,
+                    sx: 1 + 0.07 * strike, sy: 1 - 0.07 * strike,
+                    lean: 9 * strike + Math.sin(animTime * 1.2 + p.index) * 1.8,
+                    bend: -3 * strike + Math.sin(animTime * 1.8 + p.index) * 1.8,
+                    step: 4 * strike, wave: animTime * 5.5 + p.index, waveAmp: 1.6,
+                    dx: 0, dy: 0, alpha: 1
+                };
+                const pcx = size * 0.5 + lunge, pcy = size * 0.52 - 2 + bob - strike * 4;
+                drawSpriteFlexOn(c, heroes[p.index % heroes.length], pcx, pcy + drawSize * 0.32, 0, -drawSize * 0.32, drawSize, drawSize, pvPose);
             }
         }
     }
@@ -1861,7 +1872,8 @@
             offCtx.beginPath();
             offCtx.ellipse(120, 212, 56, 13, 0, 0, Math.PI * 2);
             offCtx.fill();
-            drawSprite(state.playerSprite, 60, 90 + breath, 120, 120);
+            const idleMain = idlePose(0.4);
+            drawSpriteFlex(state.playerSprite, 120, 190 + breath, 0, -40, 120, 120, idleMain);
         }
         // Aro de habilidad lista
         if ((state.skillUses || 0) > 0) {
@@ -1929,9 +1941,10 @@
     // ═══════════════════════════════════════════════════════════════════════════════
     //  COMBAT
     // ═══════════════════════════════════════════════════════════════════════════════
-    // ═══════════════════════════════════════════════════════════════════════════════
-    //  COMBAT FX 1.6.0 — coreografía por clase y acción, hit-stop y números flotantes
-    // ═══════════════════════════════════════════════════════════════════════════════
+    // ═════════════════════════════════════════════════════════════════════════════════
+    //  COMBAT FX 1.7.0 — pixel art animado, coreografía por clase y cámara de impacto
+    // ════════════════════════════════════════════════════════════════════════════════
+    // ── Constantes y paletas de combate ───────────────────────────────────────
     const COMBAT_LAYOUT = { px: 120, py: 80, ex: 580, ey: 80 };
     const CLASS_FX = {
         warrior: { main: [214, 122, 78], light: [255, 224, 170], glow: [255, 120, 60] },
@@ -1953,14 +1966,17 @@
     function easeInOut(t) { t = clamp01(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
     function easeOutBack(t) { t = clamp01(t); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
     function phase(t, start, dur) { return dur <= 0 ? (t >= start ? 1 : 0) : clamp01((t - start) / dur); }
+    // Ruido determinista para rayos, líneas de velocidad y chispas
+    function fract(x) { return x - Math.floor(x); }
+    function prand(seed, i) { return fract(Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453); }
 
     // ── Números flotantes (daño, crítico, curación, estados) ──────────────────
     function addFloatText(x, y, text, color, size, crit) {
-        const life = crit ? 1.18 : 0.95;
+        const life = crit ? 1.22 : 0.98;
         floatTexts.push({
             x: x, y: y, text: String(text), color: color || [255, 255, 255],
             size: size || 15, crit: !!crit, life: life, max: life,
-            vx: (Math.random() - 0.5) * 18, vy: crit ? -62 : -44, scale: crit ? 1.6 : 1.0
+            vx: (Math.random() - 0.5) * 18, vy: crit ? -74 : -50, scale: crit ? 1.9 : 1.15
         });
         if (floatTexts.length > 24) floatTexts.shift();
     }
@@ -1972,7 +1988,7 @@
             if (f.life <= 0) { floatTexts.splice(i, 1); continue; }
             f.x += f.vx * dt;
             f.y += f.vy * dt;
-            f.vy += 70 * dt;
+            f.vy += 80 * dt;
             f.scale += (1 - f.scale) * Math.min(1, dt * 9);
         }
     }
@@ -1987,18 +2003,19 @@
             const age = 1 - k;
             const alpha = k > 0.3 ? 1 : k / 0.3;
             let sc = f.scale;
-            if (f.crit && age < 0.22) sc = f.scale * (1 + (1 - age / 0.22) * 0.55);
+            if (f.crit && age < 0.24) sc = f.scale * (1 + (1 - age / 0.24) * 0.6);
             const size = Math.max(8, Math.round(f.size * sc));
             const x = Math.round(f.x), y = Math.round(f.y);
             offCtx.font = 'bold ' + size + 'px monospace';
             offCtx.globalAlpha = alpha;
-            offCtx.fillStyle = 'rgba(0,0,0,0.85)';
+            offCtx.fillStyle = 'rgba(0,0,0,0.9)';
             offCtx.fillText(f.text, x + 2, y + 2);
+            offCtx.fillText(f.text, x - 2, y + 2);
             offCtx.fillStyle = rgb(f.color[0], f.color[1], f.color[2]);
             offCtx.fillText(f.text, x, y);
             if (f.crit) {
-                offCtx.fillStyle = rgb(255, 255, 255, 0.55 * alpha);
-                offCtx.fillText(f.text, x - 1, y - 1);
+                offCtx.fillStyle = rgb(255, 255, 255, 0.6 * alpha);
+                offCtx.fillText(f.text, x - 1, y - 2);
             }
         }
         offCtx.restore();
@@ -2012,41 +2029,44 @@
         const enemyDead = !!(s.enemyHpBar && s.enemyHpBar.current <= 0);
         const enemyStunned = !!A.enemyStunned;
         const enemyDodged = !!A.enemyDodged;
-        let hitAt, pDur;
-        if (action === 'defend') { hitAt = -1; pDur = 0.24; }
+        let hitAt, pDur, castAt = 0;
+        if (action === 'defend') { hitAt = -1; pDur = 0.30; }
         else if (cls === 'mage') {
-            if (action === 'skill') { hitAt = 0.86; pDur = 1.18; }
-            else if (action === 'heavy') { hitAt = 0.60; pDur = 0.92; }
-            else { hitAt = 0.46; pDur = 0.70; }
+            if (action === 'skill') { castAt = 0.66; hitAt = 0.94; pDur = 1.36; }
+            else if (action === 'heavy') { castAt = 0.40; hitAt = 0.74; pDur = 1.10; }
+            else { castAt = 0.42; hitAt = 0.50; pDur = 0.86; }
         } else if (cls === 'rogue') {
-            if (action === 'skill') { hitAt = 0.28; pDur = 0.78; }
-            else if (action === 'heavy') { hitAt = 0.20; pDur = 0.58; }
-            else { hitAt = 0.15; pDur = 0.48; }
+            if (action === 'skill') { hitAt = 0.36; pDur = 1.04; }
+            else if (action === 'heavy') { hitAt = 0.26; pDur = 0.78; }
+            else { hitAt = 0.17; pDur = 0.52; }
         } else {
-            if (action === 'skill') { hitAt = 0.24; pDur = 0.80; }
-            else if (action === 'heavy') { hitAt = 0.40; pDur = 0.68; }
-            else { hitAt = 0.20; pDur = 0.52; }
+            if (action === 'skill') { hitAt = 0.30; pDur = 1.08; }
+            else if (action === 'heavy') { hitAt = 0.46; pDur = 0.92; }
+            else { hitAt = 0.26; pDur = 0.64; }
         }
         const eBehavior = String(A.enemyBehavior || 'Normal');
         let eType = 'lunge';
         if (A.bossUnleashing) eType = 'breath';
         else if (eBehavior.toLowerCase().indexOf('venom') === 0) eType = 'venom';
         else if (A.enemyEnraged) eType = 'heavy';
-        const eDur = eType === 'breath' ? 1.02 : (eType === 'heavy' ? 0.72 : 0.58);
-        const eHit = eType === 'breath' ? 0.52 : (eType === 'heavy' ? 0.40 : 0.28);
-        const enemyStart = action === 'defend' ? 0.34 : pDur + 0.08;
+        let eDur = 0.68, eHit = 0.32;
+        if (eType === 'breath') { eDur = 1.16; eHit = 0.58; }
+        else if (eType === 'heavy') { eDur = 0.84; eHit = 0.44; }
+        else if (eType === 'venom') { eDur = 0.76; eHit = 0.38; }
+        const enemyStart = action === 'defend' ? 0.40 : pDur + 0.10;
         const enemyActs = !enemyDead && !enemyStunned;
         const hitPlayerAt = enemyActs ? enemyStart + eHit : -1;
         let dur;
-        if (enemyActs) dur = enemyStart + eDur + 0.10;
-        else if (enemyDead) dur = Math.max(hitAt, pDur) + 0.86;
-        else dur = Math.max(hitAt, pDur) + 0.70;
-        if (action === 'defend' && !enemyActs) dur = 0.9;
+        if (enemyActs) dur = enemyStart + eDur + 0.14;
+        else if (enemyDead) dur = Math.max(hitAt, pDur) + 1.02;
+        else dur = Math.max(hitAt, pDur) + 0.88;
+        if (action === 'defend' && !enemyActs) dur = 1.02;
 
         combatFx = {
             active: true, done: false, t: 0, dur: dur, acc: 0,
             cls: cls, pal: CLASS_FX[cls], action: action, crit: !!A.isCritical,
             skillName: A.skillName || s.skillName || '',
+            castAt: castAt,
             eType: enemyActs ? eType : 'none',
             eBehavior: eBehavior,
             hitAt: hitAt, pDur: pDur,
@@ -2065,47 +2085,56 @@
         };
         floatTexts.length = 0;
         animState.hit = 0; animState.hitPlayer = 0; animState.atk = 0; animState.crit = 0; animState.hitStop = 0;
+        animState.zoom = 0; animState.zoomX = W / 2; animState.zoomY = H / 2;
+    }
+
+    function cameraPunch(amount, x, y) {
+        if (reduceMotion) return;
+        animState.zoom = Math.max(animState.zoom, amount);
+        animState.zoomX = x;
+        animState.zoomY = y;
     }
 
     function onPlayerStrike(fx) {
         const pal = fx.pal;
         const flags = fx.flags;
-        const eCx = COMBAT_LAYOUT.ex, eCy = 126;
+        const eCx = COMBAT_LAYOUT.ex, eCy = 128;
         if (flags.enemyDodged) {
             playSfx('miss');
-            addFloatText(eCx + 8, eCy - 48, L('¡ESQUIVADO!', 'DODGED!'), [196, 212, 236], 14, false);
-            spawnParticles(eCx + 10, eCy + 10, reduceMotion ? 4 : 8, [[170, 186, 210], [210, 222, 238]], 70, 0.4, 40);
+            addFloatText(eCx + 8, eCy - 52, L('¡ESQUIVADO!', 'DODGED!'), [196, 212, 236], 15, false);
+            spawnParticles(eCx + 20, eCy + 12, reduceMotion ? 4 : 10, [[170, 186, 210], [210, 222, 238]], 80, 0.42, 40);
             return;
         }
         const crit = fx.crit;
         const dmg = fx.damageToEnemy;
         const heavy = fx.action === 'heavy' || fx.action === 'skill';
         if (!reduceMotion) {
-            animState.hitStop = crit ? 0.105 : (heavy ? 0.075 : 0.055);
-            animState.shakeX = crit ? 12 : (heavy ? 9 : 6);
-            animState.shakeY = crit ? 7 : (heavy ? 5 : 4);
-            animState.flash = crit ? 0.5 : 0.3;
-            animState.flashTint = crit ? [255, 220, 120] : [255, 255, 255];
+            animState.hitStop = crit ? 0.13 : (heavy ? 0.095 : 0.07);
+            animState.shakeX = crit ? 16 : (heavy ? 12 : 8);
+            animState.shakeY = crit ? 10 : (heavy ? 7 : 5);
+            animState.flash = crit ? 0.62 : 0.4;
+            animState.flashTint = crit ? [255, 224, 130] : [255, 255, 255];
+            cameraPunch(crit ? 0.12 : (heavy ? 0.095 : 0.068), eCx + 6, 150);
         }
-        animState.hit = 0.42;
+        animState.hit = 0.46;
         animState.crit = crit ? 0.6 : 0;
         playSfx(crit ? 'critical' : 'hit');
         const cols = crit
             ? [[255, 230, 110], [255, 170, 50], [255, 255, 230], [pal.main[0], pal.main[1], pal.main[2]]]
             : [pal.light, pal.main, [255, 255, 255], [255, 220, 170]];
-        spawnParticles(eCx + 6, eCy, reduceMotion ? 8 : (crit ? 46 : (heavy ? 30 : 20)), cols, crit ? 300 : (heavy ? 240 : 190), crit ? 0.85 : 0.6, 320);
+        spawnParticles(eCx + 6, eCy, reduceMotion ? 8 : (crit ? 54 : (heavy ? 38 : 26)), cols, crit ? 330 : (heavy ? 270 : 220), crit ? 0.9 : 0.66, 330);
         if (flags.ignoredShield) {
-            spawnParticles(eCx - 14, eCy, reduceMotion ? 6 : 20, [[180, 235, 255], [240, 250, 255], [120, 190, 240]], 170, 0.55, 180);
+            spawnParticles(eCx - 14, eCy, reduceMotion ? 6 : 24, [[180, 235, 255], [240, 250, 255], [120, 190, 240]], 190, 0.6, 180);
         }
         const nudge = (Math.random() - 0.5) * 24;
         if (dmg > 0) {
-            addFloatText(eCx + nudge, eCy - 42, String(dmg), crit ? [255, 226, 110] : [255, 248, 230], crit ? 23 : (heavy ? 19 : 17), crit);
-            if (crit) addFloatText(eCx + nudge - 4, eCy - 66, L('¡CRÍTICO!', 'CRITICAL!'), [255, 210, 90], 13, false);
+            addFloatText(eCx + nudge, eCy - 44, String(dmg), crit ? [255, 226, 110] : [255, 248, 230], crit ? 24 : (heavy ? 20 : 18), crit);
+            if (crit) addFloatText(eCx + nudge - 4, eCy - 70, L('¡CRÍTICO!', 'CRITICAL!'), [255, 210, 90], 14, false);
         } else {
-            addFloatText(eCx + nudge, eCy - 42, '0', [200, 212, 226], 14, false);
+            addFloatText(eCx + nudge, eCy - 44, '0', [200, 212, 226], 15, false);
         }
         if (flags.shieldActive && !flags.ignoredShield && dmg > 0) {
-            addFloatText(eCx + nudge, eCy - 22, L('Escudo', 'Shield'), [150, 220, 255], 11, false);
+            addFloatText(eCx + nudge, eCy - 22, L('Escudo', 'Shield'), [150, 220, 255], 12, false);
         }
     }
 
@@ -2114,28 +2143,30 @@
         const flags = fx.flags;
         if (flags.playerDodged) {
             playSfx('miss');
-            addFloatText(pCx, pCy - 44, L('¡ESQUIVADO!', 'DODGED!'), [190, 232, 255], 14, false);
-            spawnParticles(pCx + 4, 206, reduceMotion ? 4 : 10, [[170, 196, 220], [220, 236, 250]], 80, 0.45, 60);
+            addFloatText(pCx, pCy - 46, L('¡ESQUIVADO!', 'DODGED!'), [190, 232, 255], 15, false);
+            spawnParticles(pCx + 4, 206, reduceMotion ? 4 : 12, [[170, 196, 220], [220, 236, 250]], 90, 0.48, 60);
             return;
         }
         if (flags.defending) {
             playSfx('hit');
-            animState.hitPlayer = 0.28;
+            animState.hitPlayer = 0.3;
             if (!reduceMotion) {
-                animState.shakeX = 5; animState.shakeY = 3;
-                animState.flash = 0.2; animState.flashTint = [140, 200, 255];
+                animState.shakeX = 7; animState.shakeY = 4;
+                animState.flash = 0.24; animState.flashTint = [140, 200, 255];
+                cameraPunch(0.045, pCx + 10, 150);
             }
-            spawnParticles(pCx + 22, pCy, reduceMotion ? 6 : 18, [[150, 220, 255], [220, 245, 255], [90, 160, 240]], 140, 0.5, 120);
+            spawnParticles(pCx + 22, pCy, reduceMotion ? 6 : 24, [[150, 220, 255], [220, 245, 255], [90, 160, 240]], 170, 0.55, 120);
             const dmg = fx.damageToPlayer;
-            addFloatText(pCx, pCy - 50, dmg > 0 ? ('-' + dmg) : L('BLOQUEADO', 'BLOCKED'), [150, 214, 255], 16, false);
+            addFloatText(pCx, pCy - 52, dmg > 0 ? ('-' + dmg) : L('BLOQUEADO', 'BLOCKED'), [150, 214, 255], 17, false);
             return;
         }
         playSfx('hit');
-        animState.hitPlayer = 0.45;
+        animState.hitPlayer = 0.48;
         if (!reduceMotion) {
-            animState.hitStop = 0.055;
-            animState.shakeX = 10; animState.shakeY = 6;
-            animState.flash = 0.36; animState.flashTint = [255, 80, 60];
+            animState.hitStop = 0.07;
+            animState.shakeX = 14; animState.shakeY = 8;
+            animState.flash = 0.44; animState.flashTint = [255, 80, 60];
+            cameraPunch(fx.eType === 'breath' ? 0.095 : 0.07, pCx + 8, 150);
         }
         const dmg = fx.damageToPlayer;
         const cols = fx.eType === 'venom'
@@ -2143,8 +2174,8 @@
             : (fx.eType === 'breath'
                 ? [[255, 190, 70], [255, 90, 30], [255, 240, 160]]
                 : [[255, 110, 90], [255, 190, 150], [255, 240, 220]]);
-        spawnParticles(pCx, pCy, reduceMotion ? 8 : (fx.eType === 'breath' ? 34 : 22), cols, 210, 0.6, 300);
-        if (dmg > 0) addFloatText(pCx, pCy - 46, '-' + dmg, [255, 120, 110], fx.eType === 'breath' ? 21 : 17, false);
+        spawnParticles(pCx, pCy, reduceMotion ? 8 : (fx.eType === 'breath' ? 46 : 28), cols, 230, 0.66, 310);
+        if (dmg > 0) addFloatText(pCx, pCy - 48, '-' + dmg, [255, 120, 110], fx.eType === 'breath' ? 22 : 18, false);
     }
 
     function updateCombatFx(dt) {
@@ -2154,7 +2185,7 @@
         const t = fx.t;
         const EV = fx.ev;
         const px = COMBAT_LAYOUT.px, ex = COMBAT_LAYOUT.ex;
-        const eCx = ex, eCy = 126;
+        const eCx = ex, eCy = 128;
 
         if (!EV.start && t > 0.01) {
             EV.start = true;
@@ -2165,15 +2196,15 @@
         // Chispas de carga mientras prepara el golpe
         if (fx.hitAt > 0 && t < fx.hitAt - 0.04) {
             fx.acc += dt;
-            const every = fx.action === 'skill' ? 0.05 : 0.06;
+            const every = fx.cls === 'mage' ? 0.045 : (fx.action === 'skill' ? 0.05 : 0.06);
             if (fx.acc >= every) {
                 fx.acc = 0;
                 if (fx.cls === 'mage') {
-                    spawnParticles(px + 46, 124, reduceMotion ? 1 : 2, [fx.pal.light, fx.pal.main, [255, 255, 255]], 46, 0.38, -40);
+                    spawnParticles(px + 52, 122, reduceMotion ? 1 : 3, [fx.pal.light, fx.pal.main, [255, 255, 255]], 52, 0.42, -60);
                 } else if (fx.cls === 'warrior') {
-                    spawnParticles(px + 8, 212, reduceMotion ? 1 : 2, [[170, 150, 128], [120, 104, 90]], 34, 0.34, -20);
+                    spawnParticles(px + 18, 214, reduceMotion ? 1 : 3, [[180, 160, 134], [120, 104, 90], [255, 200, 130]], 42, 0.36, -30);
                 } else {
-                    spawnParticles(px + 6, 200, 1, [fx.pal.light, fx.pal.main], 30, 0.3, 10);
+                    spawnParticles(px + 16, 206, 1, [fx.pal.light, fx.pal.main], 36, 0.32, 10);
                 }
             }
         }
@@ -2193,40 +2224,64 @@
         }
         // Ráfagas del haz arcano (Mago, habilidad)
         if (fx.cls === 'mage' && fx.action === 'skill') {
-            for (let i = 0; i < 4; i++) {
-                const tick = 0.62 + i * 0.06;
+            for (let i = 0; i < 6; i++) {
+                const tick = 0.72 + i * 0.055;
                 if (!EV['tick' + i] && t >= tick) {
                     EV['tick' + i] = true;
-                    spawnParticles(eCx - 14 + Math.random() * 26, eCy - 10 + Math.random() * 26, reduceMotion ? 4 : 12, [[206, 224, 255], [120, 160, 255], [255, 255, 255]], 190, 0.5, 90);
+                    spawnParticles(eCx - 16 + Math.random() * 30, eCy - 12 + Math.random() * 30, reduceMotion ? 4 : 14, [[206, 224, 255], [120, 160, 255], [255, 255, 255]], 210, 0.52, 80);
                     if (!reduceMotion) {
-                        animState.shakeX = Math.max(animState.shakeX, 4);
-                        animState.flash = Math.max(animState.flash, 0.18);
+                        animState.shakeX = Math.max(animState.shakeX, 5);
+                        animState.flash = Math.max(animState.flash, 0.16);
                         animState.flashTint = [150, 190, 255];
                     }
                 }
             }
         }
+        // Polvo de la carrera/salto del guerrero
+        if (fx.cls === 'warrior' && fx.hitAt > 0 && !EV.dashDust && t >= 0.13) {
+            EV.dashDust = true;
+            spawnParticles(px + 12, 214, reduceMotion ? 6 : 18, [[180, 160, 134], [130, 114, 98], [214, 198, 174]], 130, 0.52, 190);
+        }
+        if (fx.cls === 'warrior' && fx.action === 'heavy' && !EV.jumpDust && t >= 0.16) {
+            EV.jumpDust = true;
+            spawnParticles(px + 8, 214, reduceMotion ? 8 : 24, [[180, 160, 134], [130, 114, 98], [214, 198, 174]], 170, 0.55, 140);
+        }
+        if (fx.cls === 'warrior' && fx.action === 'heavy' && !EV.landDust && fx.hitAt > 0 && t >= fx.hitAt) {
+            EV.landDust = true;
+            spawnParticles(px + 336, 214, reduceMotion ? 10 : 34, [[190, 170, 144], [136, 118, 100], [230, 208, 170]], 230, 0.6, 210);
+        }
+        // Humo del pícaro al desvanecerse
+        if (fx.cls === 'rogue' && fx.hitAt > 0 && !EV.smokeA && t >= 0.02) {
+            EV.smokeA = true;
+            spawnParticles(px + 10, 204, reduceMotion ? 6 : 22, [[120, 132, 124], [168, 188, 172], [80, 96, 86]], 100, 0.56, -40);
+        }
+        if (fx.cls === 'rogue' && fx.action === 'attack' && !EV.dashDust && t >= 0.05) {
+            EV.dashDust = true;
+            spawnParticles(px + 14, 212, reduceMotion ? 4 : 12, [[120, 132, 124], [168, 188, 172]], 90, 0.42, 60);
+        }
+        if (fx.cls === 'rogue' && (fx.action === 'heavy' || fx.action === 'skill') && !EV.smokeB && fx.hitAt > 0 && t >= fx.hitAt - 0.06) {
+            EV.smokeB = true;
+            spawnParticles(fx.action === 'skill' ? ex + 92 : ex + 30, 156, reduceMotion ? 6 : 20, [[120, 132, 124], [168, 188, 172], [90, 230, 130]], 110, 0.56, -40);
+        }
+        if (fx.cls === 'rogue' && (fx.action === 'heavy' || fx.action === 'skill') && !EV.smokeC && t >= fx.hitAt + 0.26) {
+            EV.smokeC = true;
+            spawnParticles(ex + 30, 190, reduceMotion ? 5 : 14, [[120, 132, 124], [168, 188, 172]], 90, 0.5, -30);
+        }
         // Aliento del jefe: ascuas continuas
-        if (fx.eType === 'breath' && t >= fx.enemyStart + 0.20 && t <= fx.enemyStart + 0.78) {
+        if (fx.eType === 'breath' && fx.enemyStart >= 0 && t >= fx.enemyStart + 0.22 && t <= fx.enemyStart + 0.90) {
+            fx.acc += dt;
+            if (fx.acc >= 0.045) {
+                fx.acc = 0;
+                spawnParticles(300 + Math.random() * 200, 128 + Math.random() * 44, reduceMotion ? 2 : 5, [[255, 190, 70], [255, 90, 30], [255, 240, 160]], 90, 0.55, -70);
+            }
+        }
+        // Ceniza de la muerte del enemigo
+        if (fx.flags.enemyDead && fx.hitAt >= 0 && t >= fx.hitAt + 0.10 && t <= fx.hitAt + 0.80) {
             fx.acc += dt;
             if (fx.acc >= 0.05) {
                 fx.acc = 0;
-                spawnParticles(300 + Math.random() * 200, 130 + Math.random() * 40, reduceMotion ? 2 : 4, [[255, 190, 70], [255, 90, 30], [255, 240, 160]], 70, 0.5, -60);
+                spawnParticles(ex - 20 + Math.random() * 44, 110 + Math.random() * 70, reduceMotion ? 2 : 4, [[255, 190, 110], [255, 240, 200], [150, 110, 80]], 50, 0.55, -90);
             }
-        }
-        // Polvo de la embestida / salto del guerrero
-        if (fx.cls === 'warrior' && fx.hitAt > 0 && !EV.dashDust && t >= (fx.action === 'heavy' ? 0.10 : 0.08)) {
-            EV.dashDust = true;
-            spawnParticles(px + 10, 212, reduceMotion ? 6 : 14, [[170, 150, 128], [130, 114, 98], [210, 194, 170]], 110, 0.5, 180);
-        }
-        // Humo del pícaro al desvanecerse
-        if (fx.cls === 'rogue' && !EV.smokeA && t >= 0.03 && t < 0.13) {
-            EV.smokeA = true;
-            spawnParticles(px + 10, 196, reduceMotion ? 6 : 16, [[120, 132, 124], [168, 188, 172], [80, 96, 86]], 80, 0.55, -30);
-        }
-        if (fx.cls === 'rogue' && (fx.action === 'heavy' || fx.action === 'skill') && !EV.smokeB && t >= fx.hitAt - 0.06) {
-            EV.smokeB = true;
-            spawnParticles(fx.action === 'skill' ? ex + 84 : ex + 20, 150, reduceMotion ? 6 : 14, [[120, 132, 124], [168, 188, 172], [90, 230, 130]], 90, 0.55, -30);
         }
         if (t >= fx.dur) {
             fx.t = fx.dur;
@@ -2234,720 +2289,960 @@
             fx.done = true;
         }
     }
+    // ── Helpers de dibujo (pixel art escalonado) ──────────────────────────────
+    function drawStarSpark(cx, cy, size, col, alpha, rot) {
+        if (alpha <= 0 || size <= 0) return;
+        const s = Math.max(1, Math.round(size / 4));
+        offCtx.save();
+        offCtx.translate(Math.round(cx), Math.round(cy));
+        if (rot) offCtx.rotate(rot);
+        offCtx.fillStyle = rgb(col[0], col[1], col[2], alpha);
+        offCtx.fillRect(-s * 0.65, -s * 2.4, s * 1.3, s * 4.8);
+        offCtx.fillRect(-s * 2.4, -s * 0.65, s * 4.8, s * 1.3);
+        offCtx.fillStyle = rgb(255, 255, 255, alpha * 0.9);
+        offCtx.fillRect(-s * 0.35, -s * 1.4, s * 0.7, s * 2.8);
+        offCtx.fillRect(-s * 1.4, -s * 0.35, s * 2.8, s * 0.7);
+        offCtx.restore();
+    }
 
-    // ── Helpers de dibujo ─────────────────────────────────────────────────────
     function drawStreak(x0, y0, x1, y1, w, col, alpha) {
         if (alpha <= 0) return;
         offCtx.save();
         offCtx.lineCap = 'round';
-        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.35 * alpha);
-        offCtx.lineWidth = w * 2.2;
+        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.32 * alpha);
+        offCtx.lineWidth = w * 2.3;
         offCtx.beginPath(); offCtx.moveTo(x0, y0); offCtx.lineTo(x1, y1); offCtx.stroke();
-        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.75 * alpha);
+        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.85 * alpha);
         offCtx.lineWidth = w;
         offCtx.beginPath(); offCtx.moveTo(x0, y0); offCtx.lineTo(x1, y1); offCtx.stroke();
-        offCtx.strokeStyle = rgb(255, 255, 255, 0.9 * alpha);
-        offCtx.lineWidth = Math.max(1, w * 0.35);
+        offCtx.strokeStyle = rgb(255, 255, 255, 0.95 * alpha);
+        offCtx.lineWidth = Math.max(1, w * 0.4);
         offCtx.beginPath(); offCtx.moveTo(x0, y0); offCtx.lineTo(x1, y1); offCtx.stroke();
         offCtx.restore();
     }
 
+    // Tajo en media luna de bloques (estilo pixel art) que barre de a0 a a1
     function drawSlashArc(cx, cy, radius, a0, a1, width, t, col, alpha, pal) {
-        if (t <= 0 || t >= 1 || alpha <= 0 || width <= 0) return;
-        const head = a0 + (a1 - a0) * easeOut(t);
-        const tail = a0 + (a1 - a0) * Math.max(0, easeOut(t) - 0.78);
+        if (alpha <= 0 || t <= 0 || t >= 1.02) return;
+        const sweep = a1 - a0;
+        const prog = clamp01(easeOut(t));
+        if (prog <= 0.01) return;
+        const head = a0 + sweep * prog;
+        const tail = a0 + sweep * Math.max(0, prog - 0.92);
+        const steps = Math.max(8, Math.round(Math.abs(head - tail) / 0.11));
+        const glow = (pal && pal.glow) ? pal.glow : col;
         offCtx.save();
-        offCtx.lineCap = 'round';
-        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.28 * alpha);
-        offCtx.lineWidth = width * 2.3;
-        offCtx.beginPath();
-        offCtx.arc(cx, cy, radius, tail, head, false);
-        offCtx.stroke();
-        let grad = offCtx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
-        grad.addColorStop(0, rgb(255, 255, 255, 0));
-        grad.addColorStop(0.4, rgb(255, 250, 225, 0.85 * alpha));
-        grad.addColorStop(1, rgb(col[0], col[1], col[2], 0.95 * alpha));
-        offCtx.strokeStyle = grad;
-        offCtx.lineWidth = width;
-        offCtx.beginPath();
-        offCtx.arc(cx, cy, radius, tail, head, false);
-        offCtx.stroke();
-        offCtx.strokeStyle = rgb(255, 255, 255, 0.88 * alpha);
-        offCtx.lineWidth = Math.max(1.2, width * 0.3);
-        offCtx.beginPath();
-        offCtx.arc(cx, cy, radius - width * 0.18, tail + 0.03, head - 0.015, false);
-        offCtx.stroke();
-        for (let i = 0; i < 9; i++) {
-            const ang = lerp(tail, head, i / 8);
-            const rr = radius + (i % 2 === 0 ? width * 0.75 : -width * 0.55) + (i * 7 % 5);
-            const sx = cx + Math.cos(ang) * rr, sy = cy + Math.sin(ang) * rr;
-            const s = (i % 3 === 0) ? 3 : 2;
-            fillRect(Math.round(sx - s / 2), Math.round(sy - s / 2), s, s, 255, 244, 210, 0.85 * alpha);
+        for (let i = 0; i <= steps; i++) {
+            const u = i / steps;
+            const ang = tail + (head - tail) * u;
+            const sz = Math.max(1.5, width * 0.72 * (0.28 + 0.72 * u));
+            const rr = radius - width * 0.4 * (1 - u);
+            const bx = Math.round(cx + Math.cos(ang) * rr);
+            const by = Math.round(cy + Math.sin(ang) * rr);
+            const fade = alpha * (0.30 + 0.70 * u);
+            offCtx.fillStyle = rgb(glow[0], glow[1], glow[2], 0.46 * fade);
+            offCtx.fillRect(bx - sz * 1.55, by - sz * 1.55, sz * 3.1, sz * 3.1);
+            offCtx.fillStyle = rgb(col[0], col[1], col[2], 0.94 * fade);
+            offCtx.fillRect(bx - sz, by - sz, sz * 2, sz * 2);
+            if (u > 0.5) {
+                offCtx.fillStyle = rgb(255, 255, 255, 0.95 * fade * ((u - 0.5) / 0.5));
+                const cs = Math.max(1, sz * 0.45);
+                offCtx.fillRect(bx - cs, by - cs, cs * 2, cs * 2);
+            }
         }
+        const hx = cx + Math.cos(head) * radius, hy = cy + Math.sin(head) * radius;
+        if (t < 0.92) drawStarSpark(hx, hy, Math.max(8, width * 1.3), [255, 255, 255], alpha * (1 - t * 0.5), head);
         offCtx.restore();
     }
 
     function drawImpactBurst(cx, cy, k, pal, crit) {
         if (k <= 0 || k >= 1) return;
-        const e = easeOut(k);
-        const fade = 1 - k;
-        const n = crit ? 12 : 8;
-        const baseR = crit ? 64 : 42;
-        const len = baseR * (0.4 + e * 0.9);
-        const col = pal.main;
-        drawRadialGlow(cx, cy, (crit ? 78 : 50) * (0.6 + e * 0.5), col[0], col[1], col[2], 0.55 * fade);
-        drawRadialGlow(cx, cy, crit ? 34 : 22, 255, 255, 255, 0.85 * fade * fade);
+        const kn = clamp01(k);
+        const grow = easeOut(kn);
+        const fade = 1 - kn;
+        const col = crit ? [255, 224, 120] : (pal ? pal.light : [255, 240, 210]);
+        const glow = crit ? [255, 170, 50] : (pal ? pal.glow : [255, 160, 90]);
+        const cxr = Math.round(cx), cyr = Math.round(cy);
+        offCtx.save();
+        const r = 10 + grow * (crit ? 46 : 36);
+        drawRadialGlow(cxr, cyr, r * 1.35, glow[0], glow[1], glow[2], 0.55 * fade);
+        offCtx.fillStyle = rgb(255, 255, 255, 0.92 * fade);
+        offCtx.fillRect(Math.round(cxr - r * 0.32), Math.round(cyr - r * 0.32), Math.round(r * 0.64), Math.round(r * 0.64));
+        const n = crit ? 14 : 10;
         for (let i = 0; i < n; i++) {
-            const ang = (i / n) * Math.PI * 2 + (i % 2) * 0.18;
-            const inner = 6 + e * 10;
-            const outer = len * (0.72 + ((i * 37) % 10) / 22);
-            const w = crit ? 4.5 : 3;
-            const x1 = cx + Math.cos(ang) * inner, y1 = cy + Math.sin(ang) * inner;
-            const x2 = cx + Math.cos(ang) * outer, y2 = cy + Math.sin(ang) * outer;
-            const px = -Math.sin(ang) * w, py = Math.cos(ang) * w;
-            offCtx.beginPath();
-            offCtx.moveTo(x1 + px * 0.3, y1 + py * 0.3);
-            offCtx.lineTo(x2, y2);
-            offCtx.lineTo(x1 - px * 0.3, y1 - py * 0.3);
-            offCtx.closePath();
-            offCtx.fillStyle = rgb(255, 250, 220, 0.9 * fade);
-            offCtx.fill();
-            if (i % 2 === 0) fillRect(Math.round(x2) - 1, Math.round(y2) - 1, 3, 3, col[0], col[1], col[2], 0.85 * fade);
+            const a = (i / n) * Math.PI * 2 + 0.35;
+            const len = (crit ? 68 : 50) * grow * (i % 2 === 0 ? 1 : 0.62);
+            const segs = 4;
+            for (let s = 1; s <= segs; s++) {
+                const u = s / segs;
+                const rr = r * 0.35 + len * u;
+                const sz = Math.max(1, Math.round((crit ? 5 : 4) * (1 - u * 0.55)));
+                const sx = Math.round(cxr + Math.cos(a) * rr), sy = Math.round(cyr + Math.sin(a) * rr);
+                offCtx.fillStyle = rgb(col[0], col[1], col[2], 0.95 * fade);
+                offCtx.fillRect(sx - sz, sy - sz, sz * 2, sz * 2);
+                if (u < 0.72) {
+                    offCtx.fillStyle = rgb(255, 255, 255, 0.75 * fade);
+                    offCtx.fillRect(sx - sz * 0.4, sy - sz * 0.4, sz * 0.8, sz * 0.8);
+                }
+            }
         }
-        offCtx.strokeStyle = rgb(255, 245, 210, 0.8 * fade);
-        offCtx.lineWidth = crit ? 3 : 2;
-        offCtx.beginPath();
-        offCtx.arc(cx, cy, 10 + e * baseR, 0, Math.PI * 2);
-        offCtx.stroke();
+        drawShockRing(cxr, cyr, crit ? 84 : 66, crit ? 72 : 56, kn, col, 0.85);
+        if (crit) drawShockRing(cxr, cyr, 54, 48, clamp01(kn * 1.25), [255, 255, 255], 0.7);
+        offCtx.restore();
     }
 
     function drawShockRing(cx, cy, rx, ry, k, col, alpha) {
         if (k <= 0 || k >= 1 || alpha <= 0) return;
-        const e = easeOut(k);
-        const fade = (1 - k) * alpha;
+        const grow = easeOut(k);
+        const fade = Math.pow(1 - k, 1.25) * alpha;
+        const crx = rx * (0.25 + 0.9 * grow), cry = ry * (0.25 + 0.9 * grow);
+        const thick = Math.max(1.5, 6 * (1 - k));
         offCtx.save();
-        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.75 * fade);
-        offCtx.lineWidth = 4 * (1 - k) + 1;
-        offCtx.beginPath();
-        offCtx.ellipse(cx, cy, rx * (0.25 + e * 0.9), ry * (0.25 + e * 0.9), 0, 0, Math.PI * 2);
-        offCtx.stroke();
+        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.85 * fade);
+        offCtx.lineWidth = thick;
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, crx, cry, 0, 0, Math.PI * 2); offCtx.stroke();
         offCtx.strokeStyle = rgb(255, 255, 255, 0.55 * fade);
-        offCtx.lineWidth = 1.5;
-        offCtx.beginPath();
-        offCtx.ellipse(cx, cy, rx * (0.25 + e * 0.75), ry * (0.25 + e * 0.75), 0, 0, Math.PI * 2);
-        offCtx.stroke();
+        offCtx.lineWidth = Math.max(1, thick * 0.4);
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, crx, cry, 0, 0, Math.PI * 2); offCtx.stroke();
         offCtx.restore();
     }
 
     function drawMagicCircle(cx, cy, rx, k, pal, alpha, spin) {
         if (k <= 0 || alpha <= 0) return;
-        const e = easeOut(k);
-        const ry = rx * 0.34;
-        const col = pal.main, light = pal.light;
-        drawRadialGlow(cx, cy, rx * 1.2, pal.glow[0], pal.glow[1], pal.glow[2], 0.18 * alpha * e);
+        const grow = clamp01(k);
+        const rxr = rx * (0.5 + 0.5 * easeOut(grow)), ryr = rxr * 0.34;
+        const a = alpha * grow;
         offCtx.save();
-        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.85 * alpha * e);
-        offCtx.lineWidth = 2.5;
-        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * e, ry * e, 0, 0, Math.PI * 2); offCtx.stroke();
-        offCtx.strokeStyle = rgb(light[0], light[1], light[2], 0.7 * alpha * e);
-        offCtx.lineWidth = 1.5;
-        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * 0.72 * e, ry * 0.72 * e, 0, 0, Math.PI * 2); offCtx.stroke();
-        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * 0.42 * e, ry * 0.42 * e, 0, 0, Math.PI * 2); offCtx.stroke();
-        for (let i = 0; i < 10; i++) {
-            const ang = spin + i * (Math.PI * 2 / 10);
-            const gx = cx + Math.cos(ang) * rx * 0.86 * e;
-            const gy = cy + Math.sin(ang) * ry * 0.86 * e;
-            const s = (i % 2 === 0) ? 3 : 2;
-            fillRect(Math.round(gx - s / 2), Math.round(gy - s / 2), s, s, light[0], light[1], 255, 0.85 * alpha * e);
+        offCtx.fillStyle = rgb(pal.glow[0], pal.glow[1], pal.glow[2], 0.16 * a);
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, rxr, ryr, 0, 0, Math.PI * 2); offCtx.fill();
+        for (let ringI = 0; ringI < 3; ringI++) {
+            const scale = ringI === 0 ? 1 : (ringI === 1 ? 0.72 : 0.42);
+            const thick = ringI === 0 ? 2.4 : (ringI === 1 ? 1.8 : 1.4);
+            const segs = 44, rxx = rxr * scale, ryy = ryr * scale;
+            const col = ringI === 1 ? pal.main : pal.light;
+            for (let i = 0; i < segs; i++) {
+                const ang = (i / segs) * Math.PI * 2;
+                const px = Math.round(cx + Math.cos(ang) * rxx), py = Math.round(cy + Math.sin(ang) * ryy);
+                offCtx.fillStyle = rgb(col[0], col[1], col[2], (ringI === 2 ? 0.6 : 0.9) * a);
+                offCtx.fillRect(px - thick, py - thick, thick * 2, thick * 2);
+            }
         }
-        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.55 * alpha * e);
-        offCtx.lineWidth = 1;
-        offCtx.beginPath();
-        for (let i = 0; i < 5; i++) {
-            const a1 = spin * 0.7 + i * 2.513;
-            const a2 = spin * 0.7 + ((i + 2) % 5) * 2.513;
-            offCtx.moveTo(cx + Math.cos(a1) * rx * 0.42 * e, cy + Math.sin(a1) * ry * 0.42 * e);
-            offCtx.lineTo(cx + Math.cos(a2) * rx * 0.42 * e, cy + Math.sin(a2) * ry * 0.42 * e);
+        for (let i = 0; i < 8; i++) {
+            const ang = spin + i * (Math.PI * 2 / 8);
+            const px = Math.round(cx + Math.cos(ang) * rxr * 0.86), py = Math.round(cy + Math.sin(ang) * ryr * 0.86);
+            offCtx.fillStyle = rgb(255, 255, 255, 0.8 * a);
+            offCtx.fillRect(px - 2, py - 2, 4, 4);
+            offCtx.fillStyle = rgb(pal.light[0], pal.light[1], pal.light[2], 0.9 * a);
+            offCtx.fillRect(px - 3, py - 1, 6, 2);
         }
-        offCtx.stroke();
+        for (let s = 0; s < 2; s++) {
+            offCtx.beginPath();
+            for (let i = 0; i < 3; i++) {
+                const ang = -spin * 1.4 + s * Math.PI / 3 + i * (Math.PI * 2 / 3);
+                const px = cx + Math.cos(ang) * rxr * 0.66, py = cy + Math.sin(ang) * ryr * 0.66;
+                if (i === 0) offCtx.moveTo(px, py); else offCtx.lineTo(px, py);
+            }
+            offCtx.closePath();
+            offCtx.strokeStyle = rgb(255, 255, 255, 0.35 * a);
+            offCtx.lineWidth = 1.2;
+            offCtx.stroke();
+        }
         offCtx.restore();
     }
 
     function drawOrb(cx, cy, r, pal, alpha, time) {
         if (r <= 0 || alpha <= 0) return;
-        drawRadialGlow(cx, cy, r * 2.5, pal.glow[0], pal.glow[1], pal.glow[2], 0.42 * alpha);
+        drawRadialGlow(cx, cy, r * 3.0, pal.glow[0], pal.glow[1], pal.glow[2], 0.55 * alpha);
         offCtx.save();
-        offCtx.globalAlpha = alpha;
-        offCtx.fillStyle = rgb(pal.main[0], pal.main[1], pal.main[2], 0.9);
+        offCtx.fillStyle = rgb(pal.main[0], pal.main[1], pal.main[2], 0.9 * alpha);
         offCtx.beginPath(); offCtx.arc(cx, cy, r, 0, Math.PI * 2); offCtx.fill();
-        offCtx.fillStyle = rgb(pal.light[0], pal.light[1], pal.light[2], 0.95);
-        offCtx.beginPath(); offCtx.arc(cx - r * 0.1, cy - r * 0.1, r * 0.66, 0, Math.PI * 2); offCtx.fill();
-        offCtx.fillStyle = 'rgba(255,255,255,0.95)';
-        offCtx.beginPath(); offCtx.arc(cx - r * 0.28, cy - r * 0.3, Math.max(1, r * 0.3), 0, Math.PI * 2); offCtx.fill();
+        offCtx.fillStyle = rgb(pal.light[0], pal.light[1], pal.light[2], 0.95 * alpha);
+        offCtx.beginPath(); offCtx.arc(cx - r * 0.18, cy - r * 0.18, r * 0.62, 0, Math.PI * 2); offCtx.fill();
+        offCtx.fillStyle = rgb(255, 255, 255, alpha);
+        offCtx.beginPath(); offCtx.arc(cx - r * 0.25, cy - r * 0.25, Math.max(1, r * 0.32), 0, Math.PI * 2); offCtx.fill();
+        const a = time * 7;
+        offCtx.fillStyle = rgb(255, 255, 255, 0.85 * alpha);
+        const sx = Math.round(cx + Math.cos(a) * r * 1.5), sy = Math.round(cy + Math.sin(a) * r * 1.5);
+        offCtx.fillRect(sx - 1.5, sy - 1.5, 3, 3);
         offCtx.restore();
-        for (let i = 0; i < 6; i++) {
-            const a = (time || 0) * 4 + i * 1.047;
-            const rr = r * (1.35 + (i % 2) * 0.25);
-            fillRect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr * 0.85), 2, 2, pal.light[0], pal.light[1], pal.light[2], 0.9 * alpha);
-        }
     }
 
     function drawBeam(x1, y1, x2, y2, width, pal, alpha) {
         if (alpha <= 0 || width <= 0) return;
         offCtx.save();
+        offCtx.lineCap = 'butt';
+        const pass = (w, col, al) => {
+            offCtx.strokeStyle = rgb(col[0], col[1], col[2], al * alpha);
+            offCtx.lineWidth = Math.max(1, w);
+            offCtx.beginPath(); offCtx.moveTo(x1, y1); offCtx.lineTo(x2, y2); offCtx.stroke();
+        };
+        pass(width * 3.2, pal.glow, 0.28);
+        pass(width * 1.9, pal.main, 0.85);
+        pass(width * 0.95, pal.light, 0.95);
+        pass(Math.max(1.5, width * 0.35), [255, 255, 255], 1);
+        offCtx.restore();
+    }
+
+    function drawLightning(x0, y0, x1, y1, width, col, alpha, seed, amp) {
+        if (alpha <= 0) return;
+        const segs = 9;
+        const dx = x1 - x0, dy = y1 - y0;
+        const len = Math.sqrt(dx * dx + dy * dy) || 1;
+        const nx = -dy / len, ny = dx / len;
+        offCtx.save();
         offCtx.lineCap = 'round';
-        offCtx.strokeStyle = rgb(pal.glow[0], pal.glow[1], pal.glow[2], 0.35 * alpha);
-        offCtx.lineWidth = width * 1.8;
-        offCtx.beginPath(); offCtx.moveTo(x1, y1); offCtx.lineTo(x2, y2); offCtx.stroke();
-        offCtx.strokeStyle = rgb(pal.main[0], pal.main[1], pal.main[2], 0.85 * alpha);
-        offCtx.lineWidth = width;
-        offCtx.beginPath(); offCtx.moveTo(x1, y1); offCtx.lineTo(x2, y2); offCtx.stroke();
+        offCtx.beginPath();
+        offCtx.moveTo(x0, y0);
+        for (let i = 1; i < segs; i++) {
+            const u = i / segs;
+            const j = (prand(seed, i) - 0.5) * 2 * amp * Math.sin(u * Math.PI);
+            offCtx.lineTo(x0 + dx * u + nx * j, y0 + dy * u + ny * j);
+        }
+        offCtx.lineTo(x1, y1);
+        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.55 * alpha);
+        offCtx.lineWidth = Math.max(1, width * 2.4);
+        offCtx.stroke();
         offCtx.strokeStyle = rgb(255, 255, 255, 0.95 * alpha);
-        offCtx.lineWidth = Math.max(1.5, width * 0.38);
-        offCtx.beginPath(); offCtx.moveTo(x1, y1); offCtx.lineTo(x2, y2); offCtx.stroke();
+        offCtx.lineWidth = Math.max(1, width * 0.7);
+        offCtx.stroke();
         offCtx.restore();
     }
 
     function drawCrack(cx, cy, k, col, alpha) {
         if (k <= 0 || alpha <= 0) return;
-        const e = easeOut(k);
-        const dirs = [-2.75, -2.2, -1.55, -0.85, -0.3, 0.35, 0.95, 1.45, 2.0, 2.6];
+        const grow = easeOut(clamp01(k));
         offCtx.save();
-        for (let i = 0; i < dirs.length; i++) {
-            const ang = dirs[i];
-            const maxLen = (58 + (i * 23) % 34) * e;
-            const dx = Math.cos(ang), dy = Math.sin(ang) * 0.42;
-            let pxx = cx, pyy = cy;
-            const segs = 4;
+        const branches = 9;
+        for (let b = 0; b < branches; b++) {
+            const a0 = (b / branches) * Math.PI * 2 + 0.2;
+            const segs = 7;
             for (let s = 1; s <= segs; s++) {
-                const f1 = s / segs;
-                const zig = ((i + s) % 2 === 0 ? 1 : -1) * (3 + s);
-                const nx = cx + dx * maxLen * f1 + (-dy) * zig * 0.6;
-                const ny = cy + dy * maxLen * f1 + dx * zig * 0.22;
-                offCtx.strokeStyle = rgb(12, 10, 16, 0.9 * alpha);
-                offCtx.lineWidth = Math.max(1, 4.2 - s * 0.75);
-                offCtx.beginPath(); offCtx.moveTo(pxx, pyy); offCtx.lineTo(nx, ny); offCtx.stroke();
-                offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.75 * alpha);
-                offCtx.lineWidth = 1.2;
-                offCtx.beginPath(); offCtx.moveTo(pxx, pyy); offCtx.lineTo(nx, ny); offCtx.stroke();
-                if (s === segs) fillRect(Math.round(nx) - 1, Math.round(ny) - 1, 3, 2, col[0], col[1], col[2], 0.85 * alpha);
-                pxx = nx; pyy = ny;
+                const u = (s / segs) * grow;
+                const dist = 96 * u;
+                const off = (prand(b, s) - 0.5) * 10 * u;
+                const px = Math.round(cx + Math.cos(a0) * dist - Math.sin(a0) * off);
+                const py = Math.round(cy + Math.sin(a0) * dist * 0.34 + Math.cos(a0) * off * 0.34);
+                const sz = Math.max(1, Math.round(4 * (1 - u * 0.6)));
+                offCtx.fillStyle = rgb(col[0], col[1], col[2], 0.9 * alpha);
+                offCtx.fillRect(px - sz, py - sz, sz * 2, sz * 2);
+                if (s < 4) {
+                    offCtx.fillStyle = rgb(255, 255, 255, 0.55 * alpha);
+                    offCtx.fillRect(px - sz * 0.5, py - sz * 0.5, sz, sz);
+                }
             }
         }
-        offCtx.restore();
-    }
-
-    function drawStarSpark(cx, cy, size, col, alpha, rot) {
-        if (size <= 0 || alpha <= 0) return;
-        offCtx.save();
-        offCtx.translate(cx, cy);
-        offCtx.rotate(rot || 0);
-        for (let i = 0; i < 4; i++) {
-            offCtx.rotate(Math.PI / 2);
-            offCtx.beginPath();
-            offCtx.moveTo(0, 0);
-            offCtx.lineTo(size * 0.26, -size * 0.06);
-            offCtx.lineTo(0, -size);
-            offCtx.lineTo(-size * 0.26, -size * 0.06);
-            offCtx.closePath();
-            offCtx.fillStyle = rgb(col[0], col[1], col[2], 0.9 * alpha);
-            offCtx.fill();
-        }
-        offCtx.fillStyle = rgb(255, 255, 255, 0.95 * alpha);
-        offCtx.beginPath(); offCtx.arc(0, 0, Math.max(1.5, size * 0.26), 0, Math.PI * 2); offCtx.fill();
         offCtx.restore();
     }
 
     function drawStunStars(cx, cy, time, alpha) {
-        if (alpha <= 0) return;
+        if (alpha <= 0.01) return;
+        offCtx.save();
         for (let i = 0; i < 3; i++) {
-            const a = time * 3 + i * 2.094;
-            const sx = cx + Math.cos(a) * 30;
-            const sy = cy + Math.sin(a) * 9;
-            drawStarSpark(sx, sy, 7 + Math.sin(a * 2) * 1.5, [255, 232, 120], alpha * (0.65 + 0.35 * Math.sin(a + 1)), a * 0.5);
+            const a = time * 3.4 + i * (Math.PI * 2 / 3);
+            const px = cx + Math.cos(a) * 26, py = cy + Math.sin(a) * 8;
+            const sz = 8 + (Math.sin(a) + 1) * 3;
+            drawStarSpark(px, py, sz, [255, 234, 130], alpha, time * 2 + i);
         }
+        offCtx.restore();
     }
 
     function drawDustBurst(cx, cy, k, dir, alpha) {
         if (k <= 0 || k >= 1 || alpha <= 0) return;
-        const e = easeOut(k);
-        const fade = (1 - k) * alpha;
-        for (let i = 0; i < 7; i++) {
-            const off = (i - 3) * 9 * e * dir;
-            const r = 4 + e * (6 + (i % 3) * 3);
-            const x = cx + off + Math.sin(i * 2.1) * 6;
-            const y = cy - r * 0.4 - (i % 2) * 3 * e;
-            offCtx.fillStyle = rgb(150, 136, 120, 0.45 * fade);
-            offCtx.beginPath(); offCtx.arc(x, y, r, 0, Math.PI * 2); offCtx.fill();
-            offCtx.fillStyle = rgb(196, 182, 160, 0.3 * fade);
-            offCtx.beginPath(); offCtx.arc(x - 1, y - 1, r * 0.6, 0, Math.PI * 2); offCtx.fill();
-        }
+        const grow = easeOut(k);
+        const fade = 1 - k;
+        offCtx.save();
         for (let i = 0; i < 6; i++) {
-            const sx = cx + dir * (12 + i * 9) * e + Math.sin(i * 3) * 4;
-            const sy = cy - 2 - Math.abs(Math.sin(i * 1.7)) * 10 * e;
-            fillRect(Math.round(sx), Math.round(sy), 2, 2, 190, 170, 140, 0.6 * fade);
+            const px = Math.round(cx + dir * (10 + grow * (26 + i * 9)));
+            const py = Math.round(cy - grow * (6 + (i % 3) * 10) + (i % 2) * 4);
+            const sz = Math.max(1, Math.round((5 - i * 0.5) * (0.6 + grow * 0.7)));
+            offCtx.fillStyle = rgb(178, 160, 136, (0.55 * fade + (i % 2 ? 0.12 : 0)) * alpha);
+            offCtx.fillRect(px - sz, py - sz, sz * 2, sz * 2);
         }
+        offCtx.restore();
     }
 
     function drawSmokePuff(cx, cy, k, col, alpha) {
         if (k <= 0 || k >= 1 || alpha <= 0) return;
-        const e = easeOut(k);
+        const grow = easeOut(k);
         const fade = (1 - k) * alpha;
-        for (let i = 0; i < 9; i++) {
-            const ang = i * 0.7 + 0.3;
-            const dist = 6 + e * (16 + (i % 4) * 8);
-            const x = cx + Math.cos(ang) * dist;
-            const y = cy + Math.sin(ang) * dist * 0.6 - e * 8;
-            const r = 5 + ((i * 7) % 5) * 1.6;
-            offCtx.fillStyle = rgb(col[0], col[1], col[2], 0.5 * fade);
-            offCtx.beginPath(); offCtx.arc(x, y, r, 0, Math.PI * 2); offCtx.fill();
-            fillRect(Math.round(x - r * 0.4), Math.round(y - r * 0.4), 3, 3, Math.min(255, col[0] + 30), Math.min(255, col[1] + 30), Math.min(255, col[2] + 30), 0.55 * fade);
+        offCtx.save();
+        for (let i = 0; i < 8; i++) {
+            const ang = i * 0.785 + k * 1.2;
+            const dist = 8 + grow * (18 + (i % 3) * 6);
+            const px = Math.round(cx + Math.cos(ang) * dist * 0.85), py = Math.round(cy + Math.sin(ang) * dist * 0.6 - grow * 12);
+            const r = Math.max(2, Math.round((7 - i * 0.4) * (0.65 + grow * 0.5)));
+            offCtx.fillStyle = rgb(col[0], col[1], col[2], 0.72 * fade);
+            offCtx.beginPath(); offCtx.arc(px, py, r, 0, Math.PI * 2); offCtx.fill();
+            offCtx.fillStyle = rgb(255, 255, 255, 0.14 * fade);
+            offCtx.beginPath(); offCtx.arc(px - r * 0.25, py - r * 0.25, r * 0.5, 0, Math.PI * 2); offCtx.fill();
         }
+        offCtx.restore();
     }
 
     function drawBubble(cx, cy, rx, ry, col, alpha, time) {
-        if (alpha <= 0) return;
+        if (alpha <= 0.01) return;
         offCtx.save();
-        let g = offCtx.createRadialGradient(cx - rx * 0.3, cy - ry * 0.3, rx * 0.1, cx, cy, rx);
-        g.addColorStop(0, rgb(200, 240, 255, 0.10 * alpha));
-        g.addColorStop(0.65, rgb(col[0], col[1], col[2], 0.10 * alpha));
-        g.addColorStop(1, rgb(col[0], col[1], col[2], 0.30 * alpha));
-        offCtx.fillStyle = g;
-        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); offCtx.fill();
-        for (let i = 0; i < 6; i++) {
-            const a = (time || 0) * 0.4 + i * Math.PI / 3;
-            const hx = cx + Math.cos(a) * rx * 0.78;
-            const hy = cy + Math.sin(a) * ry * 0.78;
-            offCtx.strokeStyle = rgb(220, 245, 255, 0.45 * alpha);
-            offCtx.lineWidth = 1;
-            offCtx.beginPath();
-            for (let j = 0; j < 6; j++) {
-                const ha = j * Math.PI / 3 + (time || 0) * 0.8;
-                const sx = hx + Math.cos(ha) * 5, sy = hy + Math.sin(ha) * 5;
-                if (j === 0) offCtx.moveTo(sx, sy); else offCtx.lineTo(sx, sy);
-            }
-            offCtx.closePath();
-            offCtx.stroke();
-        }
+        const pulse = 1 + Math.sin(time * 5) * 0.012;
+        offCtx.fillStyle = rgb(col[0], col[1], col[2], 0.14 * alpha);
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * pulse, ry * pulse, 0, 0, Math.PI * 2); offCtx.fill();
         offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.85 * alpha);
         offCtx.lineWidth = 2.5;
-        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); offCtx.stroke();
-        offCtx.strokeStyle = rgb(255, 255, 255, 0.6 * alpha);
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * pulse, ry * pulse, 0, 0, Math.PI * 2); offCtx.stroke();
+        offCtx.strokeStyle = rgb(255, 255, 255, 0.65 * alpha);
         offCtx.lineWidth = 1;
-        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * 0.9, ry * 0.9, 0, 0, Math.PI * 2); offCtx.stroke();
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * pulse - 5, ry * pulse - 5, 0, 0, Math.PI * 2); offCtx.stroke();
+        for (let i = 0; i < 10; i++) {
+            const ang = time * 0.9 + i * (Math.PI * 2 / 10);
+            const hx = Math.round(cx + Math.cos(ang) * rx * 0.72), hy = Math.round(cy + Math.sin(ang) * ry * 0.72);
+            offCtx.strokeStyle = rgb(210, 240, 255, 0.3 * alpha);
+            offCtx.lineWidth = 1;
+            offCtx.beginPath();
+            for (let s = 0; s < 6; s++) {
+                const ha = s * Math.PI / 3 + Math.PI / 6;
+                const px = hx + Math.cos(ha) * 7, py = hy + Math.sin(ha) * 7;
+                if (s === 0) offCtx.moveTo(px, py); else offCtx.lineTo(px, py);
+            }
+            offCtx.closePath(); offCtx.stroke();
+        }
+        offCtx.strokeStyle = rgb(255, 255, 255, 0.75 * alpha);
+        offCtx.lineWidth = 3;
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * pulse - 9, ry * pulse - 9, 0, -2.5, -1.35); offCtx.stroke();
         offCtx.restore();
     }
 
     function drawEnemyAura(cx, cy, pal, time, alpha, enraged) {
-        if (alpha <= 0) return;
-        const col = enraged ? [255, 90, 40] : [255, 120, 60];
-        drawRadialGlow(cx, cy, 78 + Math.sin(time * 7) * 5, col[0], col[1], col[2], 0.26 * alpha);
-        for (let i = 0; i < 9; i++) {
-            const bx = cx - 36 + i * 9 + Math.sin(time * 5 + i) * 3;
-            const h = 22 + ((i * 13) % 16) + Math.sin(time * 9 + i * 1.7) * 9;
-            const a = 0.45 * alpha * (0.6 + 0.4 * Math.sin(time * 8 + i));
-            offCtx.beginPath();
-            offCtx.moveTo(bx - 5, cy + 30);
-            offCtx.quadraticCurveTo(bx - 2, cy + 30 - h * 0.6, bx + Math.sin(time * 6 + i) * 4, cy + 30 - h);
-            offCtx.quadraticCurveTo(bx + 3, cy + 30 - h * 0.5, bx + 5, cy + 30);
-            offCtx.closePath();
-            offCtx.fillStyle = rgb(col[0], col[1], col[2], a);
-            offCtx.fill();
-        }
-    }
-
-    function drawBreathCone(mouthX, mouthY, reach, progress, fade, time) {
-        if (progress <= 0 || fade <= 0) return;
-        const r = reach * easeOut(progress);
-        const spread = 0.10 + 0.34 * easeOut(progress) + Math.sin(time * 26) * 0.02;
-        const flick = 0.85 + Math.sin(time * 31) * 0.15;
+        if (alpha <= 0.01) return;
         offCtx.save();
-        const layers = [
-            { c: [255, 70, 20], a: 0.32, sp: 1.0, ln: 1.0 },
-            { c: [255, 140, 40], a: 0.42, sp: 0.78, ln: 0.88 },
-            { c: [255, 224, 120], a: 0.5, sp: 0.5, ln: 0.66 },
-            { c: [255, 250, 220], a: 0.65, sp: 0.24, ln: 0.42 }
-        ];
-        for (let i = 0; i < layers.length; i++) {
-            const Ly = layers[i];
-            const rr = r * Ly.ln;
-            const sp = spread * Ly.sp * flick;
-            const yUp = mouthY - Math.tan(sp) * rr;
-            const yDn = mouthY + Math.tan(sp * 1.12) * rr;
-            const g = offCtx.createLinearGradient(mouthX, mouthY, mouthX - rr, mouthY);
-            g.addColorStop(0, rgb(Ly.c[0], Ly.c[1], Ly.c[2], Ly.a * 0.95 * fade));
-            g.addColorStop(0.55, rgb(Ly.c[0], Ly.c[1], Ly.c[2], Ly.a * 0.75 * fade));
-            g.addColorStop(1, rgb(Ly.c[0], Ly.c[1], Ly.c[2], 0));
-            offCtx.fillStyle = g;
-            offCtx.beginPath();
-            offCtx.moveTo(mouthX + 4, mouthY - 4);
-            offCtx.lineTo(mouthX - rr, yUp);
-            offCtx.quadraticCurveTo(mouthX - rr - 16, mouthY, mouthX - rr, yDn);
-            offCtx.lineTo(mouthX + 4, mouthY + 5);
-            offCtx.closePath();
-            offCtx.fill();
-        }
-        for (let i = 0; i < 16; i++) {
-            const f = ((i * 0.137 + time * 1.7) % 1);
-            const dist = f * r;
-            const spreadPx = Math.tan(spread * 0.9) * dist;
-            const py = mouthY + Math.sin(i * 2.7 + time * 9) * spreadPx * 0.72;
-            const pxx = mouthX - dist;
-            const s = i % 3 === 0 ? 4 : 2;
-            fillRect(Math.round(pxx), Math.round(py), s, s, 255, 220 - (i % 3) * 40, 120, 0.8 * fade * (1 - f * 0.5));
+        drawRadialGlow(cx, cy + 6, 78 + Math.sin(time * 8) * 5, 255, 80, 50, 0.22 * alpha);
+        for (let i = 0; i < 14; i++) {
+            const u = ((time * (enraged ? 1.9 : 1.3) + i * 0.137) % 1);
+            const px = Math.round(cx + Math.sin(i * 2.1 + time * 2) * (26 + (i % 4) * 5));
+            const py = Math.round(cy + 36 - u * 84);
+            const h = Math.max(2, Math.round((1 - u) * 14));
+            offCtx.fillStyle = rgb(255, 90 + (i % 3) * 30, 40, 0.55 * alpha * (1 - u));
+            offCtx.fillRect(px - 2, py - h, 4, h);
+            offCtx.fillStyle = rgb(255, 220, 120, 0.5 * alpha * (1 - u));
+            offCtx.fillRect(px - 1, py - Math.round(h * 0.6), 2, Math.round(h * 0.5));
         }
         offCtx.restore();
     }
 
-    function drawDashStreaks(x0, x1, yCenter, pal, alpha) {
-        if (alpha <= 0 || Math.abs(x1 - x0) < 4) return;
-        const dir = x1 >= x0 ? 1 : -1;
-        for (let i = 0; i < 7; i++) {
-            const yy = yCenter - 46 + i * 14 + Math.sin(i * 2.3) * 4;
-            const len = (20 + (i * 37) % 46) * Math.min(1, Math.abs(x1 - x0) / 160);
-            const sx = dir > 0 ? x1 - len : x1;
-            const a = alpha * (0.35 + (i % 3) * 0.2);
-            fillRect(Math.round(sx), Math.round(yy), Math.round(len), i % 2 === 0 ? 2 : 1, pal.light[0], pal.light[1], pal.light[2], a);
+    function drawBreathCone(mouthX, mouthY, reach, progress, fade, time) {
+        if (progress <= 0 || fade <= 0) return;
+        const len = reach * easeOut(progress);
+        const layers = [
+            { col: [255, 90, 30], w: 0.62, a: 0.55 },
+            { col: [255, 170, 50], w: 0.42, a: 0.75 },
+            { col: [255, 240, 160], w: 0.22, a: 0.85 }
+        ];
+        offCtx.save();
+        for (let l = 0; l < layers.length; l++) {
+            const L = layers[l];
+            offCtx.fillStyle = rgb(L.col[0], L.col[1], L.col[2], L.a * fade);
+            offCtx.beginPath();
+            offCtx.moveTo(mouthX, mouthY - 5);
+            const steps = 10;
+            for (let i = 0; i <= steps; i++) {
+                const u = i / steps;
+                const half = (8 + u * 86) * L.w * (0.85 + 0.15 * Math.sin(time * 26 + i * 1.3 + l));
+                offCtx.lineTo(mouthX - len * u, mouthY - half * (0.55 + u * 0.75));
+            }
+            for (let i = steps; i >= 0; i--) {
+                const u = i / steps;
+                const half = (8 + u * 86) * L.w * (0.85 + 0.15 * Math.cos(time * 24 + i * 1.1 + l));
+                offCtx.lineTo(mouthX - len * u, mouthY + half * (0.5 + u * 0.75));
+            }
+            offCtx.closePath();
+            offCtx.fill();
         }
+        offCtx.fillStyle = rgb(255, 255, 230, 0.7 * fade);
+        offCtx.beginPath();
+        offCtx.moveTo(mouthX, mouthY - 3);
+        offCtx.lineTo(mouthX - len * 0.92, mouthY + Math.sin(time * 30) * 6);
+        offCtx.lineTo(mouthX, mouthY + 3);
+        offCtx.closePath(); offCtx.fill();
+        offCtx.restore();
+    }
+
+    function drawDashStreaks(x0, x1, yCenter, pal, alpha) {
+        if (alpha <= 0) return;
+        const lo = Math.min(x0, x1), hi = Math.max(x0, x1);
+        if (hi - lo < 4) return;
+        const col = (pal && (pal.light || pal.main)) || [255, 255, 255];
+        offCtx.save();
+        for (let i = 0; i < 6; i++) {
+            const yy = Math.round(yCenter - 46 + i * 15 + Math.sin(i * 2.7) * 6);
+            const xs = Math.round(lo + (hi - lo) * (0.08 + (i % 3) * 0.14));
+            const xe = Math.round(hi);
+            const w = 3 + (i % 3) * 2;
+            offCtx.fillStyle = rgb(col[0], col[1], col[2], 0.30 * alpha);
+            offCtx.fillRect(xs, yy - 1, xe - xs, w);
+            offCtx.fillStyle = rgb(255, 255, 255, 0.5 * alpha * (0.5 + 0.5 * Math.sin(i * 1.9)));
+            offCtx.fillRect(xs + 6, yy, Math.max(4, Math.round((xe - xs) * 0.5)), Math.max(1, w - 2));
+        }
+        offCtx.restore();
     }
 
     function drawSlashX(cx, cy, r, k1, k2, w, pal, alpha) {
-        if (k1 > 0 && k1 < 1) drawSlashArc(cx, cy, r, -2.45, 0.55, w, k1, pal.main, alpha * (1 - k1 * k1), pal);
-        if (k2 > 0 && k2 < 1) drawSlashArc(cx, cy, r * 0.9, 0.62, 3.62, w, k2, pal.light, alpha * (1 - k2 * k2), pal);
+        const glow = (pal && pal.glow) ? pal.glow : pal.main;
+        const slash = (p, dir, width) => {
+            if (p <= 0 || p >= 1.03) return;
+            const prog = clamp01(easeOut(p));
+            const x0 = cx - dir * r, y0 = cy - r * 0.62;
+            const x1 = cx + dir * r, y1 = cy + r * 0.62;
+            const steps = 18;
+            const maxI = Math.round(steps * prog);
+            for (let i = Math.max(0, maxI - 14); i <= maxI; i++) {
+                const uu = clamp01(i / steps);
+                const taper = Math.sin(uu * Math.PI);
+                const sz = Math.max(1, width * 0.5 * (0.35 + 0.65 * taper));
+                const px = Math.round(lerp(x0, x1, uu)), py = Math.round(lerp(y0, y1, uu));
+                offCtx.fillStyle = rgb(glow[0], glow[1], glow[2], 0.4 * alpha * taper);
+                offCtx.fillRect(px - sz * 1.5, py - sz * 1.5, sz * 3, sz * 3);
+                offCtx.fillStyle = rgb(pal.light[0], pal.light[1], pal.light[2], 0.95 * alpha * taper);
+                offCtx.fillRect(px - sz, py - sz, sz * 2, sz * 2);
+                if (i > maxI - 7) {
+                    offCtx.fillStyle = rgb(255, 255, 255, 0.95 * alpha * taper);
+                    offCtx.fillRect(px - sz * 0.5, py - sz * 0.5, sz, sz);
+                }
+            }
+        };
+        if (k1 > 0 && k1 < 1) slash(k1, 1, w);
+        if (k2 > 0 && k2 < 1) slash(k2, -1, w);
+    }
+
+    function drawSpeedLines(yTop, yBot, alpha, col, reverse, seed) {
+        if (alpha <= 0.02 || reduceMotion) return;
+        offCtx.save();
+        const base = Math.floor(animTime * 24);
+        for (let i = 0; i < 16; i++) {
+            const r1 = prand(seed + base * 0.37, i);
+            const r2 = prand(seed + base * 0.37, i + 40);
+            const r3 = prand(seed + base * 0.37, i + 80);
+            const y = Math.round(yTop + (yBot - yTop) * r1);
+            const len = 90 + r2 * 260;
+            const speed = 0.5 + r3 * 1.2;
+            let x = ((animTime * 1400 * speed + i * 137 + r3 * 400) % (W + len)) - len;
+            if (reverse) x = W - x - len;
+            const h = 1 + Math.round(r2 * 2);
+            offCtx.fillStyle = rgb(col[0], col[1], col[2], alpha * (0.25 + 0.45 * r3));
+            offCtx.fillRect(Math.round(x), y, Math.round(len), h);
+            offCtx.fillStyle = rgb(255, 255, 255, alpha * 0.3 * r2);
+            offCtx.fillRect(Math.round(x + len * 0.55), y, Math.round(len * 0.45), Math.max(1, h - 1));
+        }
+        offCtx.restore();
     }
 
     function mageProjectile(fx) {
-        const px = COMBAT_LAYOUT.px, ex = COMBAT_LAYOUT.ex;
-        const castAt = fx.action === 'skill' ? 0.62 : (fx.action === 'heavy' ? 0.34 : 0.22);
+        const castAt = fx.castAt || (fx.action === 'heavy' ? 0.40 : 0.42);
         const travel = Math.max(0.06, fx.hitAt - castAt);
-        const sx = px + 50, sy = 126;
-        const tx = ex - 14, ty = 120;
-        const arcH = fx.action === 'heavy' ? 22 : 12;
-        const posAt = function (u) {
-            const e = u * 0.45 + easeIn(u) * 0.55;
-            return { x: lerp(sx, tx, e), y: lerp(sy, ty, e) - Math.sin(u * Math.PI) * arcH };
+        const start = { x: COMBAT_LAYOUT.px + 52, y: 122 };
+        const end = { x: COMBAT_LAYOUT.ex - 6, y: 124 };
+        const lift = fx.action === 'heavy' ? 34 : 10;
+        return {
+            castAt: castAt, travel: travel,
+            posAt: function (u) {
+                const uu = clamp01(u);
+                return { x: lerp(start.x, end.x, uu), y: lerp(start.y, end.y, uu) - Math.sin(uu * Math.PI) * lift };
+            }
         };
-        return { castAt: castAt, travel: travel, sx: sx, sy: sy, tx: tx, ty: ty, posAt: posAt };
     }
 
-    // ── Posturas (poses) por clase y acción ───────────────────────────────────
+    // ── Sprite animado por bandas: inclina, flexiona y agita el píxel art ────
+    function drawSpriteFlexOn(c, sprite, pivotX, pivotY, offX, offY, w, h, pose, alpha) {
+        if (!sprite || !sprite.pixels) return;
+        const tmp = getSpriteCanvas(sprite);
+        if (!tmp) return;
+        const sw = sprite.width, sh = sprite.height;
+        if (!sw || !sh) return;
+        const bands = sh >= 48 ? 16 : 8;
+        const rows = sh / bands;
+        const p = pose || {};
+        c.save();
+        c.imageSmoothingEnabled = false;
+        c.globalAlpha = alpha === undefined ? (p.alpha === undefined ? 1 : clamp01(p.alpha)) : clamp01(alpha);
+        c.translate(pivotX, pivotY);
+        if (p.rot) c.rotate(p.rot);
+        c.scale(p.sx || 1, p.sy || 1);
+        const left = offX - w / 2, top = offY - h / 2;
+        const lean = p.lean || 0, bend = p.bend || 0, step = p.step || 0, wave = p.wave || 0, wAmp = p.waveAmp || 0;
+        const bandH = h / bands;
+        for (let i = 0; i < bands; i++) {
+            const u = i / (bands - 1);
+            let dx = lean * Math.pow(u, 1.15) + bend * Math.sin(u * Math.PI);
+            if (u > 0.68) dx += step * ((u - 0.68) / 0.32);
+            if (wAmp) dx += Math.sin(wave - u * 4.6) * wAmp * u;
+            c.drawImage(tmp, 0, i * rows, sw, rows, left + dx, top + i * bandH, w, bandH + 0.6);
+        }
+        c.restore();
+    }
+
+    function drawSpriteFlex(sprite, pivotX, pivotY, offX, offY, w, h, pose) {
+        drawSpriteFlexOn(offCtx, sprite, pivotX, pivotY, offX, offY, w, h, pose);
+    }
+
+    function drawGhostSprite(sprite, pivotX, pivotY, offX, offY, w, h, pose, r, g, b, alpha) {
+        if (alpha <= 0.01 || !sprite) return;
+        offCtx.save();
+        offCtx.translate(pivotX, pivotY);
+        if (pose.rot) offCtx.rotate(pose.rot);
+        offCtx.scale(pose.sx || 1, pose.sy || 1);
+        drawSpriteFlash(sprite, offX - w / 2, offY - h / 2, w, h, r, g, b, clamp01(alpha));
+        offCtx.restore();
+    }
+    // ── Poses: respiración, carreras, saltos, tajos y golpes ──────────────────
+    function idlePose(seed) {
+        const tm = animTime;
+        const b = Math.sin(tm * 2.1 + seed);
+        return {
+            rot: Math.sin(tm * 1.5 + seed) * 0.016,
+            sx: 1 + b * 0.012,
+            sy: 1 - b * 0.02,
+            lean: Math.sin(tm * 1.2 + seed) * 1.5,
+            bend: Math.sin(tm * 1.7 + seed) * 1.8,
+            step: 0, wave: tm * 5 + seed, waveAmp: 1.5,
+            dx: 0, dy: 0, alpha: 1, vis: true, charge: 0, ghosts: 0
+        };
+    }
+
     function playerPoseAt(fx, t) {
-        const p = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, alpha: 1, vis: true, charge: 0, ghosts: 0 };
+        const p = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, alpha: 1, vis: true, charge: 0, ghosts: 0, lean: 0, bend: 0, step: 0, wave: 0, waveAmp: 0 };
         if (!fx) return p;
         const cls = fx.cls, action = fx.action, hitAt = fx.hitAt, pDur = fx.pDur;
 
         if (action === 'defend') {
-            const k = easeOut(phase(t, 0.02, 0.2));
-            p.sy = 1 - 0.06 * k; p.sx = 1 + 0.05 * k; p.dx = -5 * k; p.charge = k;
+            const k = easeOut(phase(t, 0.02, 0.22));
+            p.sy = 1 - 0.09 * k; p.sx = 1 + 0.06 * k; p.dx = -7 * k; p.rot = -0.03 * k; p.charge = k;
+            p.lean = -3 * k; p.bend = 4 * k;
+            p.sy *= 1 + 0.012 * Math.sin(animTime * 9) * k;
         } else if (cls === 'warrior') {
             if (action === 'attack') {
-                if (t < 0.10) { const k = easeOut(t / 0.10); p.dx = -14 * k; p.rot = -0.07 * k; p.sy = 1 - 0.05 * k; p.sx = 1 + 0.04 * k; p.charge = k; }
-                else if (t < hitAt) { const k = easeOut((t - 0.10) / (hitAt - 0.10)); p.dx = lerp(-14, 330, k); p.rot = -0.1; p.sy = 0.96; p.sx = 1.06; p.charge = 1; p.ghosts = k; }
-                else if (t < 0.34) { const k = easeOut(phase(t, hitAt, 0.14)); p.dx = 330 + 12 * k; p.rot = 0.07 * k; p.sx = 1 + 0.04 * Math.sin(k * Math.PI); p.sy = 1; p.charge = 1; }
-                else { const k = easeInOut(phase(t, 0.34, Math.max(0.01, pDur - 0.34))); p.dx = lerp(342, 0, k); p.rot = 0.05 * (1 - k); }
+                if (t < 0.13) { const k = easeOut(t / 0.13); p.dx = -24 * k; p.rot = -0.16 * k; p.sx = 1 + 0.07 * k; p.sy = 1 - 0.08 * k; p.lean = -8 * k; p.bend = 4 * k; p.charge = k; }
+                else if (t < hitAt) { const k = easeOut((t - 0.13) / (hitAt - 0.13)); p.dx = lerp(-24, 332, k); p.rot = lerp(-0.16, 0.2, k); p.sx = 1.12; p.sy = 0.9; p.lean = 20; p.bend = -6; p.step = k * 13; p.charge = 1; p.ghosts = k; }
+                else if (t < hitAt + 0.2) { const k = phase(t, hitAt, 0.2); const s = Math.sin(k * Math.PI); p.dx = 332 + 16 * easeOut(k); p.rot = 0.2 + 0.16 * s; p.sx = 1 + 0.05 * s; p.sy = 1 - 0.05 * s; p.charge = 1; p.lean = 6 * (1 - k * 0.5); p.bend = -3 * (1 - k); }
+                else { const k = easeInOut(phase(t, hitAt + 0.2, Math.max(0.01, pDur - hitAt - 0.2))); p.dx = lerp(348, 0, k); p.dy = -Math.sin(k * Math.PI) * 12; p.rot = lerp(0.08, 0, k); p.lean = lerp(4, 0, k); p.sy = 1 - 0.05 * Math.sin(k * Math.PI); }
             } else if (action === 'heavy') {
-                if (t < 0.10) { const k = easeOut(t / 0.10); p.sy = 1 - 0.13 * k; p.sx = 1 + 0.11 * k; p.dy = 5 * k; p.rot = -0.06 * k; p.charge = k; }
-                else if (t < hitAt) {
-                    const k = (t - 0.10) / (hitAt - 0.10);
-                    p.dx = lerp(0, 330, easeInOut(k) * 0.55 + k * 0.45);
-                    p.dy = -Math.sin(k * Math.PI) * 132 + 8 * k * k;
-                    p.rot = lerp(-0.34, 0.32, k);
-                    p.sx = 1.05; p.sy = 0.95; p.charge = 1; p.ghosts = k > 0.25 ? 0.6 : 0;
-                } else if (t < hitAt + 0.09) {
-                    const k = phase(t, hitAt, 0.09);
-                    p.dx = 330; p.sy = 1 - 0.17 * Math.sin(k * Math.PI); p.sx = 1 + 0.13 * Math.sin(k * Math.PI); p.rot = 0.30 * (1 - k); p.charge = 1;
-                } else {
-                    const k = easeInOut(phase(t, hitAt + 0.09, Math.max(0.01, pDur - hitAt - 0.09)));
-                    p.dx = lerp(330, 0, k); p.rot = 0.06 * (1 - k);
-                }
+                if (t < 0.16) { const k = easeOut(t / 0.16); p.sy = 1 - 0.22 * k; p.sx = 1 + 0.16 * k; p.dy = 9 * k; p.rot = -0.1 * k; p.lean = -5 * k; p.bend = 3 * k; p.charge = k; }
+                else if (t < 0.36) { const k = (t - 0.16) / 0.2; p.dy = -Math.sin(k * Math.PI * 0.5) * 70; p.dx = k * 220; p.rot = -0.42 + k * 0.2; p.sx = 1.08; p.sy = 0.96; p.lean = 10; p.charge = 1; p.ghosts = k > 0.35 ? 0.7 : 0; }
+                else if (t < hitAt) { const k = (t - 0.36) / Math.max(0.01, hitAt - 0.36); p.dy = lerp(-70, 10, easeIn(k)); p.dx = lerp(220, 336, k); p.rot = lerp(-0.22, 0.55, k); p.sx = 1.16; p.sy = 0.84; p.lean = 16; p.charge = 1; p.ghosts = 1; }
+                else if (t < hitAt + 0.24) { const k = phase(t, hitAt, 0.24); const s = Math.sin(k * Math.PI); p.dy = 10 * (1 - easeOut(k)); p.dx = 336 + 14 * easeOut(k); p.rot = lerp(0.55, 0.3, easeOut(k)); p.sx = 1 + 0.08 * s; p.sy = 1 - 0.1 * s; p.lean = 8; p.charge = 1; }
+                else { const k = easeInOut(phase(t, hitAt + 0.24, Math.max(0.01, pDur - hitAt - 0.24))); p.dx = lerp(350, 0, k); p.dy = 10 * (1 - k) - Math.sin(k * Math.PI) * 28; p.rot = lerp(0.3, 0, k); p.sy = 1 + 0.04 * Math.sin(k * Math.PI); }
             } else {
-                if (t < 0.08) { const k = easeOut(t / 0.08); p.dx = -12 * k; p.sy = 1 - 0.09 * k; p.sx = 1 + 0.07 * k; p.charge = k; }
-                else if (t < hitAt) { const k = easeIn((t - 0.08) / (hitAt - 0.08)); p.dx = lerp(-12, 334, k); p.rot = -0.13; p.sx = 1.1; p.sy = 0.94; p.charge = 1; p.ghosts = 1; }
-                else if (t < 0.46) { const k = easeOut(phase(t, hitAt, 0.22)); p.dx = 334 + 6 * k; p.rot = 0.05; p.charge = 1; }
-                else { const k = easeInOut(phase(t, 0.46, Math.max(0.01, pDur - 0.46))); p.dx = lerp(340, 0, k); }
+                if (t < 0.12) { const k = easeOut(t / 0.12); p.dx = -18 * k; p.sy = 1 - 0.16 * k; p.sx = 1 + 0.12 * k; p.rot = -0.12 * k; p.lean = -6 * k; p.charge = k; }
+                else if (t < hitAt) { const k = easeIn((t - 0.12) / Math.max(0.01, hitAt - 0.12)); p.dx = lerp(-18, 336, k); p.rot = lerp(-0.12, 0.34, k); p.sx = 1.16; p.sy = 0.88; p.lean = 22; p.bend = -6; p.step = k * 14; p.charge = 1; p.ghosts = 1; }
+                else if (t < hitAt + 0.24) { const k = phase(t, hitAt, 0.24); const s = Math.sin(k * Math.PI); p.dx = 336 + 18 * easeOut(k); p.rot = 0.34 - 0.1 * k; p.sx = 1 + 0.05 * s; p.sy = 1 - 0.05 * s; p.charge = 1; p.lean = 8; }
+                else if (t < hitAt + 0.44) { const k = phase(t, hitAt + 0.24, 0.2); p.dx = 354; p.rot = 0.24 + Math.sin((t - hitAt) * 20) * 0.02; p.lean = 5; p.bend = 2; p.sy = 1 + 0.015 * Math.sin((t - hitAt) * 16); }
+                else { const k = easeInOut(phase(t, hitAt + 0.44, Math.max(0.01, pDur - hitAt - 0.44))); p.dx = lerp(354, 0, k); p.rot = lerp(0.24, 0, k); p.dy = -Math.sin(k * Math.PI) * 20; p.lean = lerp(4, 0, k); }
             }
         } else if (cls === 'mage') {
-            const castAt = action === 'skill' ? 0.62 : (action === 'heavy' ? 0.34 : 0.22);
-            if (t < castAt) {
-                const k = easeOut(t / castAt);
-                p.dy = -(action === 'heavy' ? 7 : 5) * k;
-                p.rot = -0.05 * k;
-                p.charge = k;
-            } else if (action === 'skill') {
-                if (t < hitAt) { p.dy = -5 + Math.sin(animTime * 18) * 1.5; p.rot = -0.04; p.sx = 1.04; p.sy = 0.97; p.charge = 1; }
-                else { const k = easeOut(phase(t, hitAt, Math.max(0.01, pDur - hitAt))); p.dx = -8 * Math.sin(k * Math.PI); p.charge = 1 - k; }
+            const castAt = fx.castAt || (action === 'skill' ? 0.66 : (action === 'heavy' ? 0.40 : 0.42));
+            if (action === 'skill') {
+                if (t < castAt) {
+                    const k = easeOut(t / castAt); const tremor = k > 0.55 ? Math.sin(animTime * 42) * 1.3 : 0;
+                    p.dy = -12 * k; p.rot = -0.1 * k; p.sx = 1 + 0.08 * k; p.sy = 1 - 0.05 * k; p.charge = k;
+                    p.waveAmp = 3 * k; p.wave = animTime * 9; p.lean = -3 * k + tremor;
+                } else if (t < hitAt) {
+                    p.dy = -12 + Math.sin(animTime * 22) * 1.5; p.sx = 1.05; p.sy = 0.96; p.charge = 1; p.lean = 3; p.waveAmp = 2.5; p.wave = animTime * 10;
+                } else if (t < hitAt + 0.3) {
+                    const k = phase(t, hitAt, 0.3);
+                    p.dx = -12 * easeOut(k) + Math.sin(animTime * 40) * 1.4; p.dy = -10; p.rot = -0.06; p.sx = 1.04; p.sy = 0.96; p.charge = 1; p.waveAmp = 2.2; p.wave = animTime * 11;
+                } else {
+                    const k = phase(t, hitAt + 0.3, Math.max(0.01, pDur - hitAt - 0.3));
+                    p.dy = lerp(-10, 0, easeOut(k)); p.dx = -12 * (1 - k) - 5 * Math.sin(k * Math.PI); p.charge = 1 - k; p.waveAmp = 1.6 * (1 - k); p.wave = animTime * 9;
+                }
             } else if (action === 'heavy') {
-                if (t < hitAt) { const k = phase(t, castAt, hitAt - castAt); p.dx = -10 * Math.sin(k * Math.PI); p.sx = 1.05; p.sy = 0.96; p.charge = 1; }
-                else { const k = easeOut(phase(t, hitAt, Math.max(0.01, pDur - hitAt))); p.dx = -10 * (1 - k) - 6 * Math.sin(k * Math.PI); p.charge = 1 - k; }
+                if (t < castAt) { const k = easeOut(t / castAt); p.dy = -11 * k; p.rot = -0.09 * k; p.sx = 1 + 0.07 * k; p.sy = 1 - 0.05 * k; p.charge = k; p.waveAmp = 2.5 * k; p.wave = animTime * 9; p.lean = -2 * k; }
+                else if (t < hitAt) { const k = (t - castAt) / Math.max(0.01, hitAt - castAt); p.dy = -11 - 3 * Math.sin(k * Math.PI); p.dx = -8 * Math.sin(k * Math.PI); p.rot = 0.1 * Math.sin(k * Math.PI * 2); p.sx = 1.04; p.sy = 0.96; p.charge = 1; p.waveAmp = 2.2; p.wave = animTime * 10; }
+                else if (t < hitAt + 0.26) { const k = easeOut(phase(t, hitAt, 0.26)); p.dx = -8 * Math.sin(k * Math.PI); p.dy = -11 * (1 - k); p.charge = 1 - k * 0.5; p.waveAmp = 1.8 * (1 - k * 0.5); p.wave = animTime * 9; }
+                else { const k = phase(t, hitAt + 0.26, Math.max(0.01, pDur - hitAt - 0.26)); p.dx = -4 * Math.sin(k * Math.PI) * (1 - k); p.dy = 0; p.charge = 0.5 * (1 - k); }
             } else {
-                if (t < hitAt) { const k = phase(t, castAt, hitAt - castAt); p.sx = 1.03; p.charge = 1; p.dy = -5 + 2 * k; }
-                else { const k = easeOut(phase(t, hitAt, Math.max(0.01, pDur - hitAt))); p.dx = -8 * Math.sin(k * Math.PI); p.charge = 1 - k; }
+                if (t < castAt) { const k = easeOut(t / castAt); p.dy = -8 * k; p.rot = -0.07 * k; p.sx = 1 + 0.05 * k; p.sy = 1 - 0.04 * k; p.charge = k; p.waveAmp = 2 * k; p.wave = animTime * 9; p.lean = -2 * k; }
+                else if (t < hitAt) { const k = (t - castAt) / Math.max(0.01, hitAt - castAt); p.dx = lerp(0, -14, easeOut(k)); p.dy = -8 + 2 * k; p.rot = -0.14; p.sx = 0.96; p.sy = 1.04; p.charge = 1; p.waveAmp = 1.8; p.wave = animTime * 10; }
+                else { const k = phase(t, hitAt, Math.max(0.01, pDur - hitAt)); p.dx = lerp(-14, 0, easeOut(k)) - 6 * Math.sin(k * Math.PI); p.dy = lerp(-6, 0, k); p.rot = lerp(-0.14, 0, k); p.charge = 1 - k; p.waveAmp = 1.4 * (1 - k); p.wave = animTime * 9; }
             }
         } else {
             if (action === 'attack') {
-                if (t < 0.04) { const k = t / 0.04; p.sx = 1.06; p.sy = 0.94; p.charge = k; }
-                else if (t < 0.14) { const k = easeOut((t - 0.04) / 0.10); p.dx = lerp(0, 330, k); p.rot = -0.17; p.sx = 1.07; p.sy = 0.92; p.charge = 1; p.ghosts = 1; }
-                else if (t < 0.28) { const k = phase(t, 0.14, 0.14); p.dx = 330 + 10 * k; p.rot = lerp(-0.17, 0.12, k); p.charge = 1; }
-                else { const k = easeInOut(phase(t, 0.28, Math.max(0.01, pDur - 0.28))); p.dx = lerp(340, 0, k); p.ghosts = k < 0.5 ? 1 : 0; }
+                if (t < 0.05) { const k = t / 0.05; p.sx = 1.1; p.sy = 0.88; p.rot = -0.12; p.dx = -6 * k; p.lean = -4; p.charge = k; }
+                else if (t < hitAt) { const k = easeIn((t - 0.05) / Math.max(0.01, hitAt - 0.05)); p.dx = lerp(-6, 334, k); p.rot = lerp(-0.12, 0.3, k); p.sx = 1.16; p.sy = 0.86; p.lean = 22; p.bend = -6; p.step = k * 15; p.charge = 1; p.ghosts = 1; }
+                else if (t < 0.34) { const k = phase(t, hitAt, 0.17); p.dx = 334 + 18 * easeOut(k); p.rot = lerp(0.3, 0.1, k); p.charge = 1; p.lean = 6; }
+                else { const k = easeInOut(phase(t, 0.34, Math.max(0.01, pDur - 0.34))); p.dx = lerp(352, 0, k); p.dy = -Math.sin(k * Math.PI) * 22; p.rot = lerp(0.1, 0, k); p.sy = 1 - 0.05 * Math.sin(k * Math.PI); p.step = -6 * Math.sin(k * Math.PI); p.ghosts = k < 0.5 ? 1 : 0; }
             } else if (action === 'heavy') {
-                if (t < 0.08) { const k = t / 0.08; p.alpha = 1 - k; p.sy = 1 - 0.14 * k; p.sx = 1 + 0.09 * k; p.charge = k; }
-                else if (t < 0.10) { p.vis = false; }
-                else if (t < hitAt) { const k = easeOut((t - 0.10) / (hitAt - 0.10)); p.dx = lerp(540, 368, k); p.rot = -0.22; p.charge = 1; p.ghosts = 1; }
-                else if (t < 0.30) { const k = phase(t, hitAt, 0.10); p.dx = 368 + 12 * k; p.rot = 0.16; p.charge = 1; }
-                else { const k = easeInOut(phase(t, 0.30, Math.max(0.01, pDur - 0.30))); p.dx = lerp(380, 0, k); p.dy = -Math.sin(k * Math.PI) * 50; p.ghosts = k < 0.6 ? 1 : 0; }
+                if (t < 0.08) { const k = t / 0.08; p.alpha = 1 - k; p.sy = 1 - 0.22 * k; p.sx = 1 + 0.14 * k; p.charge = k; }
+                else if (t < 0.12) { p.vis = false; }
+                else if (t < hitAt) { const k = easeOut((t - 0.12) / Math.max(0.01, hitAt - 0.12)); p.dx = lerp(560, 390, k); p.rot = -0.24; p.sx = 1.08; p.sy = 0.92; p.lean = -10; p.charge = 1; p.ghosts = 1; p.alpha = k < 0.5 ? clamp01(k * 2.5) : 1; }
+                else if (t < 0.44) { const k = phase(t, hitAt, 0.18); p.dx = 390 + 16 * easeOut(k); p.rot = lerp(-0.24, 0.2, k); p.charge = 1; p.lean = -4; }
+                else if (t < 0.56) { const k = phase(t, 0.44, 0.12); p.dx = 406; p.alpha = 1 - k; p.dy = -10 * Math.sin(k * Math.PI); p.charge = 1; }
+                else if (t < 0.62) { p.vis = false; }
+                else { const k = phase(t, 0.62, Math.max(0.01, pDur - 0.62)); p.dx = 0; p.dy = 10 * (1 - easeOut(k)); p.alpha = clamp01(k * 1.6); p.sy = 1 - 0.1 * Math.sin(k * Math.PI); p.charge = 0; }
             } else {
-                if (t < 0.08) { const k = t / 0.08; p.alpha = 1 - k; p.sy = 1 - 0.16 * k; p.sx = 1 + 0.08 * k; p.charge = k; }
+                if (t < 0.10) { const k = t / 0.10; p.alpha = 1 - k; p.sy = 1 - 0.24 * k; p.sx = 1 + 0.15 * k; p.charge = k; }
                 else if (t < 0.14) { p.vis = false; }
-                else if (t < hitAt) { const k = easeOut((t - 0.14) / (hitAt - 0.14)); p.dx = lerp(520, 430, k); p.rot = -0.2; p.charge = 1; p.ghosts = 1; }
-                else if (t < 0.42) { p.dx = 430 + 14 * phase(t, hitAt, 0.14); p.rot = 0.14; p.charge = 1; }
-                else if (t < 0.50) { const k = phase(t, 0.42, 0.08); p.dx = 444; p.alpha = 1 - k; p.charge = 1; }
-                else if (t < 0.58) { p.vis = false; }
-                else { const k = phase(t, 0.58, 0.10); p.dx = 0; p.alpha = k; p.dy = 6 * (1 - k); }
+                else if (t < hitAt) { const k = easeOut((t - 0.14) / Math.max(0.01, hitAt - 0.14)); p.dx = lerp(580, 408, k); p.rot = -0.22; p.sx = 1.1; p.sy = 0.9; p.lean = -10; p.charge = 1; p.ghosts = 1; p.alpha = k < 0.5 ? clamp01(k * 2.5) : 1; }
+                else if (t < 0.54) { const k = phase(t, hitAt, 0.18); p.dx = 408 + 14 * easeOut(k); p.rot = lerp(-0.22, 0.16, k); p.charge = 1; p.lean = -3; }
+                else if (t < 0.64) { const k = phase(t, 0.54, 0.10); p.dx = 422; p.alpha = 1 - k; p.dy = -12 * Math.sin(k * Math.PI); p.charge = 1; }
+                else if (t < 0.70) { p.vis = false; }
+                else if (t < 0.84) { const k = phase(t, 0.70, 0.14); p.dx = 0; p.dy = 10 * (1 - easeOut(k)); p.alpha = clamp01(k * 1.7); p.sy = 1 - 0.12 * Math.sin(k * Math.PI); p.sx = 1 + 0.06 * Math.sin(k * Math.PI); p.charge = 0; }
+                else { const k = phase(t, 0.84, Math.max(0.01, pDur - 0.84)); p.sy = 1 - 0.04 * Math.sin(k * Math.PI); }
             }
         }
         if (fx.flags.playerDodged && fx.hitPlayerAt >= 0) {
-            const k = phase(t, fx.hitPlayerAt - 0.10, 0.36);
-            if (k > 0 && k < 1) { const s = Math.sin(k * Math.PI); p.dx -= 54 * s; p.dy -= 34 * s; p.rot -= 0.36 * s; }
+            const k = phase(t, fx.hitPlayerAt - 0.10, 0.4);
+            if (k > 0 && k < 1) { const s = Math.sin(k * Math.PI); p.dx -= 70 * s; p.dy -= 40 * s; p.rot -= 0.42 * s; p.lean -= 10 * s; }
         }
+        // Respiración y vaivén de fondo siempre activos
+        const idl = idlePose(0.6);
+        p.lean += idl.lean * 0.8;
+        p.bend += idl.bend * 0.8;
+        if (!p.waveAmp) { p.wave = idl.wave; p.waveAmp = 1.4; }
         return p;
     }
 
     function enemyPoseAt(fx, t) {
-        const e = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, alpha: 1, vis: true, charge: 0 };
+        const e = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, alpha: 1, vis: true, charge: 0, lean: 0, bend: 0, step: 0, wave: 0, waveAmp: 1.2 };
         if (!fx) return e;
         const flags = fx.flags;
-        // Retroceso al recibir el golpe
         if (fx.hitAt >= 0 && t >= fx.hitAt && !flags.enemyDodged) {
-            const kb = 1 - easeOut(phase(t, fx.hitAt, 0.30));
-            e.dx += 26 * kb;
-            e.rot += 0.12 * kb;
-            if (kb > 0.55) { const s = (kb - 0.55) / 0.45; e.sx = 1 + 0.10 * s; e.sy = 1 - 0.12 * s; }
+            const kb = 1 - easeOut(phase(t, fx.hitAt, 0.36));
+            const power = fx.crit ? 1.35 : 1;
+            e.dx += 30 * kb * power;
+            e.rot += 0.16 * kb * power;
+            e.lean += -14 * kb * power;
+            e.bend += 6 * kb * power;
+            if (kb > 0.55) { const s = (kb - 0.55) / 0.45; e.sx = 1 + 0.12 * s; e.sy = 1 - 0.14 * s; }
         }
-        // Esquiva: salto atrás
         if (flags.enemyDodged && fx.hitAt >= 0) {
-            const k = phase(t, fx.hitAt - 0.06, 0.36);
-            if (k > 0 && k < 1) { const s = Math.sin(k * Math.PI); e.dx += 44 * s; e.dy -= 22 * s; e.rot += 0.18 * s; }
+            const k = phase(t, fx.hitAt - 0.06, 0.4);
+            if (k > 0 && k < 1) { const s = Math.sin(k * Math.PI); e.dx += 60 * s; e.dy -= 30 * s; e.rot += 0.22 * s; e.lean += 8 * s; }
         }
-        // Ataque enemigo
         if (flags.enemyActs && t >= fx.enemyStart) {
             const et = t - fx.enemyStart;
             if (fx.eType === 'lunge') {
-                if (et < 0.12) { const k = easeOut(et / 0.12); e.dx += 16 * k; e.rot += 0.08 * k; e.charge = k; }
-                else if (et < fx.eHit) { const k = easeOut((et - 0.12) / (fx.eHit - 0.12)); e.dx += lerp(16, -318, k); e.rot = -0.12; e.sx = 1.08; e.sy = 0.92; e.charge = 1; }
-                else if (et < fx.eHit + 0.14) { const k = phase(et, fx.eHit, 0.14); e.dx = -318 + 10 * easeOut(k); e.rot = 0.10 * k; }
-                else { const k = easeInOut(phase(et, fx.eHit + 0.14, Math.max(0.01, fx.eDur - fx.eHit - 0.14))); e.dx = lerp(-308, 0, k); }
+                if (et < 0.14) { const k = easeOut(et / 0.14); e.dx += 18 * k; e.rot += 0.12 * k; e.sy = 1 - 0.1 * k; e.sx = 1 + 0.08 * k; e.lean += -6 * k; e.charge = k; }
+                else if (et < fx.eHit) { const k = easeOut((et - 0.14) / Math.max(0.01, fx.eHit - 0.14)); e.dx += lerp(18, -320, k); e.rot = lerp(0.12, -0.26, k); e.sx = 1.12; e.sy = 0.88; e.lean = -12; e.step = k * 8; e.charge = 1; }
+                else if (et < fx.eHit + 0.18) { const k = phase(et, fx.eHit, 0.18); e.dx = -320 + 14 * easeOut(k); e.rot = lerp(-0.26, 0.16, k); e.lean = -4 * (1 - k); e.charge = 1; }
+                else { const k = easeInOut(phase(et, fx.eHit + 0.18, Math.max(0.01, fx.eDur - fx.eHit - 0.18))); e.dx = lerp(-306, 0, k); e.dy = -Math.sin(k * Math.PI) * 14; e.rot = lerp(0.16, 0, k); }
             } else if (fx.eType === 'heavy') {
-                if (et < 0.18) { const k = easeOut(et / 0.18); e.dx += 20 * k; e.sy = 1 - 0.1 * k; e.sx = 1 + 0.1 * k; e.charge = k; }
-                else if (et < fx.eHit) { const k = easeOut((et - 0.18) / (fx.eHit - 0.18)); e.dx += lerp(20, -330, k); e.rot = -0.18; e.sx = 1.12; e.sy = 0.9; e.charge = 1; }
-                else if (et < fx.eHit + 0.16) { const k = phase(et, fx.eHit, 0.16); e.dx = -330 + 8 * k; e.rot = 0.14 * k; }
-                else { const k = easeInOut(phase(et, fx.eHit + 0.16, Math.max(0.01, fx.eDur - fx.eHit - 0.16))); e.dx = lerp(-322, 0, k); }
+                if (et < 0.22) { const k = easeOut(et / 0.22); e.dx += 24 * k; e.rot += 0.18 * k; e.sy = 1 + 0.06 * k; e.sx = 1 - 0.04 * k; e.lean += 8 * k; e.charge = k; }
+                else if (et < fx.eHit) { const k = easeOut((et - 0.22) / Math.max(0.01, fx.eHit - 0.22)); e.dx += lerp(24, -336, k); e.rot = lerp(0.18, -0.34, k); e.sx = 1.14; e.sy = 0.86; e.lean = -14; e.dy = -Math.sin(k * Math.PI) * 40; e.charge = 1; }
+                else if (et < fx.eHit + 0.2) { const k = phase(et, fx.eHit, 0.2); const s = Math.sin(k * Math.PI); e.dx = -336 + 16 * easeOut(k); e.rot = lerp(-0.34, 0.18, k); e.sx = 1 + 0.08 * s; e.sy = 1 - 0.08 * s; e.charge = 1; }
+                else { const k = easeInOut(phase(et, fx.eHit + 0.2, Math.max(0.01, fx.eDur - fx.eHit - 0.2))); e.dx = lerp(-320, 0, k); e.rot = lerp(0.18, 0, k); e.dy = -Math.sin(k * Math.PI) * 18; }
             } else if (fx.eType === 'venom') {
-                if (et < 0.14) { const k = easeOut(et / 0.14); e.dx += 12 * k; e.sy = 0.95; e.sx = 1.05; e.charge = k; }
-                else if (et < fx.eHit + 0.14) { const k = phase(et, 0.14, 0.26); e.dx = 12 * (1 - k); e.rot = -0.06; }
+                if (et < 0.18) { const k = easeOut(et / 0.18); e.dx += 14 * k; e.rot += 0.10 * k; e.sy = 1 + 0.05 * k; e.sx = 1 - 0.03 * k; e.lean += 6 * k; e.charge = k; }
+                else if (et < fx.eHit) { const k = (et - 0.18) / Math.max(0.01, fx.eHit - 0.18); e.dx = 14 * (1 - k) - 8 * Math.sin(k * Math.PI); e.rot = lerp(0.18, -0.12, k); e.charge = 1; }
+                else { const k = easeOut(phase(et, fx.eHit, Math.max(0.01, fx.eDur - fx.eHit))); e.dx = -6 * (1 - k); e.rot = -0.1 * (1 - k); }
             } else if (fx.eType === 'breath') {
-                if (et < 0.20) { const k = easeOut(et / 0.20); e.dx += 18 * k; e.rot -= 0.08 * k; e.charge = k; e.sy = 1 + 0.05 * k; }
-                else if (et < fx.eHit + 0.22) { e.dx = 18 - 8 * phase(et, 0.20, 0.2); e.rot = 0.08; e.sx = 1.05; e.sy = 1.05; e.charge = 1; }
-                else { const k = easeOut(phase(et, fx.eHit + 0.22, Math.max(0.01, fx.eDur - fx.eHit - 0.22))); e.dx = 10 * (1 - k); e.rot = 0.08 * (1 - k); }
+                if (et < 0.30) { const k = easeOut(et / 0.30); e.dx += 20 * k; e.rot -= 0.12 * k; e.sy = 1 + 0.09 * k; e.sx = 1 + 0.05 * k; e.lean = 6 * k; e.charge = k; }
+                else if (et < 0.88) { const k = phase(et, 0.30, 0.30); e.dx = 20 - 10 * easeOut(k) + Math.sin(animTime * 36) * 1.5; e.rot = 0.14; e.sx = 1.06; e.sy = 1.04; e.lean = -10; e.charge = 1; }
+                else { const k = easeOut(phase(et, 0.88, Math.max(0.01, fx.eDur - 0.88))); e.dx = 10 * (1 - k); e.rot = 0.14 * (1 - k); e.charge = 1 - k; }
             }
         }
         if (flags.enemyDead) {
-            const k = phase(t, Math.max(0, fx.hitAt) + 0.10, 0.52);
+            const k = phase(t, Math.max(0, fx.hitAt) + 0.12, 0.64);
             e.alpha = 1 - k;
-            e.rot += 0.45 * easeIn(k);
-            e.dy += 16 * easeIn(k);
+            e.rot += 0.9 * easeIn(k);
+            e.dy += 26 * easeIn(k);
+            e.sx *= 1 + 0.1 * k;
+            e.sy *= 1 - 0.18 * easeIn(k);
             if (k >= 1) e.vis = false;
         } else if (flags.enemyStunned) {
-            if (fx.hitAt >= 0 && t >= fx.hitAt && t < fx.hitAt + 0.3) {
-                const k = phase(t, fx.hitAt, 0.3);
-                e.sx = 1 - 0.05 * Math.sin(k * Math.PI);
-            }
-            if (fx.hitAt >= 0 && t > fx.hitAt + 0.15) e.rot += Math.sin(animTime * 3.2) * 0.05;
+            if (fx.hitAt >= 0 && t >= fx.hitAt && t < fx.hitAt + 0.34) { const k = phase(t, fx.hitAt, 0.34); e.sx *= 1 - 0.06 * Math.sin(k * Math.PI); e.sy *= 1 - 0.06 * Math.sin(k * Math.PI); }
+            if (fx.hitAt >= 0 && t > fx.hitAt + 0.15) { e.rot += Math.sin(animTime * 7) * 0.07; e.lean += Math.sin(animTime * 5.2) * 4; e.dy += Math.sin(animTime * 6) * 2; }
         }
-        if (flags.enemyEnraged && !flags.enemyDead) e.sy *= 1 + Math.sin(animTime * 6) * 0.02;
+        if (flags.enemyEnraged && !flags.enemyDead) { e.sy *= 1 + Math.sin(animTime * 7) * 0.03; e.lean += Math.sin(animTime * 4.4) * 2.5; }
+        e.wave = animTime * 5.5; e.waveAmp = 1.2;
         return e;
     }
-
     // ── Capas de efectos ──────────────────────────────────────────────────────
+    function fadeK(k) { return clamp01(1 - Math.pow(clamp01(k), 2.2)); }
+
     function drawGroundFx(fx, t, pal) {
         const px = COMBAT_LAYOUT.px, ex = COMBAT_LAYOUT.ex;
         const hitAt = fx.hitAt;
         if (fx.cls === 'mage' && fx.action !== 'defend') {
-            const castAt = fx.action === 'skill' ? 0.62 : (fx.action === 'heavy' ? 0.34 : 0.22);
-            const grow = phase(t, 0, fx.action === 'skill' ? 0.30 : 0.24);
-            const fade = 1 - phase(t, castAt, 0.28);
-            if (grow > 0 && fade > 0) drawMagicCircle(px, 214, 64, grow, pal, fade, animTime * 1.3);
+            const castAt = fx.castAt || (fx.action === 'skill' ? 0.66 : (fx.action === 'heavy' ? 0.40 : 0.42));
+            const grow = phase(t, 0, fx.action === 'skill' ? 0.34 : 0.28);
+            const fade = 1 - phase(t, castAt, 0.3);
+            if (grow > 0 && fade > 0) drawMagicCircle(px, 214, 66, grow, pal, fade, animTime * 1.4);
+            if (fx.action !== 'attack') {
+                const extraFade = 1 - phase(t, castAt + 0.06, 0.34);
+                if (extraFade > 0 && t > 0.08) drawMagicCircle(px, 214, 94, phase(t, 0.08, 0.3), pal, 0.55 * extraFade, -animTime * 0.9);
+            }
             if (fx.action === 'skill') {
-                const k = phase(t, 0.20, 0.30);
-                const fadeE = 1 - phase(t, 0.90, 0.22);
-                if (k > 0 && fadeE > 0) drawMagicCircle(ex, 214, 60, k, pal, fadeE, -animTime * 1.6);
+                const k = phase(t, 0.22, 0.34);
+                const fadeE = 1 - phase(t, hitAt + 0.06, 0.26);
+                if (k > 0 && fadeE > 0) drawMagicCircle(ex, 214, 64, k, pal, fadeE, -animTime * 1.7);
             }
         }
         if (fx.cls === 'warrior' && fx.action === 'heavy' && hitAt >= 0 && t >= hitAt) {
-            const slamX = px + 330 + 26;
-            const fade = 1 - phase(t, hitAt + 0.55, 0.5);
-            if (fade > 0) drawCrack(slamX, 214, phase(t, hitAt, 0.30), pal.light, fade);
-            drawShockRing(slamX, 214, 110, 22, phase(t, hitAt, 0.5), pal.light, 1);
-            drawShockRing(ex + 20, 214, 70, 15, phase(t, hitAt, 0.45), [255, 220, 160], 0.8);
+            const slamX = px + 344;
+            const fade = 1 - phase(t, hitAt + 0.62, 0.5);
+            if (fade > 0) drawCrack(slamX, 214, phase(t, hitAt, 0.32), pal.light, fade);
+            drawShockRing(slamX, 214, 130, 26, phase(t, hitAt, 0.56), pal.light, 1);
+            drawShockRing(slamX, 214, 84, 17, phase(t, hitAt + 0.05, 0.5), [255, 224, 160], 0.85);
+            drawShockRing(ex + 24, 214, 62, 13, phase(t, hitAt, 0.44), [255, 200, 120], 0.7);
         }
         if (fx.cls === 'warrior' && fx.action === 'skill' && hitAt >= 0 && t >= hitAt) {
-            drawShockRing(ex - 26, 214, 86, 18, phase(t, hitAt, 0.42), pal.light, 0.9);
+            drawShockRing(ex - 20, 214, 102, 22, phase(t, hitAt, 0.48), pal.light, 0.95);
+            drawShockRing(ex - 20, 214, 66, 14, phase(t, hitAt + 0.04, 0.42), [255, 240, 200], 0.8);
+            const cf = 1 - phase(t, hitAt + 0.5, 0.46);
+            if (cf > 0) drawCrack(ex - 10, 214, phase(t, hitAt, 0.3), pal.light, cf);
         }
         if (fx.cls === 'mage' && fx.action === 'skill' && hitAt >= 0 && t >= hitAt) {
-            drawShockRing(ex, 212, 120, 26, phase(t, hitAt, 0.5), pal.light, 1);
-            drawShockRing(ex, 212, 80, 18, phase(t, hitAt + 0.04, 0.44), [255, 255, 255], 0.8);
+            drawShockRing(ex, 212, 138, 30, phase(t, hitAt, 0.54), pal.light, 1);
+            drawShockRing(ex, 212, 94, 20, phase(t, hitAt + 0.04, 0.48), [255, 255, 255], 0.85);
+            drawShockRing(ex, 212, 56, 12, phase(t, hitAt + 0.08, 0.42), pal.main, 0.7);
+        }
+        if (fx.cls === 'mage' && fx.action === 'heavy' && hitAt >= 0 && t >= hitAt) {
+            drawShockRing(ex, 212, 110, 24, phase(t, hitAt, 0.48), pal.light, 0.9);
         }
         if (fx.cls === 'rogue' && hitAt >= 0 && t >= hitAt) {
-            drawShockRing(ex - 10, 212, 54, 12, phase(t, hitAt, 0.36), pal.light, 0.7);
+            const big = fx.action === 'heavy' || fx.action === 'skill';
+            drawShockRing(ex - 4, 212, big ? 76 : 58, big ? 16 : 12, phase(t, hitAt, 0.4), pal.light, 0.8);
+        }
+        if (fx.hitPlayerAt >= 0 && !fx.flags.playerDodged && t >= fx.hitPlayerAt) {
+            const heavy = fx.eType === 'heavy' || fx.eType === 'breath';
+            const col = fx.eType === 'venom' ? [150, 230, 110] : (fx.eType === 'breath' ? [255, 170, 80] : [255, 160, 130]);
+            drawShockRing(px + 8, 214, heavy ? 86 : 62, heavy ? 18 : 13, phase(t, fx.hitPlayerAt, 0.42), col, 0.72);
+            if (heavy) {
+                const cf = 1 - phase(t, fx.hitPlayerAt + 0.4, 0.4);
+                if (cf > 0) drawCrack(px + 8, 214, phase(t, fx.hitPlayerAt, 0.3), col, cf * 0.8);
+            }
+        }
+    }
+
+    function drawCombatBackFx(fx, t, pal) {
+        if (!fx) return;
+        const hitAt = fx.hitAt;
+        if (fx.cls === 'warrior' && fx.action === 'attack') {
+            const a = phase(t, 0.12, 0.08) * (1 - phase(t, hitAt + 0.04, 0.3));
+            if (a > 0) drawSpeedLines(64, 232, 0.5 * a, pal.light, false, 3.1);
+        } else if (fx.cls === 'warrior' && fx.action === 'heavy') {
+            const a = phase(t, 0.14, 0.12) * (1 - phase(t, hitAt + 0.05, 0.4));
+            if (a > 0) drawSpeedLines(50, 236, 0.42 * a, pal.light, false, 7.7);
+        } else if (fx.cls === 'warrior' && fx.action === 'skill') {
+            const a = phase(t, 0.1, 0.08) * (1 - phase(t, hitAt + 0.08, 0.3));
+            if (a > 0) drawSpeedLines(64, 232, 0.58 * a, pal.light, false, 5.5);
+        } else if (fx.cls === 'rogue' && fx.action === 'attack') {
+            const a = phase(t, 0.04, 0.06) * (1 - phase(t, hitAt + 0.04, 0.26));
+            if (a > 0) drawSpeedLines(70, 226, 0.45 * a, pal.light, false, 9.3);
+        } else if (fx.cls === 'mage' && fx.action === 'skill' && hitAt >= 0 && t >= hitAt - 0.04) {
+            const a = 1 - phase(t, hitAt + 0.02, 0.3);
+            if (a > 0) drawSpeedLines(60, 230, 0.32 * a, pal.light, true, 11.7);
         }
     }
 
     function drawPlayerFx(fx, t, pal) {
         const px = COMBAT_LAYOUT.px, ex = COMBAT_LAYOUT.ex;
-        const hitAt = fx.hitAt, ecx = ex - 36, ecy = 124;
+        const hitAt = fx.hitAt;
         const cls = fx.cls, action = fx.action;
+        const eCx = ex - 4, eCy = 128;
         if (action === 'defend') return;
 
         if (cls === 'warrior') {
             if (action === 'attack') {
-                const dk = phase(t, 0.08, 0.16);
-                const fadeD = 1 - phase(t, hitAt + 0.02, 0.2);
-                if (dk > 0 && fadeD > 0) drawDashStreaks(px + 20, px + 330 * easeOut(dk), 190, pal, 0.7 * fadeD);
-                const k1 = phase(t, hitAt - 0.07, 0.26);
-                if (k1 > 0 && k1 < 1) drawSlashArc(ecx + 14, ecy, 64, -2.5, 0.6, 15 + (fx.crit ? 4 : 0), k1, pal.main, 1 - Math.pow(k1, 3), pal);
-                const k2 = phase(t, hitAt + 0.01, 0.24);
-                if (k2 > 0 && k2 < 1) drawSlashArc(ecx + 6, ecy + 8, 48, -2.2, 0.9, 8, k2, pal.light, 0.85 * (1 - k2), pal);
-                const ik = phase(t, hitAt - 0.05, 0.42);
-                if (ik > 0 && ik < 1) drawImpactBurst(ecx + 10, ecy, ik * 1.2, pal, fx.crit);
-            } else if (action === 'heavy') {
-                const jk = phase(t, 0.10, 0.10);
-                if (jk > 0 && jk < 1) { drawDustBurst(px + 8, 212, jk, -1, 0.9); drawDustBurst(px + 14, 212, jk, 1, 0.7); }
-                const sk = phase(t, hitAt - 0.12, 0.18);
-                if (sk > 0 && sk < 1) drawSlashArc(px + 340, 150, 78, -2.9, 0.2, 18, sk, pal.light, 1 - sk * sk, pal);
+                const dk = phase(t, 0.13, 0.13);
+                const fadeD = 1 - phase(t, hitAt + 0.05, 0.28);
+                if (dk > 0 && fadeD > 0) drawDashStreaks(px + 20, px + 24 + 320 * easeOut(dk), 188, pal, 0.8 * fadeD);
+                const k1 = phase(t, hitAt - 0.055, 0.3);
+                if (k1 > 0 && k1 < 1) drawSlashArc(eCx + 6, eCy + 4, 80, -2.55, 0.55, 17 + (fx.crit ? 4 : 0), k1, [255, 226, 170], fadeK(k1), pal);
+                const k2 = phase(t, hitAt + 0.015, 0.26);
+                if (k2 > 0 && k2 < 1) drawSlashArc(eCx - 4, eCy + 8, 64, -2.2, 0.95, 12, k2, pal.light, fadeK(k2), pal);
                 const ik = phase(t, hitAt - 0.04, 0.46);
-                if (ik > 0 && ik < 1) drawImpactBurst(px + 340, 176, ik * 1.15, pal, true);
-                const dk = phase(t, hitAt - 0.02, 0.5);
-                if (dk > 0 && dk < 1) { drawDustBurst(px + 336, 214, dk, -1, 1); drawDustBurst(px + 350, 214, dk, 1, 1); }
-            } else if (action === 'skill') {
-                const dk = phase(t, 0.06, 0.18);
-                const fadeD = 1 - phase(t, hitAt + 0.04, 0.22);
+                if (ik > 0 && ik < 1) drawImpactBurst(eCx + 4, eCy, ik, pal, fx.crit);
+            } else if (action === 'heavy') {
+                const jk = phase(t, 0.16, 0.32);
+                if (jk > 0 && jk < 1) { drawDustBurst(px + 8, 214, jk, -1, 0.9); drawDustBurst(px + 16, 214, jk, 1, 0.75); }
+                if (t >= 0.16 && t < hitAt) {
+                    const dk = phase(t, 0.16, hitAt - 0.16);
+                    const sx = px + 24 + 220 * Math.max(0, (dk - 0.5) * 2) + 110 * Math.min(1, dk * 2);
+                    const sy = 196 - Math.sin(Math.min(1, dk) * Math.PI * 0.5) * 58;
+                    drawStreak(sx, sy - 8, sx - 26, sy - 74, 9, pal.light, 0.55);
+                    drawStreak(sx + 8, sy, sx - 12, sy - 52, 5, [255, 255, 255], 0.45);
+                }
+                const sk = phase(t, hitAt - 0.085, 0.32);
+                if (sk > 0 && sk < 1) drawSlashArc(eCx + 4, eCy + 16, 90, -3.0, 0.35, 21 + (fx.crit ? 4 : 0), sk, [255, 228, 172], fadeK(sk), pal);
+                if (sk > 0.15 && sk < 0.95) drawSlashArc(eCx - 8, eCy + 14, 78, 2.9, 0.15, 15, phase(t, hitAt - 0.02, 0.3), pal.light, 0.9, pal);
+                const ik = phase(t, hitAt - 0.03, 0.52);
+                if (ik > 0 && ik < 1) drawImpactBurst(eCx + 6, eCy + 16, ik, pal, true);
+                const dk2 = phase(t, hitAt - 0.01, 0.55);
+                if (dk2 > 0 && dk2 < 1) { drawDustBurst(px + 338, 214, dk2, -1, 1); drawDustBurst(px + 352, 214, dk2, 1, 1); }
+            } else {
+                const dk = phase(t, 0.11, 0.19);
+                const fadeD = 1 - phase(t, hitAt + 0.05, 0.3);
                 if (dk > 0 && fadeD > 0) {
-                    const dxHead = px + 334 * easeOut(dk);
-                    drawDashStreaks(px + 10, dxHead, 190, pal, 1 * fadeD);
-                    const rx = dxHead + 46, ry = 134;
-                    drawRadialGlow(rx, ry, 44, pal.glow[0], pal.glow[1], pal.glow[2], 0.5 * fadeD);
+                    const headX = px - 14 + 352 * easeIn(dk);
+                    drawDashStreaks(px + 4, headX, 188, pal, 1 * fadeD);
+                    const rx = headX + 46, ry = 132;
+                    drawRadialGlow(rx, ry, 52, pal.glow[0], pal.glow[1], pal.glow[2], 0.65 * fadeD);
+                    drawStreak(rx - 30, ry, rx + 22, ry, 7, pal.light, 0.9 * fadeD);
+                    drawStreak(rx - 18, ry - 20, rx + 18, ry - 12, 5, [255, 255, 255], 0.75 * fadeD);
+                    drawStreak(rx - 18, ry + 20, rx + 18, ry + 12, 5, [255, 255, 255], 0.75 * fadeD);
                     offCtx.save();
-                    offCtx.strokeStyle = rgb(pal.light[0], pal.light[1], pal.light[2], 0.9 * fadeD);
-                    offCtx.lineWidth = 6;
-                    offCtx.beginPath(); offCtx.arc(rx - 18, ry, 34, -1.1, 1.1, false); offCtx.stroke();
-                    offCtx.strokeStyle = rgb(255, 255, 255, 0.8 * fadeD);
-                    offCtx.lineWidth = 2;
-                    offCtx.beginPath(); offCtx.arc(rx - 24, ry, 30, -0.9, 0.9, false); offCtx.stroke();
+                    offCtx.fillStyle = rgb(pal.light[0], pal.light[1], pal.light[2], 0.92 * fadeD);
+                    offCtx.beginPath(); offCtx.moveTo(rx + 40, ry); offCtx.lineTo(rx + 4, ry - 30); offCtx.lineTo(rx + 4, ry + 30); offCtx.closePath(); offCtx.fill();
+                    offCtx.fillStyle = rgb(255, 255, 255, 0.9 * fadeD);
+                    offCtx.beginPath(); offCtx.moveTo(rx + 30, ry); offCtx.lineTo(rx + 10, ry - 16); offCtx.lineTo(rx + 10, ry + 16); offCtx.closePath(); offCtx.fill();
                     offCtx.restore();
                 }
-                const ik = phase(t, hitAt - 0.05, 0.44);
-                if (ik > 0 && ik < 1) drawImpactBurst(ecx + 16, ecy, ik * 1.2, pal, fx.crit);
-                const sw = phase(t, hitAt - 0.06, 0.30);
-                if (sw > 0 && sw < 1) drawSlashArc(ecx + 16, ecy, 58, -2.3, 0.8, 14, sw, pal.main, 1 - sw * sw, pal);
+                const ik = phase(t, hitAt - 0.045, 0.48);
+                if (ik > 0 && ik < 1) drawImpactBurst(eCx + 8, eCy, ik, pal, fx.crit);
+                const sw = phase(t, hitAt - 0.05, 0.32);
+                if (sw > 0 && sw < 1) drawSlashArc(eCx + 8, eCy, 82, -2.35, 0.8, 16, sw, pal.light, fadeK(sw), pal);
+                const wk = phase(t, hitAt, 0.3);
+                if (wk > 0 && wk < 1) drawShockRing(eCx + 4, eCy, 46, 52, wk, [255, 236, 170], 0.8);
             }
         } else if (cls === 'mage') {
-            const castAt = action === 'skill' ? 0.62 : (action === 'heavy' ? 0.34 : 0.22);
+            const castAt = fx.castAt || (action === 'skill' ? 0.66 : (action === 'heavy' ? 0.40 : 0.42));
+            const hx = px + 52, hy = 122;
             const chargeK = phase(t, 0, castAt);
             if (chargeK > 0 && chargeK < 1) {
-                const hx = px + 48, hy = 124;
-                const rMax = action === 'heavy' ? 13 : (action === 'attack' ? 9 : 7);
-                drawOrb(hx, hy, rMax * (0.3 + easeOut(chargeK) * 0.7), pal, 1, animTime);
-                if (action === 'heavy') {
-                    for (let i = 0; i < 2; i++) {
-                        const a = animTime * 4.5 + i * Math.PI;
-                        drawOrb(hx + Math.cos(a) * 26, hy + Math.sin(a) * 16, 4, pal, 0.9, animTime + i);
+                const rMax = action === 'heavy' ? 15 : (action === 'attack' ? 11 : 9);
+                const r = rMax * (0.32 + 0.68 * easeOut(chargeK)) * (1 + 0.08 * Math.sin(animTime * 21));
+                drawOrb(hx, hy, r, pal, 1, animTime);
+                const motes = action === 'heavy' ? 3 : (action === 'skill' ? 4 : 1);
+                for (let i = 0; i < motes; i++) {
+                    const a = animTime * (5.5 + i * 0.8) + i * 2.094;
+                    const rad = 20 + chargeK * (action === 'skill' ? 30 : 16);
+                    drawOrb(hx + Math.cos(a) * rad, hy + Math.sin(a) * rad * 0.72, 4 + i * 0.5, pal, 0.9, animTime + i);
+                }
+                if (action !== 'attack' && chargeK > 0.25) {
+                    for (let i = 0; i < 3; i++) {
+                        const a = animTime * 9 + i * 2.1;
+                        drawLightning(hx, hy, hx + Math.cos(a) * (24 + 18 * chargeK), hy + Math.sin(a) * (18 + 14 * chargeK), 1.3, pal.light, 0.55 * chargeK, Math.floor(animTime * 24) + i * 13, 7);
                     }
+                }
+                // Motas ascendentes alrededor del mago
+                for (let i = 0; i < 4; i++) {
+                    const u = (animTime * 1.3 + i * 0.27) % 1;
+                    fillRect(Math.round(px - 26 + i * 22 + Math.sin(u * 6 + i) * 8), Math.round(196 - u * 84), 3, 3, pal.light[0], pal.light[1], pal.light[2], 0.75 * chargeK * (1 - u));
                 }
             }
             if (action === 'skill') {
-                const conv = phase(t, 0.46, 0.16);
-                for (let i = 0; i < 3; i++) {
-                    const a = animTime * 3.6 + i * 2.094;
-                    const ox = lerp(px + Math.cos(a) * 42, px + 50, easeIn(conv));
-                    const oy = lerp(132 + Math.sin(a) * 20, 124, easeIn(conv));
-                    const vis = phase(t, 0.26, 0.12) * (1 - phase(t, 0.62, 0.06));
-                    if (vis > 0) drawOrb(ox, oy, 8, pal, vis, animTime + i);
+                // Motas que convergen al orbe antes del haz
+                for (let i = 0; i < 4; i++) {
+                    const conv = phase(t, 0.30 + i * 0.05, 0.30);
+                    if (conv > 0 && conv < 1) {
+                        const a = i * 1.57 + animTime * 3;
+                        const rad = lerp(70, 6, easeIn(conv));
+                        drawOrb(hx + Math.cos(a) * rad, hy + Math.sin(a) * rad * 0.7, 6, pal, 1 - conv * 0.5, animTime + i);
+                    }
                 }
-                if (t >= 0.60 && t <= 0.94) {
-                    const bk = phase(t, 0.60, 0.07);
-                    const fade = 1 - phase(t, 0.86, 0.08);
-                    const w = (11 + Math.sin(animTime * 42) * 4) * (0.35 + easeOut(bk) * 0.65) * fade;
-                    const x0 = px + 50, y0 = 124, x1 = ex - 8, y1 = 122;
+                if (t >= castAt - 0.03 && t <= hitAt + 0.1) {
+                    const bk = phase(t, castAt - 0.03, 0.07);
+                    const fade = 1 - phase(t, hitAt, 0.09);
+                    const w = (15 + Math.sin(animTime * 46) * 5) * (0.3 + easeOut(bk) * 0.7) * fade;
+                    const x0 = hx, y0 = hy, x1 = ex - 10, y1 = 124;
                     drawBeam(x0, y0, x1, y1, w, pal, fade);
                     for (let i = 0; i < 5; i++) {
-                        const off = Math.sin(animTime * 30 + i * 1.7) * (10 + i * 2);
-                        drawBeam(x0, y0 + off * 0.4, x1, y1 + off, Math.max(1, w * 0.18), { main: pal.light, light: [255, 255, 255], glow: pal.glow }, 0.5 * fade);
+                        const off = Math.sin(animTime * 34 + i * 1.7) * (10 + i * 3);
+                        drawBeam(x0, y0 + off * 0.35, x1, y1 + off, Math.max(1, w * 0.16), { main: pal.light, light: [255, 255, 255], glow: pal.glow }, 0.55 * fade);
                     }
-                    drawRadialGlow(x0, y0, 30 + w, pal.glow[0], pal.glow[1], pal.glow[2], 0.7 * fade);
-                    drawRadialGlow(x1, y1, 42 + w, pal.glow[0], pal.glow[1], pal.glow[2], 0.65 * fade);
+                    drawLightning(x0, y0, x1, y1, 2.2, [200, 225, 255], 0.85 * fade, Math.floor(animTime * 30), 26);
+                    drawLightning(x0, y0, x1, y1, 1.5, [255, 255, 255], 0.9 * fade, Math.floor(animTime * 30) + 77, 34);
+                    // Anillos viajando por el haz
+                    for (let i = 0; i < 4; i++) {
+                        const u = (animTime * 2.6 + i * 0.25) % 1;
+                        const rx = lerp(x0, x1, u);
+                        offCtx.save();
+                        offCtx.strokeStyle = rgb(255, 255, 255, 0.65 * fade * (0.4 + 0.6 * (1 - u)));
+                        offCtx.lineWidth = 3;
+                        offCtx.beginPath(); offCtx.ellipse(rx, y0, 8 + w * 0.3, 20 + w * 0.5, 0, 0, Math.PI * 2); offCtx.stroke();
+                        offCtx.restore();
+                    }
+                    drawRadialGlow(x0, y0, 34 + w, pal.glow[0], pal.glow[1], pal.glow[2], 0.8 * fade);
+                    drawRadialGlow(x1, y1, 50 + w, pal.glow[0], pal.glow[1], pal.glow[2], 0.75 * fade);
                 }
-                const nk = phase(t, hitAt - 0.05, 0.46);
-                if (nk > 0 && nk < 1) drawImpactBurst(ex - 8, 122, nk * 1.2, pal, true);
+                const nk = phase(t, hitAt - 0.045, 0.5);
+                if (nk > 0 && nk < 1) drawImpactBurst(ex - 8, 124, nk, pal, true);
+                const nk2 = phase(t, hitAt + 0.02, 0.42);
+                if (nk2 > 0 && nk2 < 1) drawImpactBurst(ex - 4, 132, nk2, pal, false);
                 return;
             }
             const mp = mageProjectile(fx);
-            if (t >= mp.castAt && t <= fx.hitAt + 0.02) {
+            if (t >= mp.castAt && t <= fx.hitAt + 0.03) {
                 const u = clamp01((t - mp.castAt) / Math.max(0.05, mp.travel));
-                const r = action === 'heavy' ? 17 : 12;
-                for (let j = 4; j >= 1; j--) {
+                const r = action === 'heavy' ? 19 : 13;
+                for (let j = 6; j >= 1; j--) {
                     const uu = clamp01(u - j * 0.05);
                     const pp = mp.posAt(uu);
-                    drawRadialGlow(pp.x, pp.y, r * (1.7 - j * 0.28), pal.glow[0], pal.glow[1], pal.glow[2], 0.34 * (1 - j * 0.18));
-                    offCtx.fillStyle = rgb(pal.main[0], pal.main[1], pal.main[2], 0.5 * (1 - j * 0.2));
-                    offCtx.beginPath(); offCtx.arc(pp.x, pp.y, r * (1 - j * 0.18), 0, Math.PI * 2); offCtx.fill();
+                    const rr = r * (1.15 - j * 0.11);
+                    drawRadialGlow(pp.x, pp.y, rr * 2.3, pal.glow[0], pal.glow[1], pal.glow[2], 0.42 * (1 - j * 0.11));
+                    offCtx.fillStyle = rgb(pal.main[0], pal.main[1], pal.main[2], 0.55 * (1 - j * 0.1));
+                    offCtx.beginPath(); offCtx.arc(pp.x, pp.y, rr, 0, Math.PI * 2); offCtx.fill();
+                    if (j <= 3) { offCtx.fillStyle = rgb(255, 255, 255, 0.7 * (1 - j * 0.2)); offCtx.beginPath(); offCtx.arc(pp.x, pp.y, rr * 0.4, 0, Math.PI * 2); offCtx.fill(); }
                 }
                 const cur = mp.posAt(u);
-                drawOrb(cur.x, cur.y, r * (0.9 + 0.1 * Math.sin(animTime * 22)), pal, 1, animTime);
+                drawOrb(cur.x, cur.y, r * (0.92 + 0.08 * Math.sin(animTime * 24)), pal, 1, animTime);
+                for (let i = 0; i < 3; i++) {
+                    const a = animTime * (10 + i * 2) + i * 2.1;
+                    drawStarSpark(cur.x + Math.cos(a) * r * 1.6, cur.y + Math.sin(a) * r * 1.2, 6, [255, 255, 255], 0.8, a);
+                }
             }
-            if (t > fx.hitAt && t < fx.hitAt + 0.45) {
-                const ik = phase(t, fx.hitAt - 0.05, 0.44);
-                if (ik > 0 && ik < 1) drawImpactBurst(ex - 10, 122, ik * (action === 'heavy' ? 1.35 : 1.1), pal, fx.crit || action === 'heavy');
+            const ik = phase(t, hitAt - 0.045, 0.46);
+            if (ik > 0 && ik < 1) drawImpactBurst(ex - 8, 124, ik * (action === 'heavy' ? 1.1 : 1), pal, fx.crit || action === 'heavy');
+            if (t > fx.hitAt && t < fx.hitAt + 0.5) {
+                drawShockRing(ex - 6, 124, action === 'heavy' ? 100 : 84, action === 'heavy' ? 84 : 72, phase(t, fx.hitAt, 0.46), pal.light, 1);
             }
-            if (action === 'heavy' && t >= fx.hitAt && t < fx.hitAt + 0.5) {
-                drawShockRing(ex - 6, 124, 90, 78, phase(t, fx.hitAt, 0.46), pal.light, 1);
+            if (action === 'heavy') {
+                const ik2 = phase(t, fx.hitAt + 0.05, 0.44);
+                if (ik2 > 0 && ik2 < 1) drawImpactBurst(ex - 2, 132, ik2, pal, false);
             }
         } else {
             if (action === 'attack') {
-                const dk = phase(t, 0.04, 0.12);
-                const fadeD = 1 - phase(t, hitAt + 0.05, 0.18);
-                if (dk > 0 && fadeD > 0) drawDashStreaks(px + 16, px + 340 * easeOut(dk), 200, pal, 0.6 * fadeD);
-                drawSlashX(ecx + 6, ecy, 66, phase(t, hitAt - 0.05, 0.2), phase(t, hitAt + 0.01, 0.2), 12, pal, 1);
-                const ik = phase(t, hitAt - 0.05, 0.36);
-                if (ik > 0 && ik < 1) drawImpactBurst(ecx + 4, ecy, ik, pal, fx.crit);
+                const dk = phase(t, 0.04, 0.13);
+                const fadeD = 1 - phase(t, hitAt + 0.05, 0.22);
+                if (dk > 0 && fadeD > 0) drawDashStreaks(px + 16, px + 24 + 320 * easeIn(dk), 196, pal, 0.75 * fadeD);
+                const sk = phase(t, 0.0, 0.3);
+                if (sk > 0 && sk < 1) drawSmokePuff(px + 10, 196, sk, [120, 132, 124], 0.85);
+                const k1 = phase(t, hitAt - 0.04, 0.22), k2 = phase(t, hitAt + 0.015, 0.22);
+                if (k1 > 0 && k1 < 1) drawSlashX(eCx + 2, eCy, 86, k1, 0, 15 + (fx.crit ? 3 : 0), pal, 1);
+                if (k2 > 0 && k2 < 1) drawSlashX(eCx + 2, eCy, 86, 0, k2, 15 + (fx.crit ? 3 : 0), pal, 1);
+                const ik = phase(t, hitAt - 0.04, 0.4);
+                if (ik > 0 && ik < 1) drawImpactBurst(eCx + 2, eCy, ik, pal, fx.crit);
             } else if (action === 'heavy') {
-                const smokeIn = phase(t, 0, 0.16);
-                if (smokeIn > 0 && smokeIn < 1) drawSmokePuff(px + 8, 190, smokeIn, [120, 132, 124], 0.9);
-                const appearK = phase(t, 0.08, 0.12);
-                if (appearK > 0 && appearK < 1) drawSmokePuff(ex + 92, 180, appearK, [130, 150, 132], 0.8);
-                const dk = phase(t, 0.10, 0.10);
-                const fadeD = 1 - phase(t, hitAt + 0.06, 0.2);
-                if (dk > 0 && fadeD > 0) drawDashStreaks(ex + 60, ex + 60 - 210 * easeOut(dk), 190, pal, 0.7 * fadeD);
-                drawSlashX(ecx + 6, ecy, 70, phase(t, hitAt - 0.06, 0.2), phase(t, hitAt, 0.2), 14, pal, 1);
-                const k3 = phase(t, hitAt + 0.07, 0.2);
-                if (k3 > 0 && k3 < 1) drawSlashArc(ecx + 6, ecy + 18, 60, 0.25, 2.95, 10, k3, pal.light, 0.9 * (1 - k3), pal);
-                const ik = phase(t, hitAt - 0.05, 0.4);
-                if (ik > 0 && ik < 1) drawImpactBurst(ecx + 4, ecy, ik * 1.15, pal, true);
+                const smokeIn = phase(t, 0, 0.26);
+                if (smokeIn > 0 && smokeIn < 1) drawSmokePuff(px + 8, 192, smokeIn, [120, 132, 124], 0.95);
+                const appearK = phase(t, 0.08, 0.22);
+                if (appearK > 0 && appearK < 1) drawSmokePuff(ex + 96, 176, appearK, [130, 150, 132], 0.85);
+                const dk = phase(t, 0.12, 0.13);
+                const fadeD = 1 - phase(t, hitAt + 0.05, 0.22);
+                if (dk > 0 && fadeD > 0) drawDashStreaks(ex + 92, ex + 92 - 210 * easeOut(dk), 190, pal, 0.8 * fadeD);
+                const k1 = phase(t, hitAt - 0.05, 0.22), k2 = phase(t, hitAt + 0.01, 0.22);
+                if (k1 > 0 && k1 < 1) drawSlashX(eCx + 4, eCy, 88, k1, 0, 17, pal, 1);
+                if (k2 > 0 && k2 < 1) drawSlashX(eCx + 4, eCy, 88, 0, k2, 17, pal, 1);
+                const k3 = phase(t, hitAt + 0.07, 0.22);
+                if (k3 > 0 && k3 < 1) drawSlashArc(eCx + 4, eCy + 16, 70, 0.25, 2.95, 12, k3, pal.light, fadeK(k3), pal);
+                const bk = phase(t, hitAt - 0.03, 0.34);
+                if (bk > 0 && bk < 1) drawStreak(ex + 86, eCy + 2, ex - 34, eCy + 8, 10, pal.light, fadeK(bk));
+                const ik = phase(t, hitAt - 0.04, 0.42);
+                if (ik > 0 && ik < 1) drawImpactBurst(eCx + 4, eCy, ik, pal, true);
+                const smokeOut = phase(t, 0.44, 0.26);
+                if (smokeOut > 0 && smokeOut < 1) drawSmokePuff(ex + 96, 176, smokeOut, [130, 156, 134], 0.85);
+                const homeK = phase(t, 0.62, 0.24);
+                if (homeK > 0 && homeK < 1) drawSmokePuff(px + 8, 192, homeK, [120, 132, 124], 0.75);
             } else {
-                const smokeIn = phase(t, 0, 0.18);
-                if (smokeIn > 0 && smokeIn < 1) drawSmokePuff(px + 8, 190, smokeIn, [120, 132, 124], 1);
-                const appearK = phase(t, 0.10, 0.16);
-                if (appearK > 0 && appearK < 1) drawSmokePuff(ex + 96, 176, appearK, [130, 156, 134], 0.9);
-                const smokeOut = phase(t, 0.40, 0.18);
-                if (smokeOut > 0 && smokeOut < 1) drawSmokePuff(ex + 92, 176, smokeOut, [130, 156, 134], 0.8);
-                const homeK = phase(t, 0.56, 0.14);
-                if (homeK > 0 && homeK < 1) drawSmokePuff(px + 8, 190, homeK, [120, 132, 124], 0.7);
-                const dk = phase(t, 0.12, 0.14);
-                const fadeD = 1 - phase(t, hitAt + 0.08, 0.24);
-                if (dk > 0 && fadeD > 0) drawDashStreaks(ex + 90, ex + 90 - 150 * easeOut(dk), 168, pal, 0.8 * fadeD);
-                const sk = phase(t, hitAt - 0.04, 0.18);
-                if (sk > 0 && sk < 1) drawStreak(ex + 10, ecy, ex - 52, ecy + 6, 10, pal.light, 1 - sk * sk);
-                drawSlashX(ecx + 10, ecy, 60, phase(t, hitAt - 0.06, 0.18), phase(t, hitAt - 0.01, 0.18), 11, pal, 0.95);
-                const ik = phase(t, hitAt - 0.05, 0.42);
-                if (ik > 0 && ik < 1) drawImpactBurst(ex + 6, ecy, ik * 1.25, pal, true);
+                const smokeIn = phase(t, 0, 0.28);
+                if (smokeIn > 0 && smokeIn < 1) drawSmokePuff(px + 8, 192, smokeIn, [120, 132, 124], 1);
+                const appearK = phase(t, 0.10, 0.26);
+                if (appearK > 0 && appearK < 1) drawSmokePuff(ex + 98, 176, appearK, [130, 156, 134], 0.9);
+                const dk = phase(t, 0.14, 0.16);
+                const fadeD = 1 - phase(t, hitAt + 0.06, 0.26);
+                if (dk > 0 && fadeD > 0) drawDashStreaks(ex + 94, ex + 94 - 160 * easeOut(dk), 168, pal, 0.85 * fadeD);
+                const k1 = phase(t, hitAt - 0.05, 0.22), k2 = phase(t, hitAt + 0.01, 0.22);
+                if (k1 > 0 && k1 < 1) drawSlashX(eCx + 6, eCy, 94, k1, 0, 19, pal, 1);
+                if (k2 > 0 && k2 < 1) drawSlashX(eCx + 6, eCy, 94, 0, k2, 19, pal, 1);
+                const sk = phase(t, hitAt - 0.035, 0.2);
+                if (sk > 0 && sk < 1) drawStreak(ex + 50, eCy + 4, ex - 56, eCy + 12, 12, pal.light, fadeK(sk));
+                const k3 = phase(t, hitAt + 0.06, 0.26);
+                if (k3 > 0 && k3 < 1) drawSlashArc(eCx + 4, eCy + 14, 76, 0.3, 2.9, 13, k3, pal.light, fadeK(k3), pal);
+                const ik = phase(t, hitAt - 0.045, 0.46);
+                if (ik > 0 && ik < 1) drawImpactBurst(eCx + 4, eCy, ik * 1.05, pal, true);
+                const pk = phase(t, hitAt, 0.42);
+                if (pk > 0 && pk < 1) drawShockRing(ex + 4, eCy + 6, 76, 64, pk, [150, 230, 110], 0.85);
+                const smokeOut = phase(t, 0.52, 0.24);
+                if (smokeOut > 0 && smokeOut < 1) drawSmokePuff(ex + 98, 176, smokeOut, [130, 156, 134], 0.85);
+                const homeK = phase(t, 0.68, 0.24);
+                if (homeK > 0 && homeK < 1) drawSmokePuff(px + 8, 192, homeK, [120, 132, 124], 0.8);
             }
         }
     }
@@ -2956,27 +3251,31 @@
         const px = COMBAT_LAYOUT.px, ex = COMBAT_LAYOUT.ex;
         const flags = fx.flags;
         const hitAt = fx.hitAt;
-        const pCx = px, pCy = 138;
+        const pCx = px + 4, pCy = 136;
 
         if (flags.enemyStunned && (hitAt < 0 || t >= hitAt - 0.02)) {
-            const k = hitAt >= 0 ? phase(t, hitAt, 0.2) : 1;
-            if (k > 0.2) drawStunStars(ex + ePose.dx, 58 + ePose.dy, animTime, clamp01(k * 1.4) * ePose.alpha);
+            const k = hitAt >= 0 ? phase(t, hitAt, 0.22) : 1;
+            if (k > 0.2) drawStunStars(ex + ePose.dx, 56 + ePose.dy, animTime, clamp01(k * 1.4) * ePose.alpha);
         }
         if (flags.ignoredShield && hitAt >= 0 && t >= hitAt) {
-            const k = phase(t, hitAt, 0.4);
-            drawShockRing(ex, 124, 62, 66, k, [170, 235, 255], 0.9);
+            const k = phase(t, hitAt, 0.42);
+            drawShockRing(ex, 124, 64, 68, k, [170, 235, 255], 0.9);
+            drawShockRing(ex, 124, 40, 44, clamp01(k * 1.2), [255, 255, 255], 0.7);
         }
         if (flags.enemyDead && hitAt >= 0 && t >= hitAt) {
-            const k = phase(t, hitAt + 0.1, 0.72);
+            // Estallido de ceniza y luz al caer
+            const bk = phase(t, hitAt - 0.02, 0.5);
+            if (bk > 0 && bk < 1) drawImpactBurst(ex, 126, bk, { light: [255, 220, 170], glow: [255, 130, 70] }, fx.crit);
+            const k = phase(t, hitAt + 0.1, 0.74);
             if (k > 0 && k < 1) {
-                drawDustBurst(ex + 6, 212, k, 1, 1);
-                drawDustBurst(ex + 14, 212, Math.max(0, k - 0.12), -1, 0.8);
-                for (let i = 0; i < 12; i++) {
-                    const u = clamp01(k * 1.4 - i * 0.03);
+                drawDustBurst(ex + 6, 214, k, 1, 1);
+                drawDustBurst(ex + 14, 214, Math.max(0, k - 0.12), -1, 0.8);
+                for (let i = 0; i < 16; i++) {
+                    const u = clamp01(k * 1.5 - i * 0.03);
                     if (u <= 0) continue;
-                    const ax = ex - 34 + ((i * 37) % 68);
-                    const ay = 150 - u * 120 - (i % 4) * 8;
-                    fillRect(Math.round(ax + Math.sin(u * 6 + i) * 8), Math.round(ay), 3, 3, 255, 190 - (i % 3) * 50, 110, 0.8 * (1 - u));
+                    const ax = ex - 36 + ((i * 37) % 72);
+                    const ay = 158 - u * 130 - (i % 4) * 8;
+                    fillRect(Math.round(ax + Math.sin(u * 6 + i) * 9), Math.round(ay), 3 + (i % 2), 3, 255, 190 - (i % 3) * 50, 110, 0.85 * (1 - u));
                 }
             }
         }
@@ -2985,50 +3284,89 @@
 
         if (fx.eType === 'lunge' || fx.eType === 'heavy') {
             const heavy = fx.eType === 'heavy';
-            const col = heavy ? [255, 120, 70] : [255, 200, 160];
-            const k = phase(et, fx.eHit - 0.06, 0.24);
+            const col = heavy ? [255, 150, 90] : [255, 210, 170];
+            if (et >= 0.10 && et < fx.eHit + 0.06) {
+                const a = 1 - phase(et, fx.eHit, 0.3);
+                drawSpeedLines(70, 230, (heavy ? 0.42 : 0.3) * a, col, true, heavy ? 2.2 : 4.4);
+            }
+            const k = phase(et, fx.eHit - 0.065, 0.26);
             if (k > 0 && k < 1) {
-                const cx = pCx + 36, cy = pCy - 6;
-                const w = heavy ? 20 : 13;
-                drawSlashArc(cx, cy, 56, -2.4, 0.6, w, Math.min(1, k * 1.6), col, 1 - k * k, null);
-                drawSlashArc(cx - 4, cy + 8, 44, 0.7, 3.5, w * 0.6, clamp01(k * 1.8 - 0.2), col, 0.8 * (1 - k), null);
-                if (heavy) drawSlashArc(cx - 8, cy + 2, 66, -1.2, 1.9, w * 0.7, clamp01(k * 1.5 - 0.1), [255, 220, 150], 1 - k, null);
+                const w = heavy ? 21 : 14;
+                const cx = pCx + 30, cy = pCy - 6;
+                drawSlashArc(cx, cy, heavy ? 74 : 62, -2.45, 0.65, w, k, col, fadeK(k), { glow: [255, 90, 60] });
+                drawSlashArc(cx - 4, cy + 8, heavy ? 60 : 50, 0.7, 3.5, w * 0.7, clamp01(k * 1.15), col, fadeK(k) * 0.85, { glow: [255, 110, 70] });
+                if (heavy) drawSlashArc(cx - 6, cy + 2, 86, -1.3, 1.9, w * 0.75, clamp01(k * 0.95), [255, 224, 150], fadeK(k), { glow: [255, 130, 60] });
+            }
+            if (heavy && et >= fx.eHit) {
+                const dk = phase(et, fx.eHit, 0.4);
+                if (dk > 0 && dk < 1) { drawDustBurst(px - 4, 214, dk, -1, 0.9); drawDustBurst(px + 22, 214, dk, 1, 0.9); }
             }
         } else if (fx.eType === 'venom') {
-            const k = phase(et, 0.12, Math.max(0.05, fx.eHit - 0.12));
+            const k = phase(et, 0.16, Math.max(0.05, fx.eHit - 0.16));
             if (k > 0 && k < 1) {
-                const sx = ex - 34, sy = 116, tx = px + 26, ty = 126;
-                for (let j = 3; j >= 1; j--) {
-                    const uu = clamp01(k - j * 0.07);
-                    const xx = lerp(sx, tx, uu), yy = lerp(sy, ty, uu) - Math.sin(uu * Math.PI) * 46;
-                    drawRadialGlow(xx, yy, 14 - j * 2, 120, 220, 90, 0.35);
+                const sx = ex - 40, sy = 114, tx = px + 26, ty = 128;
+                for (let j = 4; j >= 1; j--) {
+                    const uu = clamp01(k - j * 0.06);
+                    const xx = lerp(sx, tx, uu), yy = lerp(sy, ty, uu) - Math.sin(uu * Math.PI) * 54;
+                    drawRadialGlow(xx, yy, 15 - j * 2, 120, 220, 90, 0.4);
                     offCtx.fillStyle = rgb(140, 230, 100, 0.5);
-                    offCtx.beginPath(); offCtx.arc(xx, yy, 6 - j, 0, Math.PI * 2); offCtx.fill();
+                    offCtx.beginPath(); offCtx.arc(xx, yy, 7 - j, 0, Math.PI * 2); offCtx.fill();
                 }
-                const gx = lerp(sx, tx, k), gy = lerp(sy, ty, k) - Math.sin(k * Math.PI) * 46;
-                drawOrb(gx, gy, 11 + Math.sin(animTime * 18) * 1.5, { main: [110, 210, 80], light: [210, 255, 170], glow: [110, 230, 90] }, 1, animTime);
+                const gx = lerp(sx, tx, k), gy = lerp(sy, ty, k) - Math.sin(k * Math.PI) * 54;
+                drawOrb(gx, gy, 13 + Math.sin(animTime * 20) * 1.5, { main: [110, 210, 80], light: [210, 255, 170], glow: [110, 230, 90] }, 1, animTime);
+                for (let d = 0; d < 3; d++) {
+                    const uu = clamp01(k - d * 0.09);
+                    const dxp = lerp(sx, tx, uu), dyp = lerp(sy, ty, uu) - Math.sin(uu * Math.PI) * 54 + 12 + d * 6;
+                    fillRect(Math.round(dxp), Math.round(dyp + (animTime * 30 + d * 5) % 8), 3, 4, 140, 230, 100, 0.7);
+                }
+            }
+            if (fx.hitPlayerAt >= 0 && t >= fx.hitPlayerAt) {
+                const sk = phase(t, fx.hitPlayerAt, 0.4);
+                if (sk > 0 && sk < 1) drawShockRing(pCx + 2, 136, 46, 50, sk, [150, 230, 110], 0.9);
             }
         } else if (fx.eType === 'breath') {
-            const bk = phase(et, 0.18, 0.14);
-            const fade = 1 - phase(et, 0.70, 0.24);
-            const mouthX = ex - 30 + ePose.dx, mouthY = 118 + ePose.dy;
-            drawRadialGlow(mouthX, mouthY, 38 + Math.sin(animTime * 20) * 5, 255, 160, 50, 0.5 * clamp01(bk * 2) * fade + 0.25 * ePose.charge);
-            if (bk > 0 && fade > 0) drawBreathCone(mouthX, mouthY, 480, bk, fade, animTime);
+            const mouthX = ex - 34 + ePose.dx, mouthY = 116 + ePose.dy;
+            if (et < 0.34) {
+                // Aspiración: brasas que convergen en la boca
+                for (let i = 0; i < 6; i++) {
+                    const u = ((et * 3.4 + i * 0.19) % 1);
+                    const a = i * 1.05 + et * 4;
+                    const rad = 62 * (1 - u);
+                    fillRect(Math.round(mouthX - 8 + Math.cos(a) * rad), Math.round(mouthY + Math.sin(a) * rad * 0.6), 3, 3, 255, 170, 70, 0.8 * u);
+                }
+            }
+            const bk = phase(et, 0.28, 0.16);
+            const fade = 1 - phase(et, 0.92, 0.24);
+            drawRadialGlow(mouthX, mouthY, 42 + Math.sin(animTime * 22) * 6, 255, 160, 50, 0.55 * clamp01(bk * 2) * fade + 0.3 * ePose.charge);
+            if (bk > 0 && fade > 0) {
+                drawBreathCone(mouthX, mouthY, 486, bk, fade, animTime);
+                for (let i = 0; i < 4; i++) {
+                    const fx0 = lerp(mouthX - 40, px + 20, i / 4);
+                    fillRect(Math.round(fx0), 206 - (i % 2) * 4, 14, 8, 255, 140 + i * 18, 50, 0.5 * fade * bk);
+                }
+            }
         }
     }
 
     function drawPlayerShield(fx, t) {
         if (!fx.flags.defending) return;
         const px = COMBAT_LAYOUT.px;
-        const k = phase(t, 0.02, 0.2);
-        const alpha = clamp01(easeOutBack(k)) * (1 - phase(t, fx.dur - 0.26, 0.24));
+        const k = phase(t, 0.02, 0.22);
+        const alpha = clamp01(easeOutBack(k)) * (1 - phase(t, fx.dur - 0.28, 0.26));
         if (alpha <= 0.01) return;
-        const rip = fx.hitPlayerAt >= 0 ? phase(t, fx.hitPlayerAt, 0.32) : 0;
+        const rip = fx.hitPlayerAt >= 0 ? phase(t, fx.hitPlayerAt, 0.36) : 0;
         const ripple = (rip > 0 && rip < 1) ? Math.sin(rip * Math.PI) : 0;
-        drawBubble(px, 140, 56 + ripple * 6, 62 + ripple * 6, [120, 205, 255], alpha, animTime);
+        drawBubble(px, 140, 58 + ripple * 7, 64 + ripple * 7, [120, 205, 255], alpha, animTime);
+        // Aro de runas a los pies
+        drawShockRing(px, 212, 62, 14, phase(t, 0.0, 0.5) || 0.5, [130, 210, 255], 0.35 * alpha);
+        for (let i = 0; i < 5; i++) {
+            const u = (animTime * 0.9 + i * 0.2) % 1;
+            fillRect(Math.round(px - 34 + i * 17 + Math.sin(u * 6 + i) * 5), Math.round(196 - u * 76), 3, 3, 170, 230, 255, 0.55 * alpha * (1 - u));
+        }
         if (ripple > 0.02) {
-            drawShockRing(px + 26, 140, 34, 40, rip, [180, 235, 255], ripple);
-            drawRadialGlow(px + 28, 140, 36, 200, 240, 255, 0.5 * ripple);
+            drawShockRing(px + 26, 140, 38, 44, rip, [180, 235, 255], ripple);
+            drawShockRing(px + 26, 140, 20, 24, clamp01(rip * 1.2), [255, 255, 255], ripple * 0.8);
+            drawRadialGlow(px + 28, 140, 38, 200, 240, 255, 0.55 * ripple);
         }
     }
 
@@ -3039,7 +3377,6 @@
         const t = fx ? fx.t : 0;
         const cls = fx ? fx.cls : classKey(state.playerClass);
         const pal = fx ? fx.pal : CLASS_FX[cls];
-        const action = fx ? fx.action : 'attack';
         const F = fx ? fx.flags : { enemyDodged: false, playerDodged: false, enemyStunned: false, ignoredShield: false, shieldActive: false, enemyEnraged: false, bossUnleashing: false, defending: false, enemyDead: false, enemyActs: false };
         const breath = Math.sin(animState.breath) * 3;
 
@@ -3075,14 +3412,25 @@
 
         // Efectos en el suelo (círculos mágicos, grietas, ondas)
         if (fx) drawGroundFx(fx, t, pal);
+        // Líneas de velocidad en el fondo
+        if (fx) drawCombatBackFx(fx, t, pal);
 
-        const pPose = playerPoseAt(fx, t);
-        const ePose = enemyPoseAt(fx, t);
-        const air = pPose.dy < 0 ? Math.min(1, -pPose.dy / 130) : 0;
+        let pPose, ePose;
+        if (fx) {
+            pPose = playerPoseAt(fx, t);
+            ePose = enemyPoseAt(fx, t);
+            ePose.bend += Math.sin(animTime * 1.4 + 1.1) * 1.4;
+            ePose.lean += Math.sin(animTime * 1.1 + 0.7) * 1.2;
+        } else {
+            pPose = idlePose(0.6);
+            ePose = idlePose(1.9);
+            ePose.waveAmp = 1.2;
+        }
+        const air = pPose.dy < 0 ? Math.min(1, -pPose.dy / 150) : 0;
 
         // Sombras
-        drawShadow(px + pPose.dx * 0.92, 214, 44 * (1 - air * 0.35), 9 * (1 - air * 0.35), 0.42 * (1 - air * 0.45));
-        if (ePose.vis && ePose.alpha > 0.05) drawShadow(ex + ePose.dx * 0.92, 212, 46 * ePose.alpha, 9 * ePose.alpha, 0.42 * ePose.alpha);
+        drawShadow(px + pPose.dx * 0.93, 214, 44 * (1 - air * 0.4), 9 * (1 - air * 0.4), 0.42 * (1 - air * 0.5));
+        if (ePose.vis && ePose.alpha > 0.05) drawShadow(ex + ePose.dx * 0.93, 212, 46 * ePose.alpha, 9 * ePose.alpha, 0.42 * ePose.alpha);
 
         // Plataforma de luz del jugador y resplandor del enemigo
         drawRadialGlow(px, 184, 80, 255, 210, 130, 0.07);
@@ -3097,68 +3445,49 @@
         if (F.shieldActive && !(F.ignoredShield && fx && t > fx.hitAt) && ePose.vis) {
             drawBubble(ex + ePose.dx, 124, 56, 60, [120, 205, 255], 0.55 * ePose.alpha, animTime);
         }
+        // Aura de carga del héroe (cuerpo a cuerpo)
+        if (fx && pPose.charge > 0.25 && fx.cls !== 'mage' && pPose.vis) {
+            drawRadialGlow(px + pPose.dx, 142 + pPose.dy, 58 + 14 * pPose.charge, pal.glow[0], pal.glow[1], pal.glow[2], 0.2 * pPose.charge);
+        }
 
-        // Enemigo
+        // Enemigo (sprite animado por bandas)
         if (state.enemySprite && ePose.vis && ePose.alpha > 0.02) {
-            const eb = Math.sin(animState.breath + 1.3) * 3 * (F.enemyDead ? 0 : 1);
-            const exx = ex - 44 + ePose.dx;
-            const eyy = ey + eb + ePose.dy;
-            offCtx.save();
-            offCtx.globalAlpha = Math.max(0, Math.min(1, ePose.alpha));
-            offCtx.translate(exx + 44, eyy + 44);
-            offCtx.rotate(ePose.rot);
-            offCtx.scale(ePose.sx, ePose.sy);
-            drawSprite(state.enemySprite, -44, -44, 88, 88);
-            offCtx.restore();
+            const eb = (!fx || !F.enemyDead) ? Math.sin(animState.breath + 1.3) * 2.5 : 0;
+            const ecx = ex + ePose.dx, ecy = 124 + eb + ePose.dy;
+            ePose.wave = animTime * 5 + 1.3;
+            drawSpriteFlex(state.enemySprite, ecx, ecy, 0, 0, 88, 88, ePose);
             let eFlash = 0, eFlashCol = [255, 255, 255];
-            if (fx && fx.hitAt >= 0 && !F.enemyDodged && t >= fx.hitAt && t < fx.hitAt + 0.28) {
-                eFlash = 1 - (t - fx.hitAt) / 0.28;
-                if (fx.crit) { eFlashCol = [255, 232, 140]; eFlash = Math.min(1, eFlash * 1.2); }
+            if (fx && fx.hitAt >= 0 && !F.enemyDodged && t >= fx.hitAt && t < fx.hitAt + 0.3) {
+                eFlash = 1 - (t - fx.hitAt) / 0.3;
+                if (fx.crit) { eFlashCol = [255, 232, 140]; eFlash = Math.min(1, eFlash * 1.25); }
             }
-            if (animState.hit > 0) eFlash = Math.max(eFlash, Math.min(1, animState.hit / 0.42));
+            if (animState.hit > 0) eFlash = Math.max(eFlash, Math.min(1, animState.hit / 0.46));
             if (eFlash > 0.02) {
-                offCtx.save();
-                offCtx.translate(exx + 44, eyy + 44);
-                offCtx.rotate(ePose.rot);
-                offCtx.scale(ePose.sx, ePose.sy);
-                drawSpriteFlash(state.enemySprite, -44, -44, 88, 88, eFlashCol[0], eFlashCol[1], eFlashCol[2], Math.min(1, eFlash * 0.85));
-                offCtx.restore();
+                drawSpriteFlash(state.enemySprite, ecx - 44, ecy - 44, 88, 88, eFlashCol[0], eFlashCol[1], eFlashCol[2], Math.min(1, eFlash * 0.85));
             }
         }
 
-        // Jugador: estelas fantasma y sprite
+        // Jugador: estelas fantasma y sprite animado por bandas
         if (state.playerSprite) {
             if (pPose.ghosts > 0 && fx && fx.cls !== 'mage') {
                 const gCol = cls === 'rogue' ? [120, 230, 140] : [255, 170, 110];
-                for (let g = 4; g >= 1; g--) {
-                    const tp = t - g * 0.032;
+                for (let g = 5; g >= 1; g--) {
+                    const tp = t - g * 0.028;
                     if (tp <= 0) continue;
                     const gp = playerPoseAt(fx, tp);
                     if (!gp.vis) continue;
-                    const ga = (0.30 - g * 0.055) * (1 - phase(t, fx.pDur - 0.12, 0.12));
+                    const ga = (0.34 - g * 0.05) * (1 - phase(t, fx.pDur - 0.14, 0.14));
                     if (ga <= 0.01) continue;
-                    drawSpriteFlash(state.playerSprite, px - 60 + gp.dx, py + gp.dy + breath, 120, 120, gCol[0], gCol[1], gCol[2], ga * Math.max(pPose.ghosts, 0.4));
+                    drawGhostSprite(state.playerSprite, px + gp.dx, py + breath + gp.dy + 100, 0, -40, 120, 120, gp, gCol[0], gCol[1], gCol[2], ga * Math.max(pPose.ghosts, 0.4));
                 }
             }
             if (pPose.vis && pPose.alpha > 0.02) {
-                const pShake = animState.hitPlayer > 0 ? Math.sin(animState.hitPlayer * 46) * 6 : 0;
-                const pxx = px - 60 + pPose.dx + pShake;
-                const pyy = py + breath + pPose.dy;
-                offCtx.save();
-                offCtx.globalAlpha = Math.max(0, Math.min(1, pPose.alpha));
-                offCtx.translate(pxx + 60, pyy + 100);
-                offCtx.rotate(pPose.rot);
-                offCtx.scale(pPose.sx, pPose.sy);
-                drawSprite(state.playerSprite, -60, -100, 120, 120);
-                offCtx.restore();
+                const pShake = animState.hitPlayer > 0 ? Math.sin(animState.hitPlayer * 52) * 7 : 0;
+                const pvx = px + pPose.dx + pShake, pvy = py + breath + pPose.dy + 100;
+                drawSpriteFlex(state.playerSprite, pvx, pvy, 0, -40, 120, 120, pPose);
                 if (animState.hitPlayer > 0.02) {
-                    const ha = Math.min(1, animState.hitPlayer / 0.45);
-                    offCtx.save();
-                    offCtx.translate(pxx + 60, pyy + 100);
-                    offCtx.rotate(pPose.rot);
-                    offCtx.scale(pPose.sx, pPose.sy);
-                    drawSpriteFlash(state.playerSprite, -60, -100, 120, 120, 255, 80, 60, ha * 0.7);
-                    offCtx.restore();
+                    const ha = Math.min(1, animState.hitPlayer / 0.48);
+                    drawSpriteFlash(state.playerSprite, pvx - 60, pvy - 100, 120, 120, 255, 80, 60, ha * 0.7);
                 }
             }
         }
@@ -3186,11 +3515,14 @@
             offCtx.textAlign = 'center';
             textShadow(L('Intención: ', 'Intent: ') + state.enemyIntent, ex, ey + 122, danger ? rgb(255, 120, 66) : rgb(180, 202, 236));
         }
-        offCtx.fillStyle = rgb(8, 10, 22, 0.5);
-        offCtx.fillRect(W / 2 - 44, 186, 88, 20);
+        offCtx.fillStyle = rgb(8, 10, 22, 0.6);
+        offCtx.fillRect(W / 2 - 46, 8, 92, 19);
+        offCtx.strokeStyle = rgb(96, 114, 152, 0.45);
+        offCtx.lineWidth = 1;
+        offCtx.strokeRect(W / 2 - 46.5, 8.5, 92, 19);
         offCtx.font = '11px monospace';
         offCtx.textAlign = 'center';
-        textShadow(L('Ronda ', 'Round ') + (state.combatRound || 0), W / 2, 200, rgb(170, 182, 208));
+        textShadow(L('Ronda ', 'Round ') + (state.combatRound || 0), W / 2, 22, rgb(200, 212, 236));
         if (state.skillName) {
             offCtx.font = '10px monospace';
             offCtx.textAlign = 'center';
@@ -3212,7 +3544,6 @@
             drawIcon('moon', darkX - darkW / 2 - 8, 218, 13, 196, 156, 255, 1);
         }
     }
-
     // ═══════════════════════════════════════════════════════════════════════════════
     //  SPRITE DRAWING
     // ═══════════════════════════════════════════════════════════════════════════════
