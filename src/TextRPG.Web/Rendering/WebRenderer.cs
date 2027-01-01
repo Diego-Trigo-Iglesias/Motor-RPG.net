@@ -343,7 +343,28 @@ public sealed class WebRenderer
             messages = Messages,
             menu = menu,
             combatRound = LastRoundNum,
-            animations = new { isCritical = LastRound?.IsCritical ?? false },
+            animations = new
+            {
+                isCritical = LastRound?.IsCritical ?? false,
+                action = LastRound == null ? "attack"
+                    : LastRound.WasClassSkill ? "skill"
+                    : LastRound.WasHeavyAttack ? "heavy"
+                    : LastRound.PlayerDefended ? "defend"
+                    : "attack",
+                playerClass = player?.Class.ToString() ?? "",
+                skillName = LastRound?.SkillName ?? "",
+                enemyDodged = LastRound?.EnemyDodged ?? false,
+                playerDodged = LastRound?.PlayerDodged ?? false,
+                enemyStunned = LastRound?.EnemyStunned ?? false,
+                ignoredShield = LastRound?.IgnoredShield ?? false,
+                shieldActive = LastRound?.ShieldActive ?? false,
+                enemyEnraged = LastRound?.EnemyIsEnraged ?? false,
+                bossUnleashing = LastRound?.BossIsUnleashing ?? false,
+                defending = LastRound?.PlayerDefended ?? false,
+                damageToEnemy = LastRound?.PlayerDamage ?? 0,
+                damageToPlayer = LastRound?.EnemyDamage ?? 0,
+                enemyBehavior = enemy?.Behavior.ToString() ?? "Normal"
+            },
             // Nuevos campos
             enemyBehavior = EnemyBehaviorLabel,
             enemyBehaviorIcon = EnemyBehaviorIcon,
