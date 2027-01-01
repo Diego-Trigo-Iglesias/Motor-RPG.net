@@ -2,7 +2,7 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.5.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.6.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
@@ -209,10 +209,24 @@ La versión 1.5.0 se centra en la claridad y el aprovechamiento de la pantalla, 
 
 ---
 
+## Combate épico por clase (1.6.0)
+
+La versión 1.6.0 convierte cada ronda de combate en una coreografía propia, tanto en la web (lienzo 2D) como en el escritorio (Raylib):
+
+- **Guerrero** — Ataque con carrera corta, estela de velocidad y tajo amplio de tres capas; Ataque Fuerte con salto, arco descendente, impacto sísmico, grieta en el suelo y doble onda; Embestida con arranque relámpago, ariete de energía, onda de choque y aturdimiento con estrellas.
+- **Mago** — Círculo mágico bajo el héroe, orbe que crece en la mano, proyectil con estela y explosión de impacto; el Ataque Fuerte carga orbes en órbita y provoca una nova; la habilidad convoca tres orbes, dispara un haz arcano con ráfagas y culmina en nova con círculo bajo el enemigo.
+- **Pícaro** — Desaparición con humo, dash con estelas fantasma y tajos en X; el Ataque Fuerte aparece detrás del enemigo y lo cruza con tres tajos; la habilidad se desvanece, apuñala desde atrás y reaparece en su posición.
+- **Defensa y enemigo** — Burbuja de escudo con hexágonos y ondas al bloquear; el enemigo embiste con zarpazos, lanza globos venenosos, azota con un cono de fuego si es el jefe, muestra aura de furia, escudo rompible, salto de esquiva, estrellas de aturdimiento y disolución con ceniza al morir.
+- **Impacto y ritmo** — Congelación de fotogramas (hit-stop), sacudida y destello de color por tipo de golpe, partículas por impacto, números flotantes de daño/crítico/curación/esquiva y respeto a `prefers-reduced-motion`.
+- **Selección de clase y miniaturas** — Guerrero, Mago y Pícaro se presentan con su ataque propio (tajo, orbe con círculo mágico, dash con X) tanto en la escena como en las tarjetas.
+- **Verificación** — `node --check` al canvas, prueba de humo en Node con canvas simulado (132 escenarios de clase/acción/estado y 17 340 fotogramas sin errores) y 4 tests nuevos de `WebRenderer.GetRenderState` (acción, clase, crítico, esquiva, escudo, aturdimiento, furia, aliento y muerte) en GitHub Actions; recursos versionados (`?v=160`).
+
+---
+
 ## Documentación
 
 - [Auditoría](docs/AUDITORIA.md): bugs críticos y altos encontrados, correcciones, optimizaciones y trabajo pendiente.
-- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.5.0).
+- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.6.0).
 
 ---
 

@@ -27,6 +27,7 @@ public sealed class GameRenderer : IDisposable
     private Dictionary<string, Texture2D> _tex = null!;
     private readonly Effects _fx = new();
     private string _pClass = "warrior", _eKey = "goblin", _pName = "", _pCls = "";
+    private string _eBehavior = "Normal";
     private int _pLv, _pHp, _pMxHp, _pAtk, _pDef, _pGold, _pExp, _pExpN;
     private float _dHP, _dEXP, _deHP;
     private string _eName = "", _locId = "", _locName = "", _locDesc = "";
@@ -60,7 +61,7 @@ public sealed class GameRenderer : IDisposable
     public void SetEnemy(Enemy e)
     {
         if (!_enemyInit) { _deHP = e.CurrentHp; _enemyInit = true; }
-        _eName = e.Name; _eHp = e.CurrentHp; _eMxHp = e.MaxHp; _eAtk = e.Attack; _eDef = e.Defense;
+        _eName = e.Name; _eHp = e.CurrentHp; _eMxHp = e.MaxHp; _eAtk = e.Attack; _eDef = e.Defense; _eBehavior = e.Behavior.ToString();
         _eKey = e.Name.Contains("Rata") || e.Name.Contains("Rat") ? "rat" : e.Name.Contains("Goblin") ? "goblin"
             : e.Name.Contains("Esqueleto") || e.Name.Contains("Skeleton") ? "skeleton" : e.Name.Contains("Orco") || e.Name.Contains("Orc") ? "orc"
             : e.Name.Contains("Escudado") || e.Name.Contains("Shieldbearer") ? "goblin"
@@ -82,7 +83,7 @@ public sealed class GameRenderer : IDisposable
     public void ShowCreate() { ClearMsgs(); ClearMenu(); ClearEnemy(); }
     public void ShowGame() { }
     public void ResetGameOver() { _goA = 0; }
-    public void PlayAtk(CombatRound r) => _fx.PlayAttack(r);
+    public void PlayAtk(CombatRound r) => _fx.PlayAttack(r, _pClass, _eBehavior, _eHp <= 0);
     public void PlayVictory() => _fx.PlayVictory();
     public void UpdateState(Player p, Enemy? e) { SetPlayer(p); if (e != null) SetEnemy(e); }
 
@@ -194,8 +195,6 @@ public sealed class GameRenderer : IDisposable
         float t = (float)GetTime();
         Backgrounds.Draw(SW, SH, _locId, combat: true);
         float sx = _fx.ShakeX, sy = _fx.ShakeY;
-        float atkP = _fx.AtkAnim > 0 ? MathF.Sin(_fx.AtkAnim / 0.3f * MathF.PI) : 0;
-        float aOff = atkP * 50f, hOff = _fx.HitAnim > 0 ? MathF.Sin(_fx.HitAnim / 0.5f * MathF.PI * 1.5f) * 20f : 0;
 
         //  Barra superior: información de comportamiento 
         string behaviorInfo = GetBehaviorDisplay(e);
@@ -217,19 +216,47 @@ public sealed class GameRenderer : IDisposable
         int arenaH = 220;
         UIElements.DrawPanel(M, arenaTop, SW - 2 * M, arenaH, C(60, 75, 110));
 
-        // Enemigo (derecha)
         int ex = SW - M - 180, ey = arenaTop + 20;
+        int px = M + 180, py = arenaTop + 20;
         int spriteSize = 120;
-        // Sombra y resplandor del enemigo (1.4.0)
-        DrawEllipse(ex, ey + spriteSize - 2, 46, 10, C(0, 0, 0, 110));
-        DrawCircle(ex, ey + spriteSize / 2, 68, C(255, 90, 70, 18));
-        if (_tex.TryGetValue(_eKey, out var et))
+        float fxT = _fx.FxT;
+        float ecy = ey + spriteSize / 2f;
+        float pcy = py + spriteSize / 2f;
+
+        // Efectos bajo los personajes: círculos mágicos, grietas y ondas (1.6.0)
+        _fx.DrawCombatGround(px, py, ex, ey, spriteSize, fxT);
+
+        var ePose = _fx.GetEnemyPose(fxT);
+        var pPose = _fx.GetPlayerPose(fxT);
+        int ecx = ex + (int)(ePose.dx + sx * 0.5f);
+        float ecyDyn = ecy + ePose.dy + sy * 0.5f;
+        int pcx = px + (int)(pPose.dx - sx * 0.5f);
+        float pcyDyn = pcy + pPose.dy;
+
+        // Enemigo (derecha)
+        if (ePose.vis && ePose.alpha > 0.02f)
         {
-            float hf = _fx.HitAnim > 0 ? MathF.Sin(_fx.HitAnim * 30) * 0.4f + 0.6f : 1f;
-            Color eColor = e.IsEnraged ? C(255, 40, 40) : C(225, 230, 240);
-            DrawTexturePro(et, new(0, 0, et.Width, et.Height), new(ex - spriteSize / 2 + (int)(sx / 2 + hOff), ey + (int)(sy / 2), spriteSize, spriteSize), default, 0, eColor);
+            DrawEllipse(ex + (int)(ePose.dx * 0.9f), ey + spriteSize - 2, (int)(46 * ePose.alpha), 10, C(0, 0, 0, (byte)(110 * ePose.alpha)));
+            DrawCircle(ex, ey + spriteSize / 2, 68, C(255, 90, 70, (byte)((e.IsEnraged ? 70 : 18) * ePose.alpha)));
+            if (_tex.TryGetValue(_eKey, out var et))
+            {
+                Color eColor = e.IsEnraged ? C(255, 60, 60) : C(225, 230, 240);
+                eColor = C(eColor.R, eColor.G, eColor.B, (byte)(255 * ePose.alpha));
+                float w = spriteSize * ePose.sx, h = spriteSize * ePose.sy;
+                float rot = ePose.rot * 180f / MathF.PI;
+                var src = new Rectangle(0, 0, et.Width, et.Height);
+                var dst = new Rectangle(ecx, ecyDyn, w, h);
+                var origin = new System.Numerics.Vector2(w / 2f, h / 2f);
+                DrawTexturePro(et, src, dst, origin, rot, eColor);
+                float flash = _fx.EnemyFlash(fxT);
+                if (flash > 0.02f)
+                {
+                    Color fc = _fx.Crit ? C(255, 232, 140, (byte)(255 * flash)) : C(255, 255, 255, (byte)(255 * flash));
+                    DrawTexturePro(et, src, dst, origin, rot, fc);
+                }
+            }
         }
-        // Nombre del enemigo (sin pictogramas: el comportamiento va en la barra superior)
+        // Nombre del enemigo y barra de vida
         string eNameDisplay = _eName + (e.IsEnraged ? "!" : "");
         DrawTR(eNameDisplay, ex + spriteSize / 2 - 10, ey + spriteSize + 6, 14, e.IsEnraged ? C(255, 50, 50) : C(240, 70, 70));
         UIElements.DrawHP(ex - spriteSize / 2 - 10, ey + spriteSize + 26, spriteSize + 20, 14, _deHP, _eMxHp, C(240, 70, 70));
@@ -240,23 +267,54 @@ public sealed class GameRenderer : IDisposable
             DrawBossChargeBar(ex - spriteSize / 2 - 10, ey + spriteSize + 44, spriteSize + 20, e);
         }
 
-        // Efecto de ataque
-        if (_fx.AtkAnim > 0.12f && _tex.TryGetValue(_fx.AtkIsCrit ? "crit" : "slash", out var ef))
+        // Jugador (izquierda): sombra, estelas del dash y sprite
+        if (pPose.vis && pPose.alpha > 0.02f)
         {
-            float aa = Math.Clamp((_fx.AtkAnim - 0.12f) / 0.18f, 0, 1);
-            DrawTexturePro(ef, new(0, 0, ef.Width, ef.Height), new(ex - 35 + (int)hOff, ey + 40, 80, 80), default, MathF.Sin(t * 30) * 25, C(255, 255, 255, (byte)(aa * 255)));
+            DrawEllipse(px + (int)(pPose.dx * 0.9f), py + spriteSize - 2, (int)(46 * (1 - 0.3f * (pPose.dy < -10 ? 1 : 0))), 10, C(0, 0, 0, 110));
+            DrawCircle(px, py + spriteSize / 2, 68, C(255, 205, 130, 16));
         }
-
-        // Jugador (izquierda)
-        int px = M + 180, py = arenaTop + 20;
-        float breath = _fx.AtkAnim > 0 ? 0 : MathF.Sin(t * 2.5f) * 2f;
-        DrawEllipse(px, py + spriteSize - 2, 46, 10, C(0, 0, 0, 110));
-        DrawCircle(px, py + spriteSize / 2, 68, C(255, 205, 130, 16));
         if (_tex.TryGetValue(_pClass, out var pt))
-            DrawTexturePro(pt, new(0, 0, pt.Width, pt.Height), new(px - spriteSize / 2 - (int)(sx / 2 - aOff), py + (int)breath, spriteSize, spriteSize), default, 0, C(225, 230, 240));
+        {
+            if (pPose.ghosts > 0 && _fx.FxDur > 0 && _fx.FxClass != "mage")
+            {
+                Color gCol = _fx.FxClass == "rogue" ? C(120, 230, 140) : C(255, 170, 110);
+                for (int g = 3; g >= 1; g--)
+                {
+                    float tp = fxT - g * 0.032f;
+                    if (tp <= 0) continue;
+                    var gp = _fx.GetPlayerPose(tp);
+                    if (!gp.vis) continue;
+                    float ga = (0.30f - g * 0.055f) * Math.Max(pPose.ghosts, 0.4f);
+                    if (ga <= 0.01f) continue;
+                    var gdst = new Rectangle(px + (int)(gp.dx - sx * 0.5f), pcy + gp.dy, spriteSize, spriteSize);
+                    DrawTexturePro(pt, new Rectangle(0, 0, pt.Width, pt.Height), gdst,
+                        new System.Numerics.Vector2(spriteSize / 2f, spriteSize / 2f),
+                        gp.rot * 180f / MathF.PI, C(gCol.R, gCol.G, gCol.B, (byte)(255 * ga)));
+                }
+            }
+            if (pPose.vis && pPose.alpha > 0.02f)
+            {
+                float breath = _fx.FxActive || _fx.FxDur == 0 ? MathF.Sin(t * 2.5f) * 2f : 0;
+                float pShake = _fx.HitAnim > 0 ? MathF.Sin(_fx.HitAnim * 46) * 6 : 0;
+                float w = spriteSize * pPose.sx, h = spriteSize * pPose.sy;
+                var dst = new Rectangle(pcx + pShake, pcyDyn + breath, w, h);
+                var origin = new System.Numerics.Vector2(w / 2f, h / 2f);
+                DrawTexturePro(pt, new Rectangle(0, 0, pt.Width, pt.Height), dst, origin,
+                    pPose.rot * 180f / MathF.PI, C(225, 230, 240, (byte)(255 * pPose.alpha)));
+                if (_fx.HitAnim > 0.02f)
+                {
+                    float ha = Math.Min(1, _fx.HitAnim / 0.5f);
+                    DrawTexturePro(pt, new Rectangle(0, 0, pt.Width, pt.Height), dst, origin,
+                        pPose.rot * 180f / MathF.PI, C(255, 80, 60, (byte)(255 * ha * 0.7f)));
+                }
+            }
+        }
         float np = 1f + MathF.Sin(t * 2f) * 0.05f;
         DrawTL(_pName + " " + Loc.T("Nv.") + _pLv, px - spriteSize / 2, py + spriteSize + 6, 14, C((byte)(255 * np), (byte)(200 * np), (byte)(50 * np)));
         UIElements.DrawHP(px - spriteSize / 2, py + spriteSize + 26, spriteSize + 20, 14, _dHP, _pMxHp, C(60, 210, 70));
+
+        // Efectos delanteros: tajos, orbes, haces, impactos, ataques enemigos y escudos
+        _fx.DrawCombatFront(px, py, ex, ey, spriteSize, fxT);
 
         // VS
         DrawTC("VS", CX, arenaTop + arenaH / 2 - 10, 24, C(130, 140, 165));

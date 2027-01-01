@@ -8,7 +8,10 @@
     let scale = 1;
     let animTime = 0, lastTime = 0;
     let state = null;
-    let animState = { atk: 0, hit: 0, shakeX: 0, shakeY: 0, flash: 0, breath: 0, hitPlayer: 0, crit: 0 };
+    let animState = { atk: 0, hit: 0, shakeX: 0, shakeY: 0, flash: 0, flashTint: [255, 255, 255], breath: 0, hitPlayer: 0, crit: 0, hitStop: 0 };
+    // Animación de ronda de combate (coreografía por clase y acción) y números flotantes
+    let combatFx = null;
+    let floatTexts = [];
     // Partículas de combate (chispas, sangre, polvo)
     let particles = [];
     // Barra de vida animada (valor fantasma al recibir daño)
@@ -295,23 +298,34 @@
                 travelState.progress = 0;
             }
         }
-        if (state && state.screen === 'Combat' && s.screen === 'Combat' && s.combatRound !== state.combatRound) {
-            animState.atk = 0.3;
-            animState.hit = 0.5;
-            animState.hitPlayer = 0.5;
-            animState.crit = s.animations && s.animations.isCritical ? 1 : 0;
-            spawnCombatBurst(s.animations && s.animations.isCritical);
-            if (!reduceMotion) {
-                animState.shakeX = s.animations.isCritical ? 10 : 4;
-                animState.shakeY = s.animations.isCritical ? 6 : 2;
-                animState.flash = s.animations.isCritical ? 0.8 : 0.35;
+        if (state && state.screen === 'Combat' && s.screen === 'Combat') {
+            if (s.combatRound !== state.combatRound) {
+                startCombatFx(s);
+            } else {
+                // Mismo round: poción/curación u objeto de combate (bomba) sin nueva ronda
+                let prevHp = state.playerHpBar ? state.playerHpBar.current : 0;
+                let curHp = s.playerHpBar ? s.playerHpBar.current : 0;
+                if (curHp > prevHp) {
+                    let heal = curHp - prevHp;
+                    spawnParticles(120, 150, reduceMotion ? 8 : 22, [[120, 240, 150], [210, 255, 190], [80, 200, 120]], 90, 0.7, -60);
+                    addFloatText(120, 108, '+' + heal, [120, 240, 150], 15, false);
+                }
+                if (s.enemyHpBar && state.enemyHpBar && s.enemyHpBar.current < state.enemyHpBar.current) {
+                    let dmg = state.enemyHpBar.current - s.enemyHpBar.current;
+                    spawnParticles(580, 128, reduceMotion ? 8 : 18, [[255, 240, 180], [255, 160, 80], [255, 255, 255]], 140, 0.6, 260);
+                    addFloatText(580, 92, String(dmg), [255, 236, 160], 17, true);
+                    if (!reduceMotion) { animState.shakeX = 5; animState.shakeY = 3; animState.flash = 0.3; animState.flashTint = [255, 200, 120]; }
+                }
             }
         }
         if (state && state.screen !== 'Victory' && s.screen === 'Victory') {
             spawnParticles(W / 2, 170, 30, [[255, 220, 80], [255, 250, 200], [255, 170, 50]], 210, 0.9, 160);
         }
-        if (state && state.screen !== 'Combat' && s.screen === 'Combat' && !reduceMotion) {
-            animState.shakeX = 2; animState.shakeY = 1; animState.flash = 0.2;
+        if (state && state.screen !== 'Combat' && s.screen === 'Combat') {
+            combatFx = null;
+            floatTexts.length = 0;
+            animState.hit = 0; animState.hitPlayer = 0; animState.atk = 0; animState.crit = 0; animState.hitStop = 0;
+            if (!reduceMotion) { animState.shakeX = 2; animState.shakeY = 1; animState.flash = 0.2; }
         }
         // El objeto llega ya deserializado desde Blazor: clonarlo otra vez duplicaba el coste de cada acción.
         state = s;
@@ -323,6 +337,7 @@
         lastTime = now;
         animTime += dt;
 
+        if (animState.hitStop > 0) animState.hitStop = Math.max(0, animState.hitStop - dt);
         if (animState.atk > 0) animState.atk = Math.max(0, animState.atk - dt);
         if (animState.hit > 0) animState.hit = Math.max(0, animState.hit - dt);
         if (animState.shakeX > 0) animState.shakeX *= 0.92;
@@ -331,6 +346,8 @@
         if (animState.hitPlayer > 0) animState.hitPlayer = Math.max(0, animState.hitPlayer - dt);
         if (animState.crit > 0) animState.crit = Math.max(0, animState.crit - dt);
         animState.breath += dt * 2.5;
+        updateFloatTexts(dt);
+        if (combatFx && combatFx.active) updateCombatFx(animState.hitStop > 0 ? 0 : dt);
         updateParticles(dt);
 
         render();
@@ -402,7 +419,7 @@
         offCtx.fillRect(0, 0, W, H);
 
         if (animState.flash > 0 && !reduceMotion) {
-            let c = state.animations && state.animations.isCritical ? [255, 200, 50] : [255, 255, 255];
+            let c = animState.flashTint || (state.animations && state.animations.isCritical ? [255, 200, 50] : [255, 255, 255]);
             offCtx.fillStyle = rgb(c[0], c[1], c[2], animState.flash * 0.6);
             offCtx.fillRect(0, 0, W, H);
         }
@@ -1580,7 +1597,7 @@
             let cycle = (animTime * 0.42 + i * 0.33) % 1;
             let strike = cycle < 0.22 ? Math.sin((cycle / 0.22) * Math.PI) : 0;
             let bob = Math.sin(animTime * 2 + i * 1.4) * 4;
-            let lunge = strike * 14;
+            let lunge = strike * (i % 3 === 0 ? 18 : (i % 3 === 1 ? 4 : 30));
             let baseY = 176;
 
             // Haz de luz cenital
@@ -1622,10 +1639,38 @@
             drawSprite(heroes[i], hx - 62, baseY + bob - strike * 5, 124, 124);
             offCtx.restore();
 
-            // Tajo épico
-            drawSlashFx(hx + 52 + lunge * 1.4, 218, strike, tint);
-            if (strike > 0.3) {
-                drawRadialGlow(hx + 62, 224, 44, 255, 240, 200, 0.22 * strike);
+            // Ataque distintivo por clase (1.6.0): tajo, orbe arcano o tajo gemelo
+            let ci = i % 3;
+            if (ci === 0) {
+                drawSlashArc(hx + 58 + lunge * 1.8, 214, 58, -2.45, 0.65, 12 + strike * 5, strike, tint, 1, null);
+                if (strike > 0.15) drawStreak(hx + 26, 236, hx + 58 + lunge, 232, 5, [255, 224, 170], 0.7 * strike);
+                if (strike > 0.3) drawRadialGlow(hx + 66 + lunge, 222, 46, 255, 240, 200, 0.24 * strike);
+            } else if (ci === 1) {
+                let mpal = { main: tint, light: [206, 224, 255], glow: [120, 160, 255] };
+                drawMagicCircle(hx, 334, 58, Math.min(1, strike * 1.5), mpal, 0.85, animTime * 1.4);
+                let charge = clamp01((strike - 0.05) / 0.35);
+                drawOrb(hx + 46, 206, 3 + charge * 9, mpal, 0.95, animTime);
+                if (strike > 0.35) {
+                    let u = clamp01((strike - 0.35) / 0.55);
+                    let ox = hx + 50 + u * 78, oy = 206 - Math.sin(u * Math.PI) * 16;
+                    for (let j = 3; j >= 1; j--) {
+                        let uu = clamp01(u - j * 0.08);
+                        offCtx.fillStyle = rgb(tint[0], tint[1], tint[2], 0.25);
+                        offCtx.beginPath();
+                        offCtx.arc(hx + 50 + uu * 78, 206 - Math.sin(uu * Math.PI) * 16, 7 - j * 1.6, 0, Math.PI * 2);
+                        offCtx.fill();
+                    }
+                    drawOrb(ox, oy, 8 + Math.sin(animTime * 20) * 1.5, mpal, 1, animTime);
+                    drawRadialGlow(ox, oy, 30, 120, 160, 255, 0.4 * (1 - u * 0.5));
+                }
+            } else {
+                if (strike > 0.05) {
+                    drawSpriteFlash(heroes[i], hx - 62 - lunge * 1.2, baseY + bob - strike * 5, 124, 124, 120, 230, 140, 0.28 * strike);
+                    drawDashStreaks(hx - 64, hx - 64 + lunge * 2.6, 214, { light: [206, 255, 192] }, 0.8 * strike);
+                }
+                let k1 = clamp01((strike - 0.08) / 0.5), k2 = clamp01((strike - 0.2) / 0.5);
+                drawSlashX(hx + 64 + lunge * 1.6, 214, 46, k1, k2, 9, { main: [120, 230, 140], light: [206, 255, 192] }, 1);
+                if (strike > 0.3) drawRadialGlow(hx + 70 + lunge, 216, 40, 110, 240, 140, 0.24 * strike);
             }
 
             // Nombre y tecla
@@ -1700,22 +1745,87 @@
             c.ellipse(size / 2, size * 0.85, size * 0.34, size * 0.07, 0, 0, Math.PI * 2);
             c.fill();
 
-            // Tajo (arco) detrás del héroe
+            // Ataque distintivo por clase en la miniatura (1.6.0)
+            let ci = p.index % 3;
+            let cx0 = size * 0.5, cy0 = size * 0.52;
             if (strike > 0.02) {
-                c.save();
-                c.translate(size * 0.5, size * 0.52);
-                let r = size * (0.28 + strike * 0.08);
-                let grad = c.createLinearGradient(-r, -r, r, r);
-                grad.addColorStop(0, 'rgba(255,255,255,0)');
-                grad.addColorStop(0.5, rgb(255, 250, 225, 0.9 * strike));
-                grad.addColorStop(1, rgb(tint[0], tint[1], tint[2], 0.9 * strike));
-                c.strokeStyle = grad;
-                c.lineWidth = 1.5 + strike * 4;
-                c.lineCap = 'round';
-                c.beginPath();
-                c.arc(0, 0, r, -0.9, 0.55, false);
-                c.stroke();
-                c.restore();
+                if (ci === 0) {
+                    // Guerrero: tajo amplio con doble filo
+                    c.save();
+                    c.translate(cx0 + 6, cy0 + 4);
+                    let r = size * (0.30 + strike * 0.10);
+                    let grad = c.createLinearGradient(-r, -r, r, r);
+                    grad.addColorStop(0, 'rgba(255,255,255,0)');
+                    grad.addColorStop(0.5, rgb(255, 250, 225, 0.9 * strike));
+                    grad.addColorStop(1, rgb(tint[0], tint[1], tint[2], 0.95 * strike));
+                    c.strokeStyle = grad;
+                    c.lineWidth = 1.5 + strike * 5;
+                    c.lineCap = 'round';
+                    c.beginPath();
+                    c.arc(0, 0, r, -1.0, 0.55, false);
+                    c.stroke();
+                    c.strokeStyle = rgb(255, 255, 255, 0.8 * strike);
+                    c.lineWidth = 1.5;
+                    c.beginPath();
+                    c.arc(0, 0, r - 6, -0.85, 0.4, false);
+                    c.stroke();
+                    c.restore();
+                } else if (ci === 1) {
+                    // Mago: círculo mágico en el suelo + orbe que sale disparado
+                    c.save();
+                    let mk = Math.min(1, strike * 1.4);
+                    c.strokeStyle = rgb(150, 190, 255, 0.7 * mk);
+                    c.lineWidth = 1.5;
+                    c.beginPath();
+                    c.ellipse(cx0, size * 0.86, size * 0.32 * mk, size * 0.09 * mk, 0, 0, Math.PI * 2);
+                    c.stroke();
+                    c.beginPath();
+                    c.ellipse(cx0, size * 0.86, size * 0.2 * mk, size * 0.056 * mk, 0, 0, Math.PI * 2);
+                    c.stroke();
+                    let charge = clamp01((strike - 0.05) / 0.35);
+                    let hx = cx0 + size * 0.24, hy = size * 0.44;
+                    let rg = c.createRadialGradient(hx, hy, 0, hx, hy, 16 + charge * 8);
+                    rg.addColorStop(0, 'rgba(255,255,255,' + (0.9 * charge) + ')');
+                    rg.addColorStop(0.5, rgb(tint[0], tint[1], tint[2], 0.7 * charge));
+                    rg.addColorStop(1, 'rgba(120,160,255,0)');
+                    c.fillStyle = rg;
+                    c.fillRect(hx - 30, hy - 30, 60, 60);
+                    c.fillStyle = rgb(206, 224, 255, 0.95);
+                    c.beginPath(); c.arc(hx, hy, 3 + charge * 6, 0, Math.PI * 2); c.fill();
+                    if (strike > 0.35) {
+                        let u = clamp01((strike - 0.35) / 0.55);
+                        let ox = hx + u * size * 0.42, oy = hy - Math.sin(u * Math.PI) * 10;
+                        for (let j = 3; j >= 1; j--) {
+                            let uu = clamp01(u - j * 0.08);
+                            c.fillStyle = rgb(tint[0], tint[1], tint[2], 0.22);
+                            c.beginPath(); c.arc(hx + uu * size * 0.42, hy - Math.sin(uu * Math.PI) * 10, 6 - j * 1.4, 0, Math.PI * 2); c.fill();
+                        }
+                        c.fillStyle = rgb(206, 224, 255, 0.95);
+                        c.beginPath(); c.arc(ox, oy, 7, 0, Math.PI * 2); c.fill();
+                        c.fillStyle = 'rgba(255,255,255,0.95)';
+                        c.beginPath(); c.arc(ox - 2, oy - 2, 3, 0, Math.PI * 2); c.fill();
+                    }
+                    c.restore();
+                } else {
+                    // Pícaro: estela de dash + tajo en X
+                    c.save();
+                    c.strokeStyle = rgb(130, 235, 150, 0.55 * strike);
+                    c.lineWidth = 2;
+                    for (let j = 0; j < 3; j++) {
+                        let yy = cy0 - 18 + j * 16;
+                        c.beginPath();
+                        c.moveTo(cx0 - 40 - j * 4, yy);
+                        c.lineTo(cx0 - 8 - j * 2, yy);
+                        c.stroke();
+                    }
+                    c.translate(cx0 + 10, cy0);
+                    c.strokeStyle = rgb(206, 255, 192, 0.95 * strike);
+                    c.lineWidth = 2 + strike * 3;
+                    c.lineCap = 'round';
+                    c.beginPath(); c.arc(0, 0, size * 0.3, -2.1, 0.2, false); c.stroke();
+                    c.beginPath(); c.arc(0, 0, size * 0.27, 0.8, 3.1, false); c.stroke();
+                    c.restore();
+                }
             }
 
             // Héroe
@@ -1723,7 +1833,7 @@
                 let tmp = getSpriteCanvas(heroes[p.index % heroes.length]);
                 if (tmp) {
                     let drawSize = size * (96 / 144);
-                    let lunge = strike * 10;
+                    let lunge = strike * (p.index % 3 === 0 ? 11 : (p.index % 3 === 1 ? 0 : 17));
                     c.save();
                     c.translate(size * 0.5 + lunge, size * 0.52);
                     let st = 1 + strike * 0.06;
@@ -1819,16 +1929,1119 @@
     // ═══════════════════════════════════════════════════════════════════════════════
     //  COMBAT
     // ═══════════════════════════════════════════════════════════════════════════════
-    function drawCombat() {
-        let atkP = animState.atk > 0 ? Math.sin(animState.atk / 0.3 * Math.PI) : 0;
-        let aOff = atkP * 30;
-        let hOff = animState.hit > 0 ? Math.sin(animState.hit / 0.5 * Math.PI * 1.5) * 15 : 0;
-        let hitP = animState.hit > 0 ? Math.sin(animState.hit / 0.5 * Math.PI) : 0;
-        let pHitP = animState.hitPlayer > 0 ? Math.sin(animState.hitPlayer / 0.5 * Math.PI) : 0;
-        let breath = Math.sin(animState.breath) * 3;
+    // ═══════════════════════════════════════════════════════════════════════════════
+    //  COMBAT FX 1.6.0 — coreografía por clase y acción, hit-stop y números flotantes
+    // ═══════════════════════════════════════════════════════════════════════════════
+    const COMBAT_LAYOUT = { px: 120, py: 80, ex: 580, ey: 80 };
+    const CLASS_FX = {
+        warrior: { main: [214, 122, 78], light: [255, 224, 170], glow: [255, 120, 60] },
+        mage:    { main: [110, 132, 236], light: [206, 224, 255], glow: [120, 160, 255] },
+        rogue:   { main: [92, 196, 104], light: [206, 255, 192], glow: [90, 230, 130] }
+    };
 
-        let px = 120, py = 80;
-        let ex = 580, ey = 80;
+    function classKey(name) {
+        const n = String(name || '').toLowerCase();
+        if (n.indexOf('mag') === 0) return 'mage';
+        if (n.indexOf('rog') === 0 || n.indexOf('pic') === 0 || n.indexOf('pí') === 0) return 'rogue';
+        return 'warrior';
+    }
+
+    function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function easeOut(t) { t = clamp01(t); return 1 - Math.pow(1 - t, 3); }
+    function easeIn(t) { t = clamp01(t); return t * t * t; }
+    function easeInOut(t) { t = clamp01(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+    function easeOutBack(t) { t = clamp01(t); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+    function phase(t, start, dur) { return dur <= 0 ? (t >= start ? 1 : 0) : clamp01((t - start) / dur); }
+
+    // ── Números flotantes (daño, crítico, curación, estados) ──────────────────
+    function addFloatText(x, y, text, color, size, crit) {
+        const life = crit ? 1.18 : 0.95;
+        floatTexts.push({
+            x: x, y: y, text: String(text), color: color || [255, 255, 255],
+            size: size || 15, crit: !!crit, life: life, max: life,
+            vx: (Math.random() - 0.5) * 18, vy: crit ? -62 : -44, scale: crit ? 1.6 : 1.0
+        });
+        if (floatTexts.length > 24) floatTexts.shift();
+    }
+
+    function updateFloatTexts(dt) {
+        for (let i = floatTexts.length - 1; i >= 0; i--) {
+            const f = floatTexts[i];
+            f.life -= dt;
+            if (f.life <= 0) { floatTexts.splice(i, 1); continue; }
+            f.x += f.vx * dt;
+            f.y += f.vy * dt;
+            f.vy += 70 * dt;
+            f.scale += (1 - f.scale) * Math.min(1, dt * 9);
+        }
+    }
+
+    function drawFloatTexts() {
+        if (!floatTexts.length) return;
+        offCtx.save();
+        offCtx.textAlign = 'center';
+        for (let i = 0; i < floatTexts.length; i++) {
+            const f = floatTexts[i];
+            const k = clamp01(f.life / f.max);
+            const age = 1 - k;
+            const alpha = k > 0.3 ? 1 : k / 0.3;
+            let sc = f.scale;
+            if (f.crit && age < 0.22) sc = f.scale * (1 + (1 - age / 0.22) * 0.55);
+            const size = Math.max(8, Math.round(f.size * sc));
+            const x = Math.round(f.x), y = Math.round(f.y);
+            offCtx.font = 'bold ' + size + 'px monospace';
+            offCtx.globalAlpha = alpha;
+            offCtx.fillStyle = 'rgba(0,0,0,0.85)';
+            offCtx.fillText(f.text, x + 2, y + 2);
+            offCtx.fillStyle = rgb(f.color[0], f.color[1], f.color[2]);
+            offCtx.fillText(f.text, x, y);
+            if (f.crit) {
+                offCtx.fillStyle = rgb(255, 255, 255, 0.55 * alpha);
+                offCtx.fillText(f.text, x - 1, y - 1);
+            }
+        }
+        offCtx.restore();
+    }
+
+    // ── Línea de tiempo de la ronda ───────────────────────────────────────────
+    function startCombatFx(s) {
+        const A = (s && s.animations) || {};
+        const cls = classKey(A.playerClass || s.playerClass);
+        const action = (A.action === 'heavy' || A.action === 'defend' || A.action === 'skill') ? A.action : 'attack';
+        const enemyDead = !!(s.enemyHpBar && s.enemyHpBar.current <= 0);
+        const enemyStunned = !!A.enemyStunned;
+        const enemyDodged = !!A.enemyDodged;
+        let hitAt, pDur;
+        if (action === 'defend') { hitAt = -1; pDur = 0.24; }
+        else if (cls === 'mage') {
+            if (action === 'skill') { hitAt = 0.86; pDur = 1.18; }
+            else if (action === 'heavy') { hitAt = 0.60; pDur = 0.92; }
+            else { hitAt = 0.46; pDur = 0.70; }
+        } else if (cls === 'rogue') {
+            if (action === 'skill') { hitAt = 0.28; pDur = 0.78; }
+            else if (action === 'heavy') { hitAt = 0.20; pDur = 0.58; }
+            else { hitAt = 0.15; pDur = 0.48; }
+        } else {
+            if (action === 'skill') { hitAt = 0.24; pDur = 0.80; }
+            else if (action === 'heavy') { hitAt = 0.40; pDur = 0.68; }
+            else { hitAt = 0.20; pDur = 0.52; }
+        }
+        const eBehavior = String(A.enemyBehavior || 'Normal');
+        let eType = 'lunge';
+        if (A.bossUnleashing) eType = 'breath';
+        else if (eBehavior.toLowerCase().indexOf('venom') === 0) eType = 'venom';
+        else if (A.enemyEnraged) eType = 'heavy';
+        const eDur = eType === 'breath' ? 1.02 : (eType === 'heavy' ? 0.72 : 0.58);
+        const eHit = eType === 'breath' ? 0.52 : (eType === 'heavy' ? 0.40 : 0.28);
+        const enemyStart = action === 'defend' ? 0.34 : pDur + 0.08;
+        const enemyActs = !enemyDead && !enemyStunned;
+        const hitPlayerAt = enemyActs ? enemyStart + eHit : -1;
+        let dur;
+        if (enemyActs) dur = enemyStart + eDur + 0.10;
+        else if (enemyDead) dur = Math.max(hitAt, pDur) + 0.86;
+        else dur = Math.max(hitAt, pDur) + 0.70;
+        if (action === 'defend' && !enemyActs) dur = 0.9;
+
+        combatFx = {
+            active: true, done: false, t: 0, dur: dur, acc: 0,
+            cls: cls, pal: CLASS_FX[cls], action: action, crit: !!A.isCritical,
+            skillName: A.skillName || s.skillName || '',
+            eType: enemyActs ? eType : 'none',
+            eBehavior: eBehavior,
+            hitAt: hitAt, pDur: pDur,
+            enemyStart: enemyActs ? enemyStart : -1,
+            eDur: eDur, eHit: eHit, hitPlayerAt: hitPlayerAt,
+            damageToEnemy: A.damageToEnemy || 0,
+            damageToPlayer: A.damageToPlayer || 0,
+            flags: {
+                enemyDodged: enemyDodged, playerDodged: !!A.playerDodged,
+                enemyStunned: enemyStunned, ignoredShield: !!A.ignoredShield,
+                shieldActive: !!A.shieldActive, enemyEnraged: !!A.enemyEnraged,
+                bossUnleashing: !!A.bossUnleashing, defending: !!A.defending || action === 'defend',
+                enemyDead: enemyDead, enemyActs: enemyActs
+            },
+            ev: {}
+        };
+        floatTexts.length = 0;
+        animState.hit = 0; animState.hitPlayer = 0; animState.atk = 0; animState.crit = 0; animState.hitStop = 0;
+    }
+
+    function onPlayerStrike(fx) {
+        const pal = fx.pal;
+        const flags = fx.flags;
+        const eCx = COMBAT_LAYOUT.ex, eCy = 126;
+        if (flags.enemyDodged) {
+            playSfx('miss');
+            addFloatText(eCx + 8, eCy - 48, L('¡ESQUIVADO!', 'DODGED!'), [196, 212, 236], 14, false);
+            spawnParticles(eCx + 10, eCy + 10, reduceMotion ? 4 : 8, [[170, 186, 210], [210, 222, 238]], 70, 0.4, 40);
+            return;
+        }
+        const crit = fx.crit;
+        const dmg = fx.damageToEnemy;
+        const heavy = fx.action === 'heavy' || fx.action === 'skill';
+        if (!reduceMotion) {
+            animState.hitStop = crit ? 0.105 : (heavy ? 0.075 : 0.055);
+            animState.shakeX = crit ? 12 : (heavy ? 9 : 6);
+            animState.shakeY = crit ? 7 : (heavy ? 5 : 4);
+            animState.flash = crit ? 0.5 : 0.3;
+            animState.flashTint = crit ? [255, 220, 120] : [255, 255, 255];
+        }
+        animState.hit = 0.42;
+        animState.crit = crit ? 0.6 : 0;
+        playSfx(crit ? 'critical' : 'hit');
+        const cols = crit
+            ? [[255, 230, 110], [255, 170, 50], [255, 255, 230], [pal.main[0], pal.main[1], pal.main[2]]]
+            : [pal.light, pal.main, [255, 255, 255], [255, 220, 170]];
+        spawnParticles(eCx + 6, eCy, reduceMotion ? 8 : (crit ? 46 : (heavy ? 30 : 20)), cols, crit ? 300 : (heavy ? 240 : 190), crit ? 0.85 : 0.6, 320);
+        if (flags.ignoredShield) {
+            spawnParticles(eCx - 14, eCy, reduceMotion ? 6 : 20, [[180, 235, 255], [240, 250, 255], [120, 190, 240]], 170, 0.55, 180);
+        }
+        const nudge = (Math.random() - 0.5) * 24;
+        if (dmg > 0) {
+            addFloatText(eCx + nudge, eCy - 42, String(dmg), crit ? [255, 226, 110] : [255, 248, 230], crit ? 23 : (heavy ? 19 : 17), crit);
+            if (crit) addFloatText(eCx + nudge - 4, eCy - 66, L('¡CRÍTICO!', 'CRITICAL!'), [255, 210, 90], 13, false);
+        } else {
+            addFloatText(eCx + nudge, eCy - 42, '0', [200, 212, 226], 14, false);
+        }
+        if (flags.shieldActive && !flags.ignoredShield && dmg > 0) {
+            addFloatText(eCx + nudge, eCy - 22, L('Escudo', 'Shield'), [150, 220, 255], 11, false);
+        }
+    }
+
+    function onEnemyStrike(fx) {
+        const pCx = COMBAT_LAYOUT.px + 4, pCy = 132;
+        const flags = fx.flags;
+        if (flags.playerDodged) {
+            playSfx('miss');
+            addFloatText(pCx, pCy - 44, L('¡ESQUIVADO!', 'DODGED!'), [190, 232, 255], 14, false);
+            spawnParticles(pCx + 4, 206, reduceMotion ? 4 : 10, [[170, 196, 220], [220, 236, 250]], 80, 0.45, 60);
+            return;
+        }
+        if (flags.defending) {
+            playSfx('hit');
+            animState.hitPlayer = 0.28;
+            if (!reduceMotion) {
+                animState.shakeX = 5; animState.shakeY = 3;
+                animState.flash = 0.2; animState.flashTint = [140, 200, 255];
+            }
+            spawnParticles(pCx + 22, pCy, reduceMotion ? 6 : 18, [[150, 220, 255], [220, 245, 255], [90, 160, 240]], 140, 0.5, 120);
+            const dmg = fx.damageToPlayer;
+            addFloatText(pCx, pCy - 50, dmg > 0 ? ('-' + dmg) : L('BLOQUEADO', 'BLOCKED'), [150, 214, 255], 16, false);
+            return;
+        }
+        playSfx('hit');
+        animState.hitPlayer = 0.45;
+        if (!reduceMotion) {
+            animState.hitStop = 0.055;
+            animState.shakeX = 10; animState.shakeY = 6;
+            animState.flash = 0.36; animState.flashTint = [255, 80, 60];
+        }
+        const dmg = fx.damageToPlayer;
+        const cols = fx.eType === 'venom'
+            ? [[140, 230, 90], [210, 255, 160], [80, 180, 70]]
+            : (fx.eType === 'breath'
+                ? [[255, 190, 70], [255, 90, 30], [255, 240, 160]]
+                : [[255, 110, 90], [255, 190, 150], [255, 240, 220]]);
+        spawnParticles(pCx, pCy, reduceMotion ? 8 : (fx.eType === 'breath' ? 34 : 22), cols, 210, 0.6, 300);
+        if (dmg > 0) addFloatText(pCx, pCy - 46, '-' + dmg, [255, 120, 110], fx.eType === 'breath' ? 21 : 17, false);
+    }
+
+    function updateCombatFx(dt) {
+        const fx = combatFx;
+        if (!fx || !fx.active || dt <= 0) return;
+        fx.t += dt;
+        const t = fx.t;
+        const EV = fx.ev;
+        const px = COMBAT_LAYOUT.px, ex = COMBAT_LAYOUT.ex;
+        const eCx = ex, eCy = 126;
+
+        if (!EV.start && t > 0.01) {
+            EV.start = true;
+            if (fx.action === 'defend') playSfx('heal');
+            else if (fx.action === 'skill') playSfx('skill');
+            else playSfx('attack');
+        }
+        // Chispas de carga mientras prepara el golpe
+        if (fx.hitAt > 0 && t < fx.hitAt - 0.04) {
+            fx.acc += dt;
+            const every = fx.action === 'skill' ? 0.05 : 0.06;
+            if (fx.acc >= every) {
+                fx.acc = 0;
+                if (fx.cls === 'mage') {
+                    spawnParticles(px + 46, 124, reduceMotion ? 1 : 2, [fx.pal.light, fx.pal.main, [255, 255, 255]], 46, 0.38, -40);
+                } else if (fx.cls === 'warrior') {
+                    spawnParticles(px + 8, 212, reduceMotion ? 1 : 2, [[170, 150, 128], [120, 104, 90]], 34, 0.34, -20);
+                } else {
+                    spawnParticles(px + 6, 200, 1, [fx.pal.light, fx.pal.main], 30, 0.3, 10);
+                }
+            }
+        }
+        if (fx.hitAt >= 0 && !EV.hitEnemy && t >= fx.hitAt) {
+            EV.hitEnemy = true;
+            onPlayerStrike(fx);
+        }
+        if (fx.enemyStart >= 0 && !EV.enemyStart && t >= fx.enemyStart) {
+            EV.enemyStart = true;
+            if (fx.eType === 'breath') playSfx('critical');
+            else if (fx.eType === 'venom') playSfx('miss');
+            else playSfx('attack');
+        }
+        if (fx.hitPlayerAt >= 0 && !EV.hitPlayer && t >= fx.hitPlayerAt) {
+            EV.hitPlayer = true;
+            onEnemyStrike(fx);
+        }
+        // Ráfagas del haz arcano (Mago, habilidad)
+        if (fx.cls === 'mage' && fx.action === 'skill') {
+            for (let i = 0; i < 4; i++) {
+                const tick = 0.62 + i * 0.06;
+                if (!EV['tick' + i] && t >= tick) {
+                    EV['tick' + i] = true;
+                    spawnParticles(eCx - 14 + Math.random() * 26, eCy - 10 + Math.random() * 26, reduceMotion ? 4 : 12, [[206, 224, 255], [120, 160, 255], [255, 255, 255]], 190, 0.5, 90);
+                    if (!reduceMotion) {
+                        animState.shakeX = Math.max(animState.shakeX, 4);
+                        animState.flash = Math.max(animState.flash, 0.18);
+                        animState.flashTint = [150, 190, 255];
+                    }
+                }
+            }
+        }
+        // Aliento del jefe: ascuas continuas
+        if (fx.eType === 'breath' && t >= fx.enemyStart + 0.20 && t <= fx.enemyStart + 0.78) {
+            fx.acc += dt;
+            if (fx.acc >= 0.05) {
+                fx.acc = 0;
+                spawnParticles(300 + Math.random() * 200, 130 + Math.random() * 40, reduceMotion ? 2 : 4, [[255, 190, 70], [255, 90, 30], [255, 240, 160]], 70, 0.5, -60);
+            }
+        }
+        // Polvo de la embestida / salto del guerrero
+        if (fx.cls === 'warrior' && fx.hitAt > 0 && !EV.dashDust && t >= (fx.action === 'heavy' ? 0.10 : 0.08)) {
+            EV.dashDust = true;
+            spawnParticles(px + 10, 212, reduceMotion ? 6 : 14, [[170, 150, 128], [130, 114, 98], [210, 194, 170]], 110, 0.5, 180);
+        }
+        // Humo del pícaro al desvanecerse
+        if (fx.cls === 'rogue' && !EV.smokeA && t >= 0.03 && t < 0.13) {
+            EV.smokeA = true;
+            spawnParticles(px + 10, 196, reduceMotion ? 6 : 16, [[120, 132, 124], [168, 188, 172], [80, 96, 86]], 80, 0.55, -30);
+        }
+        if (fx.cls === 'rogue' && (fx.action === 'heavy' || fx.action === 'skill') && !EV.smokeB && t >= fx.hitAt - 0.06) {
+            EV.smokeB = true;
+            spawnParticles(fx.action === 'skill' ? ex + 84 : ex + 20, 150, reduceMotion ? 6 : 14, [[120, 132, 124], [168, 188, 172], [90, 230, 130]], 90, 0.55, -30);
+        }
+        if (t >= fx.dur) {
+            fx.t = fx.dur;
+            fx.active = false;
+            fx.done = true;
+        }
+    }
+
+    // ── Helpers de dibujo ─────────────────────────────────────────────────────
+    function drawStreak(x0, y0, x1, y1, w, col, alpha) {
+        if (alpha <= 0) return;
+        offCtx.save();
+        offCtx.lineCap = 'round';
+        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.35 * alpha);
+        offCtx.lineWidth = w * 2.2;
+        offCtx.beginPath(); offCtx.moveTo(x0, y0); offCtx.lineTo(x1, y1); offCtx.stroke();
+        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.75 * alpha);
+        offCtx.lineWidth = w;
+        offCtx.beginPath(); offCtx.moveTo(x0, y0); offCtx.lineTo(x1, y1); offCtx.stroke();
+        offCtx.strokeStyle = rgb(255, 255, 255, 0.9 * alpha);
+        offCtx.lineWidth = Math.max(1, w * 0.35);
+        offCtx.beginPath(); offCtx.moveTo(x0, y0); offCtx.lineTo(x1, y1); offCtx.stroke();
+        offCtx.restore();
+    }
+
+    function drawSlashArc(cx, cy, radius, a0, a1, width, t, col, alpha, pal) {
+        if (t <= 0 || t >= 1 || alpha <= 0 || width <= 0) return;
+        const head = a0 + (a1 - a0) * easeOut(t);
+        const tail = a0 + (a1 - a0) * Math.max(0, easeOut(t) - 0.78);
+        offCtx.save();
+        offCtx.lineCap = 'round';
+        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.28 * alpha);
+        offCtx.lineWidth = width * 2.3;
+        offCtx.beginPath();
+        offCtx.arc(cx, cy, radius, tail, head, false);
+        offCtx.stroke();
+        let grad = offCtx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+        grad.addColorStop(0, rgb(255, 255, 255, 0));
+        grad.addColorStop(0.4, rgb(255, 250, 225, 0.85 * alpha));
+        grad.addColorStop(1, rgb(col[0], col[1], col[2], 0.95 * alpha));
+        offCtx.strokeStyle = grad;
+        offCtx.lineWidth = width;
+        offCtx.beginPath();
+        offCtx.arc(cx, cy, radius, tail, head, false);
+        offCtx.stroke();
+        offCtx.strokeStyle = rgb(255, 255, 255, 0.88 * alpha);
+        offCtx.lineWidth = Math.max(1.2, width * 0.3);
+        offCtx.beginPath();
+        offCtx.arc(cx, cy, radius - width * 0.18, tail + 0.03, head - 0.015, false);
+        offCtx.stroke();
+        for (let i = 0; i < 9; i++) {
+            const ang = lerp(tail, head, i / 8);
+            const rr = radius + (i % 2 === 0 ? width * 0.75 : -width * 0.55) + (i * 7 % 5);
+            const sx = cx + Math.cos(ang) * rr, sy = cy + Math.sin(ang) * rr;
+            const s = (i % 3 === 0) ? 3 : 2;
+            fillRect(Math.round(sx - s / 2), Math.round(sy - s / 2), s, s, 255, 244, 210, 0.85 * alpha);
+        }
+        offCtx.restore();
+    }
+
+    function drawImpactBurst(cx, cy, k, pal, crit) {
+        if (k <= 0 || k >= 1) return;
+        const e = easeOut(k);
+        const fade = 1 - k;
+        const n = crit ? 12 : 8;
+        const baseR = crit ? 64 : 42;
+        const len = baseR * (0.4 + e * 0.9);
+        const col = pal.main;
+        drawRadialGlow(cx, cy, (crit ? 78 : 50) * (0.6 + e * 0.5), col[0], col[1], col[2], 0.55 * fade);
+        drawRadialGlow(cx, cy, crit ? 34 : 22, 255, 255, 255, 0.85 * fade * fade);
+        for (let i = 0; i < n; i++) {
+            const ang = (i / n) * Math.PI * 2 + (i % 2) * 0.18;
+            const inner = 6 + e * 10;
+            const outer = len * (0.72 + ((i * 37) % 10) / 22);
+            const w = crit ? 4.5 : 3;
+            const x1 = cx + Math.cos(ang) * inner, y1 = cy + Math.sin(ang) * inner;
+            const x2 = cx + Math.cos(ang) * outer, y2 = cy + Math.sin(ang) * outer;
+            const px = -Math.sin(ang) * w, py = Math.cos(ang) * w;
+            offCtx.beginPath();
+            offCtx.moveTo(x1 + px * 0.3, y1 + py * 0.3);
+            offCtx.lineTo(x2, y2);
+            offCtx.lineTo(x1 - px * 0.3, y1 - py * 0.3);
+            offCtx.closePath();
+            offCtx.fillStyle = rgb(255, 250, 220, 0.9 * fade);
+            offCtx.fill();
+            if (i % 2 === 0) fillRect(Math.round(x2) - 1, Math.round(y2) - 1, 3, 3, col[0], col[1], col[2], 0.85 * fade);
+        }
+        offCtx.strokeStyle = rgb(255, 245, 210, 0.8 * fade);
+        offCtx.lineWidth = crit ? 3 : 2;
+        offCtx.beginPath();
+        offCtx.arc(cx, cy, 10 + e * baseR, 0, Math.PI * 2);
+        offCtx.stroke();
+    }
+
+    function drawShockRing(cx, cy, rx, ry, k, col, alpha) {
+        if (k <= 0 || k >= 1 || alpha <= 0) return;
+        const e = easeOut(k);
+        const fade = (1 - k) * alpha;
+        offCtx.save();
+        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.75 * fade);
+        offCtx.lineWidth = 4 * (1 - k) + 1;
+        offCtx.beginPath();
+        offCtx.ellipse(cx, cy, rx * (0.25 + e * 0.9), ry * (0.25 + e * 0.9), 0, 0, Math.PI * 2);
+        offCtx.stroke();
+        offCtx.strokeStyle = rgb(255, 255, 255, 0.55 * fade);
+        offCtx.lineWidth = 1.5;
+        offCtx.beginPath();
+        offCtx.ellipse(cx, cy, rx * (0.25 + e * 0.75), ry * (0.25 + e * 0.75), 0, 0, Math.PI * 2);
+        offCtx.stroke();
+        offCtx.restore();
+    }
+
+    function drawMagicCircle(cx, cy, rx, k, pal, alpha, spin) {
+        if (k <= 0 || alpha <= 0) return;
+        const e = easeOut(k);
+        const ry = rx * 0.34;
+        const col = pal.main, light = pal.light;
+        drawRadialGlow(cx, cy, rx * 1.2, pal.glow[0], pal.glow[1], pal.glow[2], 0.18 * alpha * e);
+        offCtx.save();
+        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.85 * alpha * e);
+        offCtx.lineWidth = 2.5;
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * e, ry * e, 0, 0, Math.PI * 2); offCtx.stroke();
+        offCtx.strokeStyle = rgb(light[0], light[1], light[2], 0.7 * alpha * e);
+        offCtx.lineWidth = 1.5;
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * 0.72 * e, ry * 0.72 * e, 0, 0, Math.PI * 2); offCtx.stroke();
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * 0.42 * e, ry * 0.42 * e, 0, 0, Math.PI * 2); offCtx.stroke();
+        for (let i = 0; i < 10; i++) {
+            const ang = spin + i * (Math.PI * 2 / 10);
+            const gx = cx + Math.cos(ang) * rx * 0.86 * e;
+            const gy = cy + Math.sin(ang) * ry * 0.86 * e;
+            const s = (i % 2 === 0) ? 3 : 2;
+            fillRect(Math.round(gx - s / 2), Math.round(gy - s / 2), s, s, light[0], light[1], 255, 0.85 * alpha * e);
+        }
+        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.55 * alpha * e);
+        offCtx.lineWidth = 1;
+        offCtx.beginPath();
+        for (let i = 0; i < 5; i++) {
+            const a1 = spin * 0.7 + i * 2.513;
+            const a2 = spin * 0.7 + ((i + 2) % 5) * 2.513;
+            offCtx.moveTo(cx + Math.cos(a1) * rx * 0.42 * e, cy + Math.sin(a1) * ry * 0.42 * e);
+            offCtx.lineTo(cx + Math.cos(a2) * rx * 0.42 * e, cy + Math.sin(a2) * ry * 0.42 * e);
+        }
+        offCtx.stroke();
+        offCtx.restore();
+    }
+
+    function drawOrb(cx, cy, r, pal, alpha, time) {
+        if (r <= 0 || alpha <= 0) return;
+        drawRadialGlow(cx, cy, r * 2.5, pal.glow[0], pal.glow[1], pal.glow[2], 0.42 * alpha);
+        offCtx.save();
+        offCtx.globalAlpha = alpha;
+        offCtx.fillStyle = rgb(pal.main[0], pal.main[1], pal.main[2], 0.9);
+        offCtx.beginPath(); offCtx.arc(cx, cy, r, 0, Math.PI * 2); offCtx.fill();
+        offCtx.fillStyle = rgb(pal.light[0], pal.light[1], pal.light[2], 0.95);
+        offCtx.beginPath(); offCtx.arc(cx - r * 0.1, cy - r * 0.1, r * 0.66, 0, Math.PI * 2); offCtx.fill();
+        offCtx.fillStyle = 'rgba(255,255,255,0.95)';
+        offCtx.beginPath(); offCtx.arc(cx - r * 0.28, cy - r * 0.3, Math.max(1, r * 0.3), 0, Math.PI * 2); offCtx.fill();
+        offCtx.restore();
+        for (let i = 0; i < 6; i++) {
+            const a = (time || 0) * 4 + i * 1.047;
+            const rr = r * (1.35 + (i % 2) * 0.25);
+            fillRect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr * 0.85), 2, 2, pal.light[0], pal.light[1], pal.light[2], 0.9 * alpha);
+        }
+    }
+
+    function drawBeam(x1, y1, x2, y2, width, pal, alpha) {
+        if (alpha <= 0 || width <= 0) return;
+        offCtx.save();
+        offCtx.lineCap = 'round';
+        offCtx.strokeStyle = rgb(pal.glow[0], pal.glow[1], pal.glow[2], 0.35 * alpha);
+        offCtx.lineWidth = width * 1.8;
+        offCtx.beginPath(); offCtx.moveTo(x1, y1); offCtx.lineTo(x2, y2); offCtx.stroke();
+        offCtx.strokeStyle = rgb(pal.main[0], pal.main[1], pal.main[2], 0.85 * alpha);
+        offCtx.lineWidth = width;
+        offCtx.beginPath(); offCtx.moveTo(x1, y1); offCtx.lineTo(x2, y2); offCtx.stroke();
+        offCtx.strokeStyle = rgb(255, 255, 255, 0.95 * alpha);
+        offCtx.lineWidth = Math.max(1.5, width * 0.38);
+        offCtx.beginPath(); offCtx.moveTo(x1, y1); offCtx.lineTo(x2, y2); offCtx.stroke();
+        offCtx.restore();
+    }
+
+    function drawCrack(cx, cy, k, col, alpha) {
+        if (k <= 0 || alpha <= 0) return;
+        const e = easeOut(k);
+        const dirs = [-2.75, -2.2, -1.55, -0.85, -0.3, 0.35, 0.95, 1.45, 2.0, 2.6];
+        offCtx.save();
+        for (let i = 0; i < dirs.length; i++) {
+            const ang = dirs[i];
+            const maxLen = (58 + (i * 23) % 34) * e;
+            const dx = Math.cos(ang), dy = Math.sin(ang) * 0.42;
+            let pxx = cx, pyy = cy;
+            const segs = 4;
+            for (let s = 1; s <= segs; s++) {
+                const f1 = s / segs;
+                const zig = ((i + s) % 2 === 0 ? 1 : -1) * (3 + s);
+                const nx = cx + dx * maxLen * f1 + (-dy) * zig * 0.6;
+                const ny = cy + dy * maxLen * f1 + dx * zig * 0.22;
+                offCtx.strokeStyle = rgb(12, 10, 16, 0.9 * alpha);
+                offCtx.lineWidth = Math.max(1, 4.2 - s * 0.75);
+                offCtx.beginPath(); offCtx.moveTo(pxx, pyy); offCtx.lineTo(nx, ny); offCtx.stroke();
+                offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.75 * alpha);
+                offCtx.lineWidth = 1.2;
+                offCtx.beginPath(); offCtx.moveTo(pxx, pyy); offCtx.lineTo(nx, ny); offCtx.stroke();
+                if (s === segs) fillRect(Math.round(nx) - 1, Math.round(ny) - 1, 3, 2, col[0], col[1], col[2], 0.85 * alpha);
+                pxx = nx; pyy = ny;
+            }
+        }
+        offCtx.restore();
+    }
+
+    function drawStarSpark(cx, cy, size, col, alpha, rot) {
+        if (size <= 0 || alpha <= 0) return;
+        offCtx.save();
+        offCtx.translate(cx, cy);
+        offCtx.rotate(rot || 0);
+        for (let i = 0; i < 4; i++) {
+            offCtx.rotate(Math.PI / 2);
+            offCtx.beginPath();
+            offCtx.moveTo(0, 0);
+            offCtx.lineTo(size * 0.26, -size * 0.06);
+            offCtx.lineTo(0, -size);
+            offCtx.lineTo(-size * 0.26, -size * 0.06);
+            offCtx.closePath();
+            offCtx.fillStyle = rgb(col[0], col[1], col[2], 0.9 * alpha);
+            offCtx.fill();
+        }
+        offCtx.fillStyle = rgb(255, 255, 255, 0.95 * alpha);
+        offCtx.beginPath(); offCtx.arc(0, 0, Math.max(1.5, size * 0.26), 0, Math.PI * 2); offCtx.fill();
+        offCtx.restore();
+    }
+
+    function drawStunStars(cx, cy, time, alpha) {
+        if (alpha <= 0) return;
+        for (let i = 0; i < 3; i++) {
+            const a = time * 3 + i * 2.094;
+            const sx = cx + Math.cos(a) * 30;
+            const sy = cy + Math.sin(a) * 9;
+            drawStarSpark(sx, sy, 7 + Math.sin(a * 2) * 1.5, [255, 232, 120], alpha * (0.65 + 0.35 * Math.sin(a + 1)), a * 0.5);
+        }
+    }
+
+    function drawDustBurst(cx, cy, k, dir, alpha) {
+        if (k <= 0 || k >= 1 || alpha <= 0) return;
+        const e = easeOut(k);
+        const fade = (1 - k) * alpha;
+        for (let i = 0; i < 7; i++) {
+            const off = (i - 3) * 9 * e * dir;
+            const r = 4 + e * (6 + (i % 3) * 3);
+            const x = cx + off + Math.sin(i * 2.1) * 6;
+            const y = cy - r * 0.4 - (i % 2) * 3 * e;
+            offCtx.fillStyle = rgb(150, 136, 120, 0.45 * fade);
+            offCtx.beginPath(); offCtx.arc(x, y, r, 0, Math.PI * 2); offCtx.fill();
+            offCtx.fillStyle = rgb(196, 182, 160, 0.3 * fade);
+            offCtx.beginPath(); offCtx.arc(x - 1, y - 1, r * 0.6, 0, Math.PI * 2); offCtx.fill();
+        }
+        for (let i = 0; i < 6; i++) {
+            const sx = cx + dir * (12 + i * 9) * e + Math.sin(i * 3) * 4;
+            const sy = cy - 2 - Math.abs(Math.sin(i * 1.7)) * 10 * e;
+            fillRect(Math.round(sx), Math.round(sy), 2, 2, 190, 170, 140, 0.6 * fade);
+        }
+    }
+
+    function drawSmokePuff(cx, cy, k, col, alpha) {
+        if (k <= 0 || k >= 1 || alpha <= 0) return;
+        const e = easeOut(k);
+        const fade = (1 - k) * alpha;
+        for (let i = 0; i < 9; i++) {
+            const ang = i * 0.7 + 0.3;
+            const dist = 6 + e * (16 + (i % 4) * 8);
+            const x = cx + Math.cos(ang) * dist;
+            const y = cy + Math.sin(ang) * dist * 0.6 - e * 8;
+            const r = 5 + ((i * 7) % 5) * 1.6;
+            offCtx.fillStyle = rgb(col[0], col[1], col[2], 0.5 * fade);
+            offCtx.beginPath(); offCtx.arc(x, y, r, 0, Math.PI * 2); offCtx.fill();
+            fillRect(Math.round(x - r * 0.4), Math.round(y - r * 0.4), 3, 3, Math.min(255, col[0] + 30), Math.min(255, col[1] + 30), Math.min(255, col[2] + 30), 0.55 * fade);
+        }
+    }
+
+    function drawBubble(cx, cy, rx, ry, col, alpha, time) {
+        if (alpha <= 0) return;
+        offCtx.save();
+        let g = offCtx.createRadialGradient(cx - rx * 0.3, cy - ry * 0.3, rx * 0.1, cx, cy, rx);
+        g.addColorStop(0, rgb(200, 240, 255, 0.10 * alpha));
+        g.addColorStop(0.65, rgb(col[0], col[1], col[2], 0.10 * alpha));
+        g.addColorStop(1, rgb(col[0], col[1], col[2], 0.30 * alpha));
+        offCtx.fillStyle = g;
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); offCtx.fill();
+        for (let i = 0; i < 6; i++) {
+            const a = (time || 0) * 0.4 + i * Math.PI / 3;
+            const hx = cx + Math.cos(a) * rx * 0.78;
+            const hy = cy + Math.sin(a) * ry * 0.78;
+            offCtx.strokeStyle = rgb(220, 245, 255, 0.45 * alpha);
+            offCtx.lineWidth = 1;
+            offCtx.beginPath();
+            for (let j = 0; j < 6; j++) {
+                const ha = j * Math.PI / 3 + (time || 0) * 0.8;
+                const sx = hx + Math.cos(ha) * 5, sy = hy + Math.sin(ha) * 5;
+                if (j === 0) offCtx.moveTo(sx, sy); else offCtx.lineTo(sx, sy);
+            }
+            offCtx.closePath();
+            offCtx.stroke();
+        }
+        offCtx.strokeStyle = rgb(col[0], col[1], col[2], 0.85 * alpha);
+        offCtx.lineWidth = 2.5;
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); offCtx.stroke();
+        offCtx.strokeStyle = rgb(255, 255, 255, 0.6 * alpha);
+        offCtx.lineWidth = 1;
+        offCtx.beginPath(); offCtx.ellipse(cx, cy, rx * 0.9, ry * 0.9, 0, 0, Math.PI * 2); offCtx.stroke();
+        offCtx.restore();
+    }
+
+    function drawEnemyAura(cx, cy, pal, time, alpha, enraged) {
+        if (alpha <= 0) return;
+        const col = enraged ? [255, 90, 40] : [255, 120, 60];
+        drawRadialGlow(cx, cy, 78 + Math.sin(time * 7) * 5, col[0], col[1], col[2], 0.26 * alpha);
+        for (let i = 0; i < 9; i++) {
+            const bx = cx - 36 + i * 9 + Math.sin(time * 5 + i) * 3;
+            const h = 22 + ((i * 13) % 16) + Math.sin(time * 9 + i * 1.7) * 9;
+            const a = 0.45 * alpha * (0.6 + 0.4 * Math.sin(time * 8 + i));
+            offCtx.beginPath();
+            offCtx.moveTo(bx - 5, cy + 30);
+            offCtx.quadraticCurveTo(bx - 2, cy + 30 - h * 0.6, bx + Math.sin(time * 6 + i) * 4, cy + 30 - h);
+            offCtx.quadraticCurveTo(bx + 3, cy + 30 - h * 0.5, bx + 5, cy + 30);
+            offCtx.closePath();
+            offCtx.fillStyle = rgb(col[0], col[1], col[2], a);
+            offCtx.fill();
+        }
+    }
+
+    function drawBreathCone(mouthX, mouthY, reach, progress, fade, time) {
+        if (progress <= 0 || fade <= 0) return;
+        const r = reach * easeOut(progress);
+        const spread = 0.10 + 0.34 * easeOut(progress) + Math.sin(time * 26) * 0.02;
+        const flick = 0.85 + Math.sin(time * 31) * 0.15;
+        offCtx.save();
+        const layers = [
+            { c: [255, 70, 20], a: 0.32, sp: 1.0, ln: 1.0 },
+            { c: [255, 140, 40], a: 0.42, sp: 0.78, ln: 0.88 },
+            { c: [255, 224, 120], a: 0.5, sp: 0.5, ln: 0.66 },
+            { c: [255, 250, 220], a: 0.65, sp: 0.24, ln: 0.42 }
+        ];
+        for (let i = 0; i < layers.length; i++) {
+            const Ly = layers[i];
+            const rr = r * Ly.ln;
+            const sp = spread * Ly.sp * flick;
+            const yUp = mouthY - Math.tan(sp) * rr;
+            const yDn = mouthY + Math.tan(sp * 1.12) * rr;
+            const g = offCtx.createLinearGradient(mouthX, mouthY, mouthX - rr, mouthY);
+            g.addColorStop(0, rgb(Ly.c[0], Ly.c[1], Ly.c[2], Ly.a * 0.95 * fade));
+            g.addColorStop(0.55, rgb(Ly.c[0], Ly.c[1], Ly.c[2], Ly.a * 0.75 * fade));
+            g.addColorStop(1, rgb(Ly.c[0], Ly.c[1], Ly.c[2], 0));
+            offCtx.fillStyle = g;
+            offCtx.beginPath();
+            offCtx.moveTo(mouthX + 4, mouthY - 4);
+            offCtx.lineTo(mouthX - rr, yUp);
+            offCtx.quadraticCurveTo(mouthX - rr - 16, mouthY, mouthX - rr, yDn);
+            offCtx.lineTo(mouthX + 4, mouthY + 5);
+            offCtx.closePath();
+            offCtx.fill();
+        }
+        for (let i = 0; i < 16; i++) {
+            const f = ((i * 0.137 + time * 1.7) % 1);
+            const dist = f * r;
+            const spreadPx = Math.tan(spread * 0.9) * dist;
+            const py = mouthY + Math.sin(i * 2.7 + time * 9) * spreadPx * 0.72;
+            const pxx = mouthX - dist;
+            const s = i % 3 === 0 ? 4 : 2;
+            fillRect(Math.round(pxx), Math.round(py), s, s, 255, 220 - (i % 3) * 40, 120, 0.8 * fade * (1 - f * 0.5));
+        }
+        offCtx.restore();
+    }
+
+    function drawDashStreaks(x0, x1, yCenter, pal, alpha) {
+        if (alpha <= 0 || Math.abs(x1 - x0) < 4) return;
+        const dir = x1 >= x0 ? 1 : -1;
+        for (let i = 0; i < 7; i++) {
+            const yy = yCenter - 46 + i * 14 + Math.sin(i * 2.3) * 4;
+            const len = (20 + (i * 37) % 46) * Math.min(1, Math.abs(x1 - x0) / 160);
+            const sx = dir > 0 ? x1 - len : x1;
+            const a = alpha * (0.35 + (i % 3) * 0.2);
+            fillRect(Math.round(sx), Math.round(yy), Math.round(len), i % 2 === 0 ? 2 : 1, pal.light[0], pal.light[1], pal.light[2], a);
+        }
+    }
+
+    function drawSlashX(cx, cy, r, k1, k2, w, pal, alpha) {
+        if (k1 > 0 && k1 < 1) drawSlashArc(cx, cy, r, -2.45, 0.55, w, k1, pal.main, alpha * (1 - k1 * k1), pal);
+        if (k2 > 0 && k2 < 1) drawSlashArc(cx, cy, r * 0.9, 0.62, 3.62, w, k2, pal.light, alpha * (1 - k2 * k2), pal);
+    }
+
+    function mageProjectile(fx) {
+        const px = COMBAT_LAYOUT.px, ex = COMBAT_LAYOUT.ex;
+        const castAt = fx.action === 'skill' ? 0.62 : (fx.action === 'heavy' ? 0.34 : 0.22);
+        const travel = Math.max(0.06, fx.hitAt - castAt);
+        const sx = px + 50, sy = 126;
+        const tx = ex - 14, ty = 120;
+        const arcH = fx.action === 'heavy' ? 22 : 12;
+        const posAt = function (u) {
+            const e = u * 0.45 + easeIn(u) * 0.55;
+            return { x: lerp(sx, tx, e), y: lerp(sy, ty, e) - Math.sin(u * Math.PI) * arcH };
+        };
+        return { castAt: castAt, travel: travel, sx: sx, sy: sy, tx: tx, ty: ty, posAt: posAt };
+    }
+
+    // ── Posturas (poses) por clase y acción ───────────────────────────────────
+    function playerPoseAt(fx, t) {
+        const p = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, alpha: 1, vis: true, charge: 0, ghosts: 0 };
+        if (!fx) return p;
+        const cls = fx.cls, action = fx.action, hitAt = fx.hitAt, pDur = fx.pDur;
+
+        if (action === 'defend') {
+            const k = easeOut(phase(t, 0.02, 0.2));
+            p.sy = 1 - 0.06 * k; p.sx = 1 + 0.05 * k; p.dx = -5 * k; p.charge = k;
+        } else if (cls === 'warrior') {
+            if (action === 'attack') {
+                if (t < 0.10) { const k = easeOut(t / 0.10); p.dx = -14 * k; p.rot = -0.07 * k; p.sy = 1 - 0.05 * k; p.sx = 1 + 0.04 * k; p.charge = k; }
+                else if (t < hitAt) { const k = easeOut((t - 0.10) / (hitAt - 0.10)); p.dx = lerp(-14, 330, k); p.rot = -0.1; p.sy = 0.96; p.sx = 1.06; p.charge = 1; p.ghosts = k; }
+                else if (t < 0.34) { const k = easeOut(phase(t, hitAt, 0.14)); p.dx = 330 + 12 * k; p.rot = 0.07 * k; p.sx = 1 + 0.04 * Math.sin(k * Math.PI); p.sy = 1; p.charge = 1; }
+                else { const k = easeInOut(phase(t, 0.34, Math.max(0.01, pDur - 0.34))); p.dx = lerp(342, 0, k); p.rot = 0.05 * (1 - k); }
+            } else if (action === 'heavy') {
+                if (t < 0.10) { const k = easeOut(t / 0.10); p.sy = 1 - 0.13 * k; p.sx = 1 + 0.11 * k; p.dy = 5 * k; p.rot = -0.06 * k; p.charge = k; }
+                else if (t < hitAt) {
+                    const k = (t - 0.10) / (hitAt - 0.10);
+                    p.dx = lerp(0, 330, easeInOut(k) * 0.55 + k * 0.45);
+                    p.dy = -Math.sin(k * Math.PI) * 132 + 8 * k * k;
+                    p.rot = lerp(-0.34, 0.32, k);
+                    p.sx = 1.05; p.sy = 0.95; p.charge = 1; p.ghosts = k > 0.25 ? 0.6 : 0;
+                } else if (t < hitAt + 0.09) {
+                    const k = phase(t, hitAt, 0.09);
+                    p.dx = 330; p.sy = 1 - 0.17 * Math.sin(k * Math.PI); p.sx = 1 + 0.13 * Math.sin(k * Math.PI); p.rot = 0.30 * (1 - k); p.charge = 1;
+                } else {
+                    const k = easeInOut(phase(t, hitAt + 0.09, Math.max(0.01, pDur - hitAt - 0.09)));
+                    p.dx = lerp(330, 0, k); p.rot = 0.06 * (1 - k);
+                }
+            } else {
+                if (t < 0.08) { const k = easeOut(t / 0.08); p.dx = -12 * k; p.sy = 1 - 0.09 * k; p.sx = 1 + 0.07 * k; p.charge = k; }
+                else if (t < hitAt) { const k = easeIn((t - 0.08) / (hitAt - 0.08)); p.dx = lerp(-12, 334, k); p.rot = -0.13; p.sx = 1.1; p.sy = 0.94; p.charge = 1; p.ghosts = 1; }
+                else if (t < 0.46) { const k = easeOut(phase(t, hitAt, 0.22)); p.dx = 334 + 6 * k; p.rot = 0.05; p.charge = 1; }
+                else { const k = easeInOut(phase(t, 0.46, Math.max(0.01, pDur - 0.46))); p.dx = lerp(340, 0, k); }
+            }
+        } else if (cls === 'mage') {
+            const castAt = action === 'skill' ? 0.62 : (action === 'heavy' ? 0.34 : 0.22);
+            if (t < castAt) {
+                const k = easeOut(t / castAt);
+                p.dy = -(action === 'heavy' ? 7 : 5) * k;
+                p.rot = -0.05 * k;
+                p.charge = k;
+            } else if (action === 'skill') {
+                if (t < hitAt) { p.dy = -5 + Math.sin(animTime * 18) * 1.5; p.rot = -0.04; p.sx = 1.04; p.sy = 0.97; p.charge = 1; }
+                else { const k = easeOut(phase(t, hitAt, Math.max(0.01, pDur - hitAt))); p.dx = -8 * Math.sin(k * Math.PI); p.charge = 1 - k; }
+            } else if (action === 'heavy') {
+                if (t < hitAt) { const k = phase(t, castAt, hitAt - castAt); p.dx = -10 * Math.sin(k * Math.PI); p.sx = 1.05; p.sy = 0.96; p.charge = 1; }
+                else { const k = easeOut(phase(t, hitAt, Math.max(0.01, pDur - hitAt))); p.dx = -10 * (1 - k) - 6 * Math.sin(k * Math.PI); p.charge = 1 - k; }
+            } else {
+                if (t < hitAt) { const k = phase(t, castAt, hitAt - castAt); p.sx = 1.03; p.charge = 1; p.dy = -5 + 2 * k; }
+                else { const k = easeOut(phase(t, hitAt, Math.max(0.01, pDur - hitAt))); p.dx = -8 * Math.sin(k * Math.PI); p.charge = 1 - k; }
+            }
+        } else {
+            if (action === 'attack') {
+                if (t < 0.04) { const k = t / 0.04; p.sx = 1.06; p.sy = 0.94; p.charge = k; }
+                else if (t < 0.14) { const k = easeOut((t - 0.04) / 0.10); p.dx = lerp(0, 330, k); p.rot = -0.17; p.sx = 1.07; p.sy = 0.92; p.charge = 1; p.ghosts = 1; }
+                else if (t < 0.28) { const k = phase(t, 0.14, 0.14); p.dx = 330 + 10 * k; p.rot = lerp(-0.17, 0.12, k); p.charge = 1; }
+                else { const k = easeInOut(phase(t, 0.28, Math.max(0.01, pDur - 0.28))); p.dx = lerp(340, 0, k); p.ghosts = k < 0.5 ? 1 : 0; }
+            } else if (action === 'heavy') {
+                if (t < 0.08) { const k = t / 0.08; p.alpha = 1 - k; p.sy = 1 - 0.14 * k; p.sx = 1 + 0.09 * k; p.charge = k; }
+                else if (t < 0.10) { p.vis = false; }
+                else if (t < hitAt) { const k = easeOut((t - 0.10) / (hitAt - 0.10)); p.dx = lerp(540, 368, k); p.rot = -0.22; p.charge = 1; p.ghosts = 1; }
+                else if (t < 0.30) { const k = phase(t, hitAt, 0.10); p.dx = 368 + 12 * k; p.rot = 0.16; p.charge = 1; }
+                else { const k = easeInOut(phase(t, 0.30, Math.max(0.01, pDur - 0.30))); p.dx = lerp(380, 0, k); p.dy = -Math.sin(k * Math.PI) * 50; p.ghosts = k < 0.6 ? 1 : 0; }
+            } else {
+                if (t < 0.08) { const k = t / 0.08; p.alpha = 1 - k; p.sy = 1 - 0.16 * k; p.sx = 1 + 0.08 * k; p.charge = k; }
+                else if (t < 0.14) { p.vis = false; }
+                else if (t < hitAt) { const k = easeOut((t - 0.14) / (hitAt - 0.14)); p.dx = lerp(520, 430, k); p.rot = -0.2; p.charge = 1; p.ghosts = 1; }
+                else if (t < 0.42) { p.dx = 430 + 14 * phase(t, hitAt, 0.14); p.rot = 0.14; p.charge = 1; }
+                else if (t < 0.50) { const k = phase(t, 0.42, 0.08); p.dx = 444; p.alpha = 1 - k; p.charge = 1; }
+                else if (t < 0.58) { p.vis = false; }
+                else { const k = phase(t, 0.58, 0.10); p.dx = 0; p.alpha = k; p.dy = 6 * (1 - k); }
+            }
+        }
+        if (fx.flags.playerDodged && fx.hitPlayerAt >= 0) {
+            const k = phase(t, fx.hitPlayerAt - 0.10, 0.36);
+            if (k > 0 && k < 1) { const s = Math.sin(k * Math.PI); p.dx -= 54 * s; p.dy -= 34 * s; p.rot -= 0.36 * s; }
+        }
+        return p;
+    }
+
+    function enemyPoseAt(fx, t) {
+        const e = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, alpha: 1, vis: true, charge: 0 };
+        if (!fx) return e;
+        const flags = fx.flags;
+        // Retroceso al recibir el golpe
+        if (fx.hitAt >= 0 && t >= fx.hitAt && !flags.enemyDodged) {
+            const kb = 1 - easeOut(phase(t, fx.hitAt, 0.30));
+            e.dx += 26 * kb;
+            e.rot += 0.12 * kb;
+            if (kb > 0.55) { const s = (kb - 0.55) / 0.45; e.sx = 1 + 0.10 * s; e.sy = 1 - 0.12 * s; }
+        }
+        // Esquiva: salto atrás
+        if (flags.enemyDodged && fx.hitAt >= 0) {
+            const k = phase(t, fx.hitAt - 0.06, 0.36);
+            if (k > 0 && k < 1) { const s = Math.sin(k * Math.PI); e.dx += 44 * s; e.dy -= 22 * s; e.rot += 0.18 * s; }
+        }
+        // Ataque enemigo
+        if (flags.enemyActs && t >= fx.enemyStart) {
+            const et = t - fx.enemyStart;
+            if (fx.eType === 'lunge') {
+                if (et < 0.12) { const k = easeOut(et / 0.12); e.dx += 16 * k; e.rot += 0.08 * k; e.charge = k; }
+                else if (et < fx.eHit) { const k = easeOut((et - 0.12) / (fx.eHit - 0.12)); e.dx += lerp(16, -318, k); e.rot = -0.12; e.sx = 1.08; e.sy = 0.92; e.charge = 1; }
+                else if (et < fx.eHit + 0.14) { const k = phase(et, fx.eHit, 0.14); e.dx = -318 + 10 * easeOut(k); e.rot = 0.10 * k; }
+                else { const k = easeInOut(phase(et, fx.eHit + 0.14, Math.max(0.01, fx.eDur - fx.eHit - 0.14))); e.dx = lerp(-308, 0, k); }
+            } else if (fx.eType === 'heavy') {
+                if (et < 0.18) { const k = easeOut(et / 0.18); e.dx += 20 * k; e.sy = 1 - 0.1 * k; e.sx = 1 + 0.1 * k; e.charge = k; }
+                else if (et < fx.eHit) { const k = easeOut((et - 0.18) / (fx.eHit - 0.18)); e.dx += lerp(20, -330, k); e.rot = -0.18; e.sx = 1.12; e.sy = 0.9; e.charge = 1; }
+                else if (et < fx.eHit + 0.16) { const k = phase(et, fx.eHit, 0.16); e.dx = -330 + 8 * k; e.rot = 0.14 * k; }
+                else { const k = easeInOut(phase(et, fx.eHit + 0.16, Math.max(0.01, fx.eDur - fx.eHit - 0.16))); e.dx = lerp(-322, 0, k); }
+            } else if (fx.eType === 'venom') {
+                if (et < 0.14) { const k = easeOut(et / 0.14); e.dx += 12 * k; e.sy = 0.95; e.sx = 1.05; e.charge = k; }
+                else if (et < fx.eHit + 0.14) { const k = phase(et, 0.14, 0.26); e.dx = 12 * (1 - k); e.rot = -0.06; }
+            } else if (fx.eType === 'breath') {
+                if (et < 0.20) { const k = easeOut(et / 0.20); e.dx += 18 * k; e.rot -= 0.08 * k; e.charge = k; e.sy = 1 + 0.05 * k; }
+                else if (et < fx.eHit + 0.22) { e.dx = 18 - 8 * phase(et, 0.20, 0.2); e.rot = 0.08; e.sx = 1.05; e.sy = 1.05; e.charge = 1; }
+                else { const k = easeOut(phase(et, fx.eHit + 0.22, Math.max(0.01, fx.eDur - fx.eHit - 0.22))); e.dx = 10 * (1 - k); e.rot = 0.08 * (1 - k); }
+            }
+        }
+        if (flags.enemyDead) {
+            const k = phase(t, Math.max(0, fx.hitAt) + 0.10, 0.52);
+            e.alpha = 1 - k;
+            e.rot += 0.45 * easeIn(k);
+            e.dy += 16 * easeIn(k);
+            if (k >= 1) e.vis = false;
+        } else if (flags.enemyStunned) {
+            if (fx.hitAt >= 0 && t >= fx.hitAt && t < fx.hitAt + 0.3) {
+                const k = phase(t, fx.hitAt, 0.3);
+                e.sx = 1 - 0.05 * Math.sin(k * Math.PI);
+            }
+            if (fx.hitAt >= 0 && t > fx.hitAt + 0.15) e.rot += Math.sin(animTime * 3.2) * 0.05;
+        }
+        if (flags.enemyEnraged && !flags.enemyDead) e.sy *= 1 + Math.sin(animTime * 6) * 0.02;
+        return e;
+    }
+
+    // ── Capas de efectos ──────────────────────────────────────────────────────
+    function drawGroundFx(fx, t, pal) {
+        const px = COMBAT_LAYOUT.px, ex = COMBAT_LAYOUT.ex;
+        const hitAt = fx.hitAt;
+        if (fx.cls === 'mage' && fx.action !== 'defend') {
+            const castAt = fx.action === 'skill' ? 0.62 : (fx.action === 'heavy' ? 0.34 : 0.22);
+            const grow = phase(t, 0, fx.action === 'skill' ? 0.30 : 0.24);
+            const fade = 1 - phase(t, castAt, 0.28);
+            if (grow > 0 && fade > 0) drawMagicCircle(px, 214, 64, grow, pal, fade, animTime * 1.3);
+            if (fx.action === 'skill') {
+                const k = phase(t, 0.20, 0.30);
+                const fadeE = 1 - phase(t, 0.90, 0.22);
+                if (k > 0 && fadeE > 0) drawMagicCircle(ex, 214, 60, k, pal, fadeE, -animTime * 1.6);
+            }
+        }
+        if (fx.cls === 'warrior' && fx.action === 'heavy' && hitAt >= 0 && t >= hitAt) {
+            const slamX = px + 330 + 26;
+            const fade = 1 - phase(t, hitAt + 0.55, 0.5);
+            if (fade > 0) drawCrack(slamX, 214, phase(t, hitAt, 0.30), pal.light, fade);
+            drawShockRing(slamX, 214, 110, 22, phase(t, hitAt, 0.5), pal.light, 1);
+            drawShockRing(ex + 20, 214, 70, 15, phase(t, hitAt, 0.45), [255, 220, 160], 0.8);
+        }
+        if (fx.cls === 'warrior' && fx.action === 'skill' && hitAt >= 0 && t >= hitAt) {
+            drawShockRing(ex - 26, 214, 86, 18, phase(t, hitAt, 0.42), pal.light, 0.9);
+        }
+        if (fx.cls === 'mage' && fx.action === 'skill' && hitAt >= 0 && t >= hitAt) {
+            drawShockRing(ex, 212, 120, 26, phase(t, hitAt, 0.5), pal.light, 1);
+            drawShockRing(ex, 212, 80, 18, phase(t, hitAt + 0.04, 0.44), [255, 255, 255], 0.8);
+        }
+        if (fx.cls === 'rogue' && hitAt >= 0 && t >= hitAt) {
+            drawShockRing(ex - 10, 212, 54, 12, phase(t, hitAt, 0.36), pal.light, 0.7);
+        }
+    }
+
+    function drawPlayerFx(fx, t, pal) {
+        const px = COMBAT_LAYOUT.px, ex = COMBAT_LAYOUT.ex;
+        const hitAt = fx.hitAt, ecx = ex - 36, ecy = 124;
+        const cls = fx.cls, action = fx.action;
+        if (action === 'defend') return;
+
+        if (cls === 'warrior') {
+            if (action === 'attack') {
+                const dk = phase(t, 0.08, 0.16);
+                const fadeD = 1 - phase(t, hitAt + 0.02, 0.2);
+                if (dk > 0 && fadeD > 0) drawDashStreaks(px + 20, px + 330 * easeOut(dk), 190, pal, 0.7 * fadeD);
+                const k1 = phase(t, hitAt - 0.07, 0.26);
+                if (k1 > 0 && k1 < 1) drawSlashArc(ecx + 14, ecy, 64, -2.5, 0.6, 15 + (fx.crit ? 4 : 0), k1, pal.main, 1 - Math.pow(k1, 3), pal);
+                const k2 = phase(t, hitAt + 0.01, 0.24);
+                if (k2 > 0 && k2 < 1) drawSlashArc(ecx + 6, ecy + 8, 48, -2.2, 0.9, 8, k2, pal.light, 0.85 * (1 - k2), pal);
+                const ik = phase(t, hitAt - 0.05, 0.42);
+                if (ik > 0 && ik < 1) drawImpactBurst(ecx + 10, ecy, ik * 1.2, pal, fx.crit);
+            } else if (action === 'heavy') {
+                const jk = phase(t, 0.10, 0.10);
+                if (jk > 0 && jk < 1) { drawDustBurst(px + 8, 212, jk, -1, 0.9); drawDustBurst(px + 14, 212, jk, 1, 0.7); }
+                const sk = phase(t, hitAt - 0.12, 0.18);
+                if (sk > 0 && sk < 1) drawSlashArc(px + 340, 150, 78, -2.9, 0.2, 18, sk, pal.light, 1 - sk * sk, pal);
+                const ik = phase(t, hitAt - 0.04, 0.46);
+                if (ik > 0 && ik < 1) drawImpactBurst(px + 340, 176, ik * 1.15, pal, true);
+                const dk = phase(t, hitAt - 0.02, 0.5);
+                if (dk > 0 && dk < 1) { drawDustBurst(px + 336, 214, dk, -1, 1); drawDustBurst(px + 350, 214, dk, 1, 1); }
+            } else if (action === 'skill') {
+                const dk = phase(t, 0.06, 0.18);
+                const fadeD = 1 - phase(t, hitAt + 0.04, 0.22);
+                if (dk > 0 && fadeD > 0) {
+                    const dxHead = px + 334 * easeOut(dk);
+                    drawDashStreaks(px + 10, dxHead, 190, pal, 1 * fadeD);
+                    const rx = dxHead + 46, ry = 134;
+                    drawRadialGlow(rx, ry, 44, pal.glow[0], pal.glow[1], pal.glow[2], 0.5 * fadeD);
+                    offCtx.save();
+                    offCtx.strokeStyle = rgb(pal.light[0], pal.light[1], pal.light[2], 0.9 * fadeD);
+                    offCtx.lineWidth = 6;
+                    offCtx.beginPath(); offCtx.arc(rx - 18, ry, 34, -1.1, 1.1, false); offCtx.stroke();
+                    offCtx.strokeStyle = rgb(255, 255, 255, 0.8 * fadeD);
+                    offCtx.lineWidth = 2;
+                    offCtx.beginPath(); offCtx.arc(rx - 24, ry, 30, -0.9, 0.9, false); offCtx.stroke();
+                    offCtx.restore();
+                }
+                const ik = phase(t, hitAt - 0.05, 0.44);
+                if (ik > 0 && ik < 1) drawImpactBurst(ecx + 16, ecy, ik * 1.2, pal, fx.crit);
+                const sw = phase(t, hitAt - 0.06, 0.30);
+                if (sw > 0 && sw < 1) drawSlashArc(ecx + 16, ecy, 58, -2.3, 0.8, 14, sw, pal.main, 1 - sw * sw, pal);
+            }
+        } else if (cls === 'mage') {
+            const castAt = action === 'skill' ? 0.62 : (action === 'heavy' ? 0.34 : 0.22);
+            const chargeK = phase(t, 0, castAt);
+            if (chargeK > 0 && chargeK < 1) {
+                const hx = px + 48, hy = 124;
+                const rMax = action === 'heavy' ? 13 : (action === 'attack' ? 9 : 7);
+                drawOrb(hx, hy, rMax * (0.3 + easeOut(chargeK) * 0.7), pal, 1, animTime);
+                if (action === 'heavy') {
+                    for (let i = 0; i < 2; i++) {
+                        const a = animTime * 4.5 + i * Math.PI;
+                        drawOrb(hx + Math.cos(a) * 26, hy + Math.sin(a) * 16, 4, pal, 0.9, animTime + i);
+                    }
+                }
+            }
+            if (action === 'skill') {
+                const conv = phase(t, 0.46, 0.16);
+                for (let i = 0; i < 3; i++) {
+                    const a = animTime * 3.6 + i * 2.094;
+                    const ox = lerp(px + Math.cos(a) * 42, px + 50, easeIn(conv));
+                    const oy = lerp(132 + Math.sin(a) * 20, 124, easeIn(conv));
+                    const vis = phase(t, 0.26, 0.12) * (1 - phase(t, 0.62, 0.06));
+                    if (vis > 0) drawOrb(ox, oy, 8, pal, vis, animTime + i);
+                }
+                if (t >= 0.60 && t <= 0.94) {
+                    const bk = phase(t, 0.60, 0.07);
+                    const fade = 1 - phase(t, 0.86, 0.08);
+                    const w = (11 + Math.sin(animTime * 42) * 4) * (0.35 + easeOut(bk) * 0.65) * fade;
+                    const x0 = px + 50, y0 = 124, x1 = ex - 8, y1 = 122;
+                    drawBeam(x0, y0, x1, y1, w, pal, fade);
+                    for (let i = 0; i < 5; i++) {
+                        const off = Math.sin(animTime * 30 + i * 1.7) * (10 + i * 2);
+                        drawBeam(x0, y0 + off * 0.4, x1, y1 + off, Math.max(1, w * 0.18), { main: pal.light, light: [255, 255, 255], glow: pal.glow }, 0.5 * fade);
+                    }
+                    drawRadialGlow(x0, y0, 30 + w, pal.glow[0], pal.glow[1], pal.glow[2], 0.7 * fade);
+                    drawRadialGlow(x1, y1, 42 + w, pal.glow[0], pal.glow[1], pal.glow[2], 0.65 * fade);
+                }
+                const nk = phase(t, hitAt - 0.05, 0.46);
+                if (nk > 0 && nk < 1) drawImpactBurst(ex - 8, 122, nk * 1.2, pal, true);
+                return;
+            }
+            const mp = mageProjectile(fx);
+            if (t >= mp.castAt && t <= fx.hitAt + 0.02) {
+                const u = clamp01((t - mp.castAt) / Math.max(0.05, mp.travel));
+                const r = action === 'heavy' ? 17 : 12;
+                for (let j = 4; j >= 1; j--) {
+                    const uu = clamp01(u - j * 0.05);
+                    const pp = mp.posAt(uu);
+                    drawRadialGlow(pp.x, pp.y, r * (1.7 - j * 0.28), pal.glow[0], pal.glow[1], pal.glow[2], 0.34 * (1 - j * 0.18));
+                    offCtx.fillStyle = rgb(pal.main[0], pal.main[1], pal.main[2], 0.5 * (1 - j * 0.2));
+                    offCtx.beginPath(); offCtx.arc(pp.x, pp.y, r * (1 - j * 0.18), 0, Math.PI * 2); offCtx.fill();
+                }
+                const cur = mp.posAt(u);
+                drawOrb(cur.x, cur.y, r * (0.9 + 0.1 * Math.sin(animTime * 22)), pal, 1, animTime);
+            }
+            if (t > fx.hitAt && t < fx.hitAt + 0.45) {
+                const ik = phase(t, fx.hitAt - 0.05, 0.44);
+                if (ik > 0 && ik < 1) drawImpactBurst(ex - 10, 122, ik * (action === 'heavy' ? 1.35 : 1.1), pal, fx.crit || action === 'heavy');
+            }
+            if (action === 'heavy' && t >= fx.hitAt && t < fx.hitAt + 0.5) {
+                drawShockRing(ex - 6, 124, 90, 78, phase(t, fx.hitAt, 0.46), pal.light, 1);
+            }
+        } else {
+            if (action === 'attack') {
+                const dk = phase(t, 0.04, 0.12);
+                const fadeD = 1 - phase(t, hitAt + 0.05, 0.18);
+                if (dk > 0 && fadeD > 0) drawDashStreaks(px + 16, px + 340 * easeOut(dk), 200, pal, 0.6 * fadeD);
+                drawSlashX(ecx + 6, ecy, 66, phase(t, hitAt - 0.05, 0.2), phase(t, hitAt + 0.01, 0.2), 12, pal, 1);
+                const ik = phase(t, hitAt - 0.05, 0.36);
+                if (ik > 0 && ik < 1) drawImpactBurst(ecx + 4, ecy, ik, pal, fx.crit);
+            } else if (action === 'heavy') {
+                const smokeIn = phase(t, 0, 0.16);
+                if (smokeIn > 0 && smokeIn < 1) drawSmokePuff(px + 8, 190, smokeIn, [120, 132, 124], 0.9);
+                const appearK = phase(t, 0.08, 0.12);
+                if (appearK > 0 && appearK < 1) drawSmokePuff(ex + 92, 180, appearK, [130, 150, 132], 0.8);
+                const dk = phase(t, 0.10, 0.10);
+                const fadeD = 1 - phase(t, hitAt + 0.06, 0.2);
+                if (dk > 0 && fadeD > 0) drawDashStreaks(ex + 60, ex + 60 - 210 * easeOut(dk), 190, pal, 0.7 * fadeD);
+                drawSlashX(ecx + 6, ecy, 70, phase(t, hitAt - 0.06, 0.2), phase(t, hitAt, 0.2), 14, pal, 1);
+                const k3 = phase(t, hitAt + 0.07, 0.2);
+                if (k3 > 0 && k3 < 1) drawSlashArc(ecx + 6, ecy + 18, 60, 0.25, 2.95, 10, k3, pal.light, 0.9 * (1 - k3), pal);
+                const ik = phase(t, hitAt - 0.05, 0.4);
+                if (ik > 0 && ik < 1) drawImpactBurst(ecx + 4, ecy, ik * 1.15, pal, true);
+            } else {
+                const smokeIn = phase(t, 0, 0.18);
+                if (smokeIn > 0 && smokeIn < 1) drawSmokePuff(px + 8, 190, smokeIn, [120, 132, 124], 1);
+                const appearK = phase(t, 0.10, 0.16);
+                if (appearK > 0 && appearK < 1) drawSmokePuff(ex + 96, 176, appearK, [130, 156, 134], 0.9);
+                const smokeOut = phase(t, 0.40, 0.18);
+                if (smokeOut > 0 && smokeOut < 1) drawSmokePuff(ex + 92, 176, smokeOut, [130, 156, 134], 0.8);
+                const homeK = phase(t, 0.56, 0.14);
+                if (homeK > 0 && homeK < 1) drawSmokePuff(px + 8, 190, homeK, [120, 132, 124], 0.7);
+                const dk = phase(t, 0.12, 0.14);
+                const fadeD = 1 - phase(t, hitAt + 0.08, 0.24);
+                if (dk > 0 && fadeD > 0) drawDashStreaks(ex + 90, ex + 90 - 150 * easeOut(dk), 168, pal, 0.8 * fadeD);
+                const sk = phase(t, hitAt - 0.04, 0.18);
+                if (sk > 0 && sk < 1) drawStreak(ex + 10, ecy, ex - 52, ecy + 6, 10, pal.light, 1 - sk * sk);
+                drawSlashX(ecx + 10, ecy, 60, phase(t, hitAt - 0.06, 0.18), phase(t, hitAt - 0.01, 0.18), 11, pal, 0.95);
+                const ik = phase(t, hitAt - 0.05, 0.42);
+                if (ik > 0 && ik < 1) drawImpactBurst(ex + 6, ecy, ik * 1.25, pal, true);
+            }
+        }
+    }
+
+    function drawEnemyFx(fx, t, pal, ePose, pPose) {
+        const px = COMBAT_LAYOUT.px, ex = COMBAT_LAYOUT.ex;
+        const flags = fx.flags;
+        const hitAt = fx.hitAt;
+        const pCx = px, pCy = 138;
+
+        if (flags.enemyStunned && (hitAt < 0 || t >= hitAt - 0.02)) {
+            const k = hitAt >= 0 ? phase(t, hitAt, 0.2) : 1;
+            if (k > 0.2) drawStunStars(ex + ePose.dx, 58 + ePose.dy, animTime, clamp01(k * 1.4) * ePose.alpha);
+        }
+        if (flags.ignoredShield && hitAt >= 0 && t >= hitAt) {
+            const k = phase(t, hitAt, 0.4);
+            drawShockRing(ex, 124, 62, 66, k, [170, 235, 255], 0.9);
+        }
+        if (flags.enemyDead && hitAt >= 0 && t >= hitAt) {
+            const k = phase(t, hitAt + 0.1, 0.72);
+            if (k > 0 && k < 1) {
+                drawDustBurst(ex + 6, 212, k, 1, 1);
+                drawDustBurst(ex + 14, 212, Math.max(0, k - 0.12), -1, 0.8);
+                for (let i = 0; i < 12; i++) {
+                    const u = clamp01(k * 1.4 - i * 0.03);
+                    if (u <= 0) continue;
+                    const ax = ex - 34 + ((i * 37) % 68);
+                    const ay = 150 - u * 120 - (i % 4) * 8;
+                    fillRect(Math.round(ax + Math.sin(u * 6 + i) * 8), Math.round(ay), 3, 3, 255, 190 - (i % 3) * 50, 110, 0.8 * (1 - u));
+                }
+            }
+        }
+        if (!flags.enemyActs || t < fx.enemyStart) return;
+        const et = t - fx.enemyStart;
+
+        if (fx.eType === 'lunge' || fx.eType === 'heavy') {
+            const heavy = fx.eType === 'heavy';
+            const col = heavy ? [255, 120, 70] : [255, 200, 160];
+            const k = phase(et, fx.eHit - 0.06, 0.24);
+            if (k > 0 && k < 1) {
+                const cx = pCx + 36, cy = pCy - 6;
+                const w = heavy ? 20 : 13;
+                drawSlashArc(cx, cy, 56, -2.4, 0.6, w, Math.min(1, k * 1.6), col, 1 - k * k, null);
+                drawSlashArc(cx - 4, cy + 8, 44, 0.7, 3.5, w * 0.6, clamp01(k * 1.8 - 0.2), col, 0.8 * (1 - k), null);
+                if (heavy) drawSlashArc(cx - 8, cy + 2, 66, -1.2, 1.9, w * 0.7, clamp01(k * 1.5 - 0.1), [255, 220, 150], 1 - k, null);
+            }
+        } else if (fx.eType === 'venom') {
+            const k = phase(et, 0.12, Math.max(0.05, fx.eHit - 0.12));
+            if (k > 0 && k < 1) {
+                const sx = ex - 34, sy = 116, tx = px + 26, ty = 126;
+                for (let j = 3; j >= 1; j--) {
+                    const uu = clamp01(k - j * 0.07);
+                    const xx = lerp(sx, tx, uu), yy = lerp(sy, ty, uu) - Math.sin(uu * Math.PI) * 46;
+                    drawRadialGlow(xx, yy, 14 - j * 2, 120, 220, 90, 0.35);
+                    offCtx.fillStyle = rgb(140, 230, 100, 0.5);
+                    offCtx.beginPath(); offCtx.arc(xx, yy, 6 - j, 0, Math.PI * 2); offCtx.fill();
+                }
+                const gx = lerp(sx, tx, k), gy = lerp(sy, ty, k) - Math.sin(k * Math.PI) * 46;
+                drawOrb(gx, gy, 11 + Math.sin(animTime * 18) * 1.5, { main: [110, 210, 80], light: [210, 255, 170], glow: [110, 230, 90] }, 1, animTime);
+            }
+        } else if (fx.eType === 'breath') {
+            const bk = phase(et, 0.18, 0.14);
+            const fade = 1 - phase(et, 0.70, 0.24);
+            const mouthX = ex - 30 + ePose.dx, mouthY = 118 + ePose.dy;
+            drawRadialGlow(mouthX, mouthY, 38 + Math.sin(animTime * 20) * 5, 255, 160, 50, 0.5 * clamp01(bk * 2) * fade + 0.25 * ePose.charge);
+            if (bk > 0 && fade > 0) drawBreathCone(mouthX, mouthY, 480, bk, fade, animTime);
+        }
+    }
+
+    function drawPlayerShield(fx, t) {
+        if (!fx.flags.defending) return;
+        const px = COMBAT_LAYOUT.px;
+        const k = phase(t, 0.02, 0.2);
+        const alpha = clamp01(easeOutBack(k)) * (1 - phase(t, fx.dur - 0.26, 0.24));
+        if (alpha <= 0.01) return;
+        const rip = fx.hitPlayerAt >= 0 ? phase(t, fx.hitPlayerAt, 0.32) : 0;
+        const ripple = (rip > 0 && rip < 1) ? Math.sin(rip * Math.PI) : 0;
+        drawBubble(px, 140, 56 + ripple * 6, 62 + ripple * 6, [120, 205, 255], alpha, animTime);
+        if (ripple > 0.02) {
+            drawShockRing(px + 26, 140, 34, 40, rip, [180, 235, 255], ripple);
+            drawRadialGlow(px + 28, 140, 36, 200, 240, 255, 0.5 * ripple);
+        }
+    }
+
+    function drawCombat() {
+        const px = COMBAT_LAYOUT.px, py = COMBAT_LAYOUT.py;
+        const ex = COMBAT_LAYOUT.ex, ey = COMBAT_LAYOUT.ey;
+        const fx = combatFx;
+        const t = fx ? fx.t : 0;
+        const cls = fx ? fx.cls : classKey(state.playerClass);
+        const pal = fx ? fx.pal : CLASS_FX[cls];
+        const action = fx ? fx.action : 'attack';
+        const F = fx ? fx.flags : { enemyDodged: false, playerDodged: false, enemyStunned: false, ignoredShield: false, shieldActive: false, enemyEnraged: false, bossUnleashing: false, defending: false, enemyDead: false, enemyActs: false };
+        const breath = Math.sin(animState.breath) * 3;
 
         // Suelo de arena con perspectiva, losas y runas tenues
         let floor = offCtx.createLinearGradient(0, 192, 0, H - 110);
@@ -1860,82 +3073,111 @@
             offCtx.stroke();
         }
 
-        // Sombra y plataforma de luz del jugador
-        drawShadow(px, 214, 44, 9, 0.42);
-        drawRadialGlow(px, 184, 80, 255, 210, 130, 0.08);
-        offCtx.fillStyle = rgb(255, 214, 140, 0.06);
+        // Efectos en el suelo (círculos mágicos, grietas, ondas)
+        if (fx) drawGroundFx(fx, t, pal);
+
+        const pPose = playerPoseAt(fx, t);
+        const ePose = enemyPoseAt(fx, t);
+        const air = pPose.dy < 0 ? Math.min(1, -pPose.dy / 130) : 0;
+
+        // Sombras
+        drawShadow(px + pPose.dx * 0.92, 214, 44 * (1 - air * 0.35), 9 * (1 - air * 0.35), 0.42 * (1 - air * 0.45));
+        if (ePose.vis && ePose.alpha > 0.05) drawShadow(ex + ePose.dx * 0.92, 212, 46 * ePose.alpha, 9 * ePose.alpha, 0.42 * ePose.alpha);
+
+        // Plataforma de luz del jugador y resplandor del enemigo
+        drawRadialGlow(px, 184, 80, 255, 210, 130, 0.07);
+        offCtx.fillStyle = rgb(255, 214, 140, 0.05);
         offCtx.beginPath();
         offCtx.ellipse(px, 212, 56, 12, 0, 0, Math.PI * 2);
         offCtx.fill();
+        drawRadialGlow(ex + ePose.dx, 186, 92, 255, 90, 70, 0.09 + (F.enemyEnraged ? 0.06 + Math.sin(animTime * 7) * 0.03 : 0) + (F.shieldActive ? 0.04 : 0));
 
-        // Player: estela de ataque, estiramiento y reacción al golpe
-        if (state.playerSprite) {
-            let pShake = pHitP > 0 ? Math.sin(animState.hitPlayer * 46) * 6 : 0;
-            if (atkP > 0.15) {
+        // Aura del enemigo (enfurecido / jefe) y burbuja de escudo tras él
+        if (F.enemyEnraged && !F.enemyDead && ePose.vis) drawEnemyAura(ex + ePose.dx, 158, pal, animTime, ePose.alpha, true);
+        if (F.shieldActive && !(F.ignoredShield && fx && t > fx.hitAt) && ePose.vis) {
+            drawBubble(ex + ePose.dx, 124, 56, 60, [120, 205, 255], 0.55 * ePose.alpha, animTime);
+        }
+
+        // Enemigo
+        if (state.enemySprite && ePose.vis && ePose.alpha > 0.02) {
+            const eb = Math.sin(animState.breath + 1.3) * 3 * (F.enemyDead ? 0 : 1);
+            const exx = ex - 44 + ePose.dx;
+            const eyy = ey + eb + ePose.dy;
+            offCtx.save();
+            offCtx.globalAlpha = Math.max(0, Math.min(1, ePose.alpha));
+            offCtx.translate(exx + 44, eyy + 44);
+            offCtx.rotate(ePose.rot);
+            offCtx.scale(ePose.sx, ePose.sy);
+            drawSprite(state.enemySprite, -44, -44, 88, 88);
+            offCtx.restore();
+            let eFlash = 0, eFlashCol = [255, 255, 255];
+            if (fx && fx.hitAt >= 0 && !F.enemyDodged && t >= fx.hitAt && t < fx.hitAt + 0.28) {
+                eFlash = 1 - (t - fx.hitAt) / 0.28;
+                if (fx.crit) { eFlashCol = [255, 232, 140]; eFlash = Math.min(1, eFlash * 1.2); }
+            }
+            if (animState.hit > 0) eFlash = Math.max(eFlash, Math.min(1, animState.hit / 0.42));
+            if (eFlash > 0.02) {
                 offCtx.save();
-                offCtx.globalAlpha = 0.22 * atkP;
-                drawSprite(state.playerSprite, px - 60 + aOff * 0.45 - 14, py + breath, 120, 120);
-                drawSprite(state.playerSprite, px - 60 + aOff * 0.7 - 6, py + breath, 120, 120);
+                offCtx.translate(exx + 44, eyy + 44);
+                offCtx.rotate(ePose.rot);
+                offCtx.scale(ePose.sx, ePose.sy);
+                drawSpriteFlash(state.enemySprite, -44, -44, 88, 88, eFlashCol[0], eFlashCol[1], eFlashCol[2], Math.min(1, eFlash * 0.85));
                 offCtx.restore();
             }
-            offCtx.save();
-            offCtx.translate(aOff + pShake, 0);
-            if (atkP > 0.1) {
-                let stretch = 1 + atkP * 0.05;
-                offCtx.translate(px, py + 120);
-                offCtx.scale(stretch, 2 - stretch);
-                offCtx.translate(-px, -(py + 120));
+        }
+
+        // Jugador: estelas fantasma y sprite
+        if (state.playerSprite) {
+            if (pPose.ghosts > 0 && fx && fx.cls !== 'mage') {
+                const gCol = cls === 'rogue' ? [120, 230, 140] : [255, 170, 110];
+                for (let g = 4; g >= 1; g--) {
+                    const tp = t - g * 0.032;
+                    if (tp <= 0) continue;
+                    const gp = playerPoseAt(fx, tp);
+                    if (!gp.vis) continue;
+                    const ga = (0.30 - g * 0.055) * (1 - phase(t, fx.pDur - 0.12, 0.12));
+                    if (ga <= 0.01) continue;
+                    drawSpriteFlash(state.playerSprite, px - 60 + gp.dx, py + gp.dy + breath, 120, 120, gCol[0], gCol[1], gCol[2], ga * Math.max(pPose.ghosts, 0.4));
+                }
             }
-            drawSprite(state.playerSprite, px - 60, py + breath, 120, 120);
-            offCtx.restore();
-            if (pHitP > 0.05) drawSpriteFlash(state.playerSprite, px - 60 + pShake, py + breath, 120, 120, 255, 70, 60, pHitP * 0.7);
+            if (pPose.vis && pPose.alpha > 0.02) {
+                const pShake = animState.hitPlayer > 0 ? Math.sin(animState.hitPlayer * 46) * 6 : 0;
+                const pxx = px - 60 + pPose.dx + pShake;
+                const pyy = py + breath + pPose.dy;
+                offCtx.save();
+                offCtx.globalAlpha = Math.max(0, Math.min(1, pPose.alpha));
+                offCtx.translate(pxx + 60, pyy + 100);
+                offCtx.rotate(pPose.rot);
+                offCtx.scale(pPose.sx, pPose.sy);
+                drawSprite(state.playerSprite, -60, -100, 120, 120);
+                offCtx.restore();
+                if (animState.hitPlayer > 0.02) {
+                    const ha = Math.min(1, animState.hitPlayer / 0.45);
+                    offCtx.save();
+                    offCtx.translate(pxx + 60, pyy + 100);
+                    offCtx.rotate(pPose.rot);
+                    offCtx.scale(pPose.sx, pPose.sy);
+                    drawSpriteFlash(state.playerSprite, -60, -100, 120, 120, 255, 80, 60, ha * 0.7);
+                    offCtx.restore();
+                }
+            }
         }
 
-        // Sombra y resplandor del enemigo
-        drawShadow(ex, 212, 46, 9, 0.42);
-        drawRadialGlow(ex, 186, 92, 255, 90, 70, 0.10 + (animState.crit > 0 ? 0.10 * animState.crit : 0));
-
-        // Enemy: respiración, squash al recibir golpe y destello
-        if (state.enemySprite) {
-            let eb = Math.sin(animState.breath + 1.3) * 3;
-            offCtx.save();
-            offCtx.translate(hOff, 0);
-            offCtx.translate(ex, 162);
-            offCtx.scale(1 + hitP * 0.07, 1 - hitP * 0.09);
-            offCtx.translate(-ex, -162);
-            offCtx.globalAlpha = hitP > 0 ? 0.78 + 0.22 * (1 - hitP) : 1;
-            drawSprite(state.enemySprite, ex - 44, ey + eb, 88, 88);
-            offCtx.globalAlpha = 1;
-            offCtx.restore();
-            if (hitP > 0.05) drawSpriteFlash(state.enemySprite, ex - 44 + hOff, ey + eb, 88, 88, 255, 255, 255, hitP * 0.8);
+        // Efectos de ataque, impactos y burbuja de defensa
+        if (fx) {
+            drawPlayerFx(fx, t, pal);
+            drawEnemyFx(fx, t, pal, ePose, pPose);
+            drawPlayerShield(fx, t);
         }
+        drawFloatTexts();
 
-        // Efecto de ataque
-        if (animState.atk > 0.12 && state.effectSprite) {
-            let aa = Math.min((animState.atk - 0.12) / 0.18, 1);
-            offCtx.save();
-            offCtx.globalAlpha = aa;
-            offCtx.translate(hOff, 0);
-            let rot = Math.sin(animTime * 30) * 0.4;
-            offCtx.translate(ex, ey + 40);
-            offCtx.rotate(rot);
-            let es = 96 + (1 - aa) * 26;
-            drawSprite(state.effectSprite, -es / 2, -es / 2, es, es);
-            offCtx.restore();
-            drawRadialGlow(ex, ey + 40, 84, 255, 220, 140, 0.16 * aa);
-        }
-
-        // Names con sombra
+        // HUD: nombres, barras de vida, intención, ronda y habilidad
         offCtx.font = 'bold 12px monospace';
         offCtx.textAlign = 'center';
         textShadow(state.playerName || '', px, py + 130, rgb(230, 236, 248));
         textShadow(state.enemyName || '', ex, ey + 90, rgb(245, 92, 88));
-
-        // HP bars
         if (state.playerHpBar) drawHpBar(px - 60, py + 137, 120, 10, state.playerHpBar.current, state.playerHpBar.max, COLORS.hpGreen);
         if (state.enemyHpBar) drawHpBar(ex - 60, ey + 96, 120, 10, state.enemyHpBar.current, state.enemyHpBar.max, COLORS.hpRed);
-
-        // Intención del enemigo: qué hará en la próxima ronda
         if (state.enemyIntent) {
             let danger = state.enemyIntent.indexOf('Aliento') >= 0 || state.enemyIntent.indexOf('BREATH') >= 0 || state.enemyIntent.indexOf('Breath') >= 0;
             offCtx.fillStyle = rgb(8, 10, 22, 0.55);
@@ -1944,22 +3186,16 @@
             offCtx.textAlign = 'center';
             textShadow(L('Intención: ', 'Intent: ') + state.enemyIntent, ex, ey + 122, danger ? rgb(255, 120, 66) : rgb(180, 202, 236));
         }
-
-        // Round counter
         offCtx.fillStyle = rgb(8, 10, 22, 0.5);
         offCtx.fillRect(W / 2 - 44, 186, 88, 20);
         offCtx.font = '11px monospace';
         offCtx.textAlign = 'center';
         textShadow(L('Ronda ', 'Round ') + (state.combatRound || 0), W / 2, 200, rgb(170, 182, 208));
-
-        // Habilidad de clase disponible
         if (state.skillName) {
             offCtx.font = '10px monospace';
             offCtx.textAlign = 'center';
             textShadow(state.skillName + ': ' + (state.skillUses || 0) + L(' uso', ' use'), px, py + 162, (state.skillUses || 0) > 0 ? rgb(170, 224, 255) : rgb(116, 122, 144));
         }
-
-        // Oscuridad: antorcha apagada (viñeta alrededor del héroe)
         if (state.darkness) {
             let dg = offCtx.createRadialGradient(px, 140, 24, px, 140, 380);
             dg.addColorStop(0, 'rgba(36, 18, 58, 0.16)');
