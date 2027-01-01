@@ -55,7 +55,7 @@
                 {
                     bool done = Hero.CompletedQuests.Contains(quest.Id);
                     <div class="quest-item @(done ? "quest-done" : "")">
-                        @(done ? "✓" : "○") @quest.Name <span class="quest-desc">— @quest.Description</span>
+                        <Icon Name="@(done ? "check" : "circle")" Size="13" Class="@(done ? "quest-icon done" : "quest-icon")" /> @quest.Name <span class="quest-desc">— @quest.Description</span>
                     </div>
                 }
             </div>

@@ -2,7 +2,7 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.4.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.5.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
@@ -41,11 +41,14 @@ Demo en WebAssembly sin instalación.
 | **Inventario y tienda completos** | Equipar y desequipar objetos, vender por la mitad de precio, 7 artículos en tienda |
 | **Misiones** | Primera sangre (+25 oro), Explorador de la mazmorra (poción grande al llegar al piso 3) y Cazador de dragones (+200 oro) |
 | **Mazmorra con decisiones** | Antorcha (100; −15 por combate, −10 por piso), oscuridad con −25 % de daño si se apaga, y elección entre 2 salas por piso: común, descanso (25 % HP y +25 antorcha), tesoro (oro extra) o élite (enemigo ×1,2, recompensas ×1,5) |
-| **Semilla y reto diario** | Semilla visible y opcional al crear la partida; reto diario con la misma mazmorra para todos y mejor marca local (top 5) |
+| **Semilla y reto diario** | Semilla oculta tras un interruptor opcional explicado paso a paso (con botón aleatorio y pista); el reto diario muestra la semilla de hoy sin pedir nada; mejor marca local (top 5) |
+| **Iconos vectoriales** | Sin emojis en la interfaz: SVG en la web (componente `Icon`), iconos dibujados con trazados en el canvas y etiquetas textuales en escritorio |
+| **Selección de clase animada** | Escena en el lienzo con los tres héroes, haces de luz y tajos periódicos; tarjetas con miniatura animada (idle + ataque), rol, descripción, estadísticas y habilidad |
+| **Diseño móvil a pantalla completa** | Layout a `100dvh` con canvas fijo arriba y panel con scroll; horizontal en dos columnas; sin pie de página en móvil ni barras de scroll del documento |
 | **Copia de seguridad** | Exportar e importar la partida en web como texto JSON, con validación y migración |
 | **Guardado versionado** | Esquema 2 con migraciones automáticas de partidas antiguas (semilla, antorcha, misiones, usos de habilidad) |
 | **Sonido opcional** | Efectos sintetizados con WebAudio en web y WAV con Raylib en escritorio; tecla `M` para silenciar |
-| **Bilingüe español / inglés** | Interfaz, objetos, misiones, enemigos, mensajes y canvas en español o inglés; se cambia con `L` o el botón 🌐 (la web lo recuerda en el navegador; el escritorio parte del idioma del sistema) |
+| **Bilingüe español / inglés** | Interfaz, objetos, misiones, enemigos, mensajes y canvas en español o inglés; se cambia con `L` o el botón de idioma del título (la web lo recuerda en el navegador; el escritorio parte del idioma del sistema) |
 | **Derrota sin bloqueo** | Si caes, despiertas en la aldea con el HP al máximo y pierdes el 25 % de tu oro y el progreso de la mazmorra |
 | **Accesibilidad** | Navegación completa por teclado, foco visible y respeto por `prefers-reduced-motion` |
 
@@ -140,7 +143,7 @@ dotnet test src/TextRPG.Web.Tests/TextRPG.Web.Tests.csproj
 - **Localización es/en**: catálogo inglés de objetos, misiones, localizaciones, habilidades, enemigos, intenciones y acciones; normalización de códigos de idioma, evento de cambio y vuelta al español
 - **Pixel art**: personajes 64×64 y enemigos 32×32 con detalle, contorno y paleta rica, diseños distintos por clase/enemigo, mapeo bilingüe de enemigos, efectos multicolor y mezcla de color
 
-**7 tests de componentes Razor** (bUnit): título con reto diario/marca/copia, panel de combate con habilidad y objetos (y sin habilidad si no quedan usos), inventario con misiones y equipar/desequipar, tienda con compra/venta, panel de copia de seguridad y título/combate en inglés.
+**12 tests de componentes Razor** (bUnit): título con reto diario/marca/copia, panel de combate con habilidad y objetos (y sin habilidad si no quedan usos), inventario con misiones y equipar/desequipar, tienda con compra/venta, panel de copia de seguridad, título/combate en inglés, iconos SVG sin emojis, creación de personaje con tres clases y miniaturas animadas, selección de clase, semilla opcional que solo acepta dígitos y reto diario con la semilla de hoy.
 
 GitHub Actions ejecuta ambos proyectos en cada push a `master` y en cada pull request.
 
@@ -194,10 +197,22 @@ Referencias usadas para el diseño: [tiny-dungeon](https://github.com/FireZenk/t
 
 ---
 
+## Interfaz, iconos y móvil (1.5.0)
+
+La versión 1.5.0 se centra en la claridad y el aprovechamiento de la pantalla, especialmente en móvil:
+
+- **Sin emojis** — La interfaz web usa un componente `Icon` con SVG vectoriales (stroke de 2 px, 29 iconos) en botones, títulos, avisos, tarjetas de clase y viaje; el canvas dibuja altavoz, luna y diana con trazados propios; el escritorio y el núcleo cambian los pictogramas por etiquetas textuales ([ENFURECIDO], [JEFE FINAL], ADVERTENCIA, Alerta: …) y el jefe pasa a llamarse «Dragón Ancestral».
+- **Layout móvil a pantalla completa** — En pantallas de hasta 900 px se oculta el pie, el contenedor ocupa `100dvh`, el lienzo queda fijo arriba y el panel tiene su propio scroll; por debajo de 480 px se compactan las tarjetas y en horizontal (altura ≤ 560 px) se reparte en dos columnas lienzo + panel.
+- **Selección de clase con animación** — El lienzo muestra a Guerrero, Mago y Pícaro en una sala con haces de luz, respiración idle y un tajo épico periódico con partículas; cada tarjeta incluye miniatura animada (idle + ataque), rol, descripción, HP/ATK/DEF y habilidad de clase.
+- **Semilla comprensible** — La semilla queda oculta por defecto tras el interruptor «Jugar una aventura concreta (opcional)», con una explicación breve, campo que solo admite hasta 9 dígitos, botón «Aleatoria» y una pista que muestra la semilla elegida; el reto diario enseña la semilla de hoy sin pedir nada.
+- **Viajes y ayuda** — El panel de viaje muestra icono, nombre, descripción y distintivo de Mazmorra; los menús separan la tecla pulsable del icono y el foco de texto.
+
+---
+
 ## Documentación
 
 - [Auditoría](docs/AUDITORIA.md): bugs críticos y altos encontrados, correcciones, optimizaciones y trabajo pendiente.
-- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.4.0).
+- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.5.0).
 
 ---
 

@@ -105,7 +105,7 @@ public sealed class LocalizationTests
         {
             Assert.Equal("Goblin", Enemy.Templates[1].Name);
             Assert.Equal("Shadow Rat", Enemy.CreateDungeonEnemy(1, 1).Name);
-            Assert.Equal("Ancient Dragon", Enemy.CreateDungeonEnemy(5, 1).Name.Replace("★ ", "").Replace(" ★", ""));
+            Assert.Equal("Ancient Dragon", Enemy.CreateDungeonEnemy(5, 1).Name);
             Assert.Equal("Normal attack", new Enemy { Behavior = EnemyBehavior.Normal }.IntentText);
             Assert.Equal("Shield active (2 hits)", new Enemy { Behavior = EnemyBehavior.Shielded, ShieldTurns = 2 }.IntentText);
             Assert.Equal("Dragon breath! Massive attack (×3)", new Enemy { Behavior = EnemyBehavior.Boss, BossChargeCounter = 0 }.IntentText);

@@ -54,7 +54,7 @@ public static class Actions
             r.AddMsg(Loc.T("La antorcha se ha apagado: luchas a oscuras (-25% de daño)."));
         r.AddMsg(Loc.F("Un {0} bloquea tu camino!", enemy.Name));
         if (enemy.Behavior != EnemyBehavior.Normal)
-            r.AddMsg(Loc.F("⚠ {0} ⚠", GetBehaviorDescription(enemy.Behavior)));
+            r.AddMsg(Loc.F("Alerta: {0}", GetBehaviorDescription(enemy.Behavior)));
         Menus.ShowCombat(r, enemy);
     }
 

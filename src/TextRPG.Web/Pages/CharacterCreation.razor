@@ -1,32 +1,87 @@
 @using TextRPG.Core.Constants
 @using TextRPG.Core.Enums
+@using TextRPG.Core.Models
+@inject IJSRuntime JS
 
 <div class="menu-overlay">
-    <div class="menu-box character-box">
-        <div class="menu-title">@Loc.T("Crea tu personaje")</div>
+    <div class="menu-box character-box" @ref="_root">
+        <div class="menu-title"><Icon Name="star" Size="18" /> @Loc.T("Crea tu personaje")</div>
+        <p class="character-subtitle">@Loc.T("Escribe tu nombre y elige cómo quieres jugar.")</p>
+
         <div class="input-label">@Loc.T("Nombre del héroe")</div>
         @* Sin stopPropagation, escribir 1, 2 o 3 en el nombre elegiría una clase *@
         <input class="game-input" @bind:get="HeroName" @bind:set="HeroNameChanged.InvokeAsync" @bind:event="oninput"
                @onkeydown:stopPropagation="true" maxlength="@GameConstants.MaxNameLength" placeholder="@(Loc.T("Escribe un nombre..."))" />
+
         @if (IsDailyChallenge)
         {
-            <div class="daily-note">@Loc.F("🎯 Reto diario: semilla {0} (misma mazmorra para todo el mundo hoy)", DailySeed)</div>
+            <div class="daily-note">
+                <Icon Name="target" Size="18" />
+                <div class="daily-note-text">
+                    <strong>@Loc.T("Reto diario")</strong>
+                    <span>@Loc.F("Hoy todos los jugadores comparten la misma mazmorra. No tienes que escribir ninguna semilla: la semilla de hoy es {0}.", DailySeed)</span>
+                </div>
+            </div>
         }
         else
         {
-            <div class="input-label">@Loc.T("Semilla (opcional)")</div>
-            <input class="game-input" @bind:get="SeedText" @bind:set="SeedTextChanged.InvokeAsync" @bind:event="oninput"
-                   @onkeydown:stopPropagation="true" inputmode="numeric" maxlength="9" placeholder="@(Loc.T("Aleatoria si se deja vacía"))" />
+            <div class="seed-box @(_useCustomSeed ? "seed-open" : "")">
+                <label class="seed-toggle">
+                    <input type="checkbox" checked="@_useCustomSeed" @onchange="OnCustomSeedToggle" />
+                    <span class="seed-toggle-track" aria-hidden="true"><span class="seed-toggle-thumb"></span></span>
+                    <span class="seed-toggle-text"><Icon Name="dice" Size="15" /> @Loc.T("Jugar una aventura concreta (opcional)")</span>
+                </label>
+                <p class="seed-help">@Loc.T("Cada partida usa un número secreto, la semilla, para decidir sus enemigos y su mazmorra. Si escribes aquí una semilla, jugarás exactamente esa aventura las veces que quieras. Déjalo desactivado para una partida nueva al azar.")</p>
+                @if (_useCustomSeed)
+                {
+                    <div class="seed-input-row">
+                        <input class="game-input seed-input" value="@SeedText" @oninput="OnSeedInput"
+                               @onkeydown:stopPropagation="true" inputmode="numeric" maxlength="9" placeholder="@(Loc.T("Aleatoria si se deja vacía"))" />
+                        <button type="button" class="mini-btn seed-random-btn" @onclick="GenerateRandomSeed">
+                            <Icon Name="dice" Size="14" /> @Loc.T("Aleatoria")
+                        </button>
+                    </div>
+                    <p class="seed-hint">@SeedHint</p>
+                }
+            </div>
         }
-        <div class="input-label">@Loc.T("Selecciona una clase:")</div>
+
+        <div class="input-label class-label">@Loc.T("Selecciona una clase:")</div>
         <div class="class-list">
-            <button class="menu-btn class-btn warrior-btn" @onclick="() => HandleClassSelect(CharacterClass.Warrior)">@Loc.T("[1] Guerrero — Tanque y resistencia · Embestida")</button>
-            <button class="menu-btn class-btn mage-btn" @onclick="() => HandleClassSelect(CharacterClass.Mage)">@Loc.T("[2] Mago — Alto daño, frágil · Misil arcano")</button>
-            <button class="menu-btn class-btn rogue-btn" @onclick="() => HandleClassSelect(CharacterClass.Rogue)">@Loc.T("[3] Pícaro — Equilibrado, evasión · Puñalada trapera")</button>
+            @for (int i = 0; i < Classes.Length; i++)
+            {
+                var info = Classes[i];
+                int index = i;
+                <button class="menu-btn class-card @info.Css" @onclick="() => HandleClassSelect(info.Class)">
+                    <span class="class-preview-wrap">
+                        <canvas class="class-preview" data-class-preview="@index" width="144" height="144" aria-hidden="true"></canvas>
+                        <span class="class-key">[@(index + 1)]</span>
+                    </span>
+                    <span class="class-info">
+                        <span class="class-name">@Loc.T(info.Name)</span>
+                        <span class="class-role">@Loc.T(info.Role)</span>
+                        <span class="class-desc">@Loc.T(info.Description)</span>
+                        <span class="class-stats">
+                            <span class="stat-chip" title="HP"><Icon Name="heart" Size="13" /> @info.Player.MaxHp</span>
+                            <span class="stat-chip" title="ATK"><Icon Name="sword" Size="13" /> @info.Player.Attack</span>
+                            <span class="stat-chip" title="DEF"><Icon Name="shield" Size="13" /> @info.Player.Defense</span>
+                        </span>
+                        <span class="class-skill">
+                            <Icon Name="star" Size="13" />
+                            <span><strong>@info.Player.SkillName</strong> — @info.Player.SkillDescription</span>
+                        </span>
+                    </span>
+                </button>
+            }
         </div>
+
         @if (IsDailyChallenge)
         {
-            <div class="help-bar">@Loc.T("🎯 Reto diario activo · Elige clase con [1-3]")</div>
+            <div class="help-bar">@Loc.T("Reto diario activo · Elige tu clase con [1], [2] o [3]")</div>
+        }
+        else
+        {
+            <div class="help-bar">@Loc.T("Elige tu clase con [1], [2] o [3]")</div>
         }
     </div>
 </div>
@@ -40,8 +95,63 @@
     [Parameter] public int DailySeed { get; set; }
     [Parameter] public EventCallback<CharacterClass> OnSelectClass { get; set; }
 
-    private async Task HandleClassSelect(CharacterClass cls)
+    private ElementReference _root;
+    private bool _useCustomSeed;
+    private bool _initialized;
+
+    private sealed record ClassInfo(CharacterClass Class, string Name, string Role, string Description, string Css, Player Sample);
+
+    private static readonly ClassInfo[] Classes =
+    [
+        new(CharacterClass.Warrior, "Guerrero", "Tanque y resistencia", "Aguanta más que nadie en primera línea: mucha vida, buena defensa y un golpe que aturde al enemigo.", "warrior-card", Player.Create("", CharacterClass.Warrior)),
+        new(CharacterClass.Mage, "Mago", "Alto daño, frágil", "El mayor daño del juego a distancia. Ignora escudos y defensas, pero aguanta poco.", "mage-card", Player.Create("", CharacterClass.Mage)),
+        new(CharacterClass.Rogue, "Pícaro", "Equilibrado, evasión", "Equilibrado y difícil de golpear: combina ataque, defensa y evasión, y su puñalada nunca falla.", "rogue-card", Player.Create("", CharacterClass.Rogue)),
+    ];
+
+    protected override void OnParametersSet()
     {
-        await OnSelectClass.InvokeAsync(cls);
+        if (!_initialized)
+        {
+            _initialized = true;
+            _useCustomSeed = !string.IsNullOrWhiteSpace(SeedText);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try { await JS.InvokeVoidAsync("TextRPG.Renderer.initClassPreviews", _root); }
+            catch { }
+        }
+    }
+
+    private async Task HandleClassSelect(CharacterClass cls) => await OnSelectClass.InvokeAsync(cls);
+
+    private async Task OnCustomSeedToggle(ChangeEventArgs e)
+    {
+        _useCustomSeed = e.Value is bool b && b;
+        if (!_useCustomSeed)
+            await SeedTextChanged.InvokeAsync("");
+    }
+
+    private async Task OnSeedInput(ChangeEventArgs e)
+    {
+        var digits = new string((e.Value?.ToString() ?? "").Where(char.IsDigit).Take(9).ToArray());
+        await SeedTextChanged.InvokeAsync(digits);
+    }
+
+    private async Task GenerateRandomSeed()
+    {
+        await SeedTextChanged.InvokeAsync(Random.Shared.Next(1, 1_000_000).ToString());
+    }
+
+    private string SeedHint
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(SeedText)) return Loc.T("Si lo dejas vacío se elige una semilla al azar.");
+            return Loc.F("Semilla {0}: compártela para repetir esta misma aventura.", SeedText);
+        }
     }
 }

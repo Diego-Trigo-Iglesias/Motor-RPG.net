@@ -1,21 +1,23 @@
 @using TextRPG.Web.Rendering
 
 <div class="menu-overlay">
-    <div class="menu-box" style="text-align:center;">
+    <div class="menu-box title-box" style="text-align:center;">
         <div class="game-title">TEXTRPG</div>
         <div class="game-subtitle">@Loc.T("RPG de Texto Premium")</div>
-        <button class="menu-btn start-btn" @onclick="OnStartNewGame">@Loc.T("[1] Iniciar Aventura")</button>
+        <p class="title-intro">@Loc.T("Tu próxima aventura empieza aquí.")</p>
+        <button class="menu-btn start-btn" @onclick="OnStartNewGame"><Icon Name="play" /> @Loc.T("[1] Iniciar Aventura")</button>
         @if (HasSavedGame)
         {
-            <button class="menu-btn" @onclick="OnContinueGame">@Loc.T("[2] Continuar partida")</button>
+            <button class="menu-btn" @onclick="OnContinueGame"><Icon Name="save" /> @Loc.T("[2] Continuar partida")</button>
         }
-        <button class="menu-btn daily-btn" @onclick="OnStartDaily">@Loc.T("[3] Reto diario")</button>
-        <button class="menu-btn" @onclick="OnOpenBackup">@Loc.T("[4] Copia de seguridad")</button>
-        <button class="menu-btn lang-btn" @onclick="OnToggleLanguage">🌐 Español / English</button>
+        <button class="menu-btn daily-btn" @onclick="OnStartDaily"><Icon Name="target" /> @Loc.T("[3] Reto diario")</button>
+        <button class="menu-btn" @onclick="OnOpenBackup"><Icon Name="download" /> @Loc.T("[4] Copia de seguridad")</button>
+        <button class="menu-btn lang-btn" @onclick="OnToggleLanguage"><Icon Name="globe" /> @Loc.T("Español / English")</button>
         @if (!string.IsNullOrEmpty(BestRecord))
         {
-            <div class="records-line">🏆 @BestRecord</div>
+            <div class="records-line"><Icon Name="trophy" /> @BestRecord</div>
         }
+        <div class="daily-hint"><Icon Name="info" Size="14" /> @Loc.T("Un RPG por turnos en pixel art. Empieza una aventura nueva o acepta el reto diario: la misma mazmorra para todos durante todo el día.")</div>
         <div class="help-bar">@Loc.T("[1-4] Seleccionar · [L] Idioma")</div>
     </div>
 </div>

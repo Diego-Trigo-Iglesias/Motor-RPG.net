@@ -219,10 +219,10 @@ public sealed class CombatEngine : ICombatEngine
 
     private static string GetBehaviorIcon(Enemy enemy) => enemy.Behavior switch
     {
-        EnemyBehavior.Shielded  => "🛡",
-        EnemyBehavior.Venomous  => "☠",
-        EnemyBehavior.Berserker => "⚡",
-        EnemyBehavior.Boss      => "👑",
-        _                       => ""
+        EnemyBehavior.Shielded  => "shield",
+        EnemyBehavior.Venomous  => "skull",
+        EnemyBehavior.Berserker => "bolt",
+        EnemyBehavior.Boss      => "crown",
+        _                       => "sword"
     };
 }

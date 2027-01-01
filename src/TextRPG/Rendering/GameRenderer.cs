@@ -206,7 +206,7 @@ public sealed class GameRenderer : IDisposable
         //  Estado de veneno activo 
         if (p.PoisonTurnsRemaining > 0)
         {
-            string poisonInfo = Loc.F("☠ VENENO: -{0} HP/turno ({1} turnos restantes)", p.PoisonDamagePerTurn, p.PoisonTurnsRemaining);
+            string poisonInfo = Loc.F("VENENO: -{0} HP/turno ({1} turnos restantes)", p.PoisonDamagePerTurn, p.PoisonTurnsRemaining);
             UIElements.DrawPanel(M, 10 + headerH + 2, SW - 2 * M, 20, C(100, 30, 30));
             DrawTC(poisonInfo, CX, 12 + headerH + 2, 11, C(255, 100, 100));
             headerH += 22;
@@ -229,10 +229,9 @@ public sealed class GameRenderer : IDisposable
             Color eColor = e.IsEnraged ? C(255, 40, 40) : C(225, 230, 240);
             DrawTexturePro(et, new(0, 0, et.Width, et.Height), new(ex - spriteSize / 2 + (int)(sx / 2 + hOff), ey + (int)(sy / 2), spriteSize, spriteSize), default, 0, eColor);
         }
-        // Nombre + ícono de comportamiento
-        string eNameDisplay = GetBehaviorIcon(e) + " " + _eName + (e.IsEnraged ? " ⚡" : "");
-        DrawTR(_eName, ex + spriteSize / 2 - 10, ey + spriteSize + 6, 14, e.IsEnraged ? C(255, 50, 50) : C(240, 70, 70));
-        DrawTR(eNameDisplay, ex + spriteSize / 2 - 10, ey + spriteSize + 6, 14, C(240, 70, 70));
+        // Nombre del enemigo (sin pictogramas: el comportamiento va en la barra superior)
+        string eNameDisplay = _eName + (e.IsEnraged ? "!" : "");
+        DrawTR(eNameDisplay, ex + spriteSize / 2 - 10, ey + spriteSize + 6, 14, e.IsEnraged ? C(255, 50, 50) : C(240, 70, 70));
         UIElements.DrawHP(ex - spriteSize / 2 - 10, ey + spriteSize + 26, spriteSize + 20, 14, _deHP, _eMxHp, C(240, 70, 70));
 
         // Barra de carga del Boss
@@ -260,7 +259,7 @@ public sealed class GameRenderer : IDisposable
         UIElements.DrawHP(px - spriteSize / 2, py + spriteSize + 26, spriteSize + 20, 14, _dHP, _pMxHp, C(60, 210, 70));
 
         // VS
-        DrawTC("⚔ VS ⚔", CX, arenaTop + arenaH / 2 - 10, 24, C(130, 140, 165));
+        DrawTC("VS", CX, arenaTop + arenaH / 2 - 10, 24, C(130, 140, 165));
 
         // Log y menú
         int logY = arenaTop + arenaH + 10;
@@ -345,7 +344,7 @@ public sealed class GameRenderer : IDisposable
             {
                 int ty = lineY + 20;
                 float glow = 0.8f + MathF.Sin((float)GetTime() * 4 + p * 2) * 0.2f;
-                DrawTC("→ " + toLoc.Name + " ←", CX, ty, 22, C(255, 220, 50, (byte)(255 * textAlpha * glow)));
+                DrawTC(toLoc.Name, CX, ty, 22, C(255, 220, 50, (byte)(255 * textAlpha * glow)));
             }
         }
         _fx.Draw(sw, sh);
@@ -414,7 +413,7 @@ public sealed class GameRenderer : IDisposable
     public void DrawDungeonEntrance()
     {
         UIElements.DrawGradient(0, 0, SW, SH, C(5, 5, 15), C(15, 10, 25));
-        DrawHeader(Loc.T("⚠  MAZMORRA PROFUNDA  ⚠"), C(255, 50, 50));
+        DrawHeader(Loc.T("MAZMORRA PROFUNDA"), C(255, 50, 50));
 
         UIElements.DrawLog(_log, M, 60, SW - 2 * M, 250, Loc.T("ADVERTENCIA"));
         UIElements.DrawMenu(_menu, M, 320, SW - 2 * M);
@@ -582,20 +581,10 @@ public sealed class GameRenderer : IDisposable
     {
         EnemyBehavior.Shielded  => " " + Loc.F("[ESCUDO: {0} turnos]", e.ShieldTurns),
         EnemyBehavior.Venomous  => " " + Loc.T("[VENENOSO]"),
-        EnemyBehavior.Berserker => e.IsEnraged ? " " + Loc.T("[⚡ ENFURECIDO ⚡]") : " " + Loc.T("[BERSERKER]"),
+        EnemyBehavior.Berserker => e.IsEnraged ? " " + Loc.T("[ENFURECIDO]") : " " + Loc.T("[BERSERKER]"),
         EnemyBehavior.Boss      => e.IsEnraged
-            ? " " + Loc.T("[👑 JEFE ⚡ ENFURECIDO ⚡]")
-            : " " + Loc.T("[👑 JEFE FINAL]"),
+            ? " " + Loc.T("[JEFE ENFURECIDO]")
+            : " " + Loc.T("[JEFE FINAL]"),
         _                       => ""
-    };
-
-    /// <summary>Obtiene el ícono del comportamiento del enemigo.</summary>
-    private static string GetBehaviorIcon(Enemy e) => e.Behavior switch
-    {
-        EnemyBehavior.Shielded  => "🛡",
-        EnemyBehavior.Venomous  => "☠",
-        EnemyBehavior.Berserker => "⚡",
-        EnemyBehavior.Boss      => "👑",
-        _                       => "⚔"
     };
 }

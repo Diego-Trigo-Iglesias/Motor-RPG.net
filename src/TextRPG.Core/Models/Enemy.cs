@@ -189,7 +189,7 @@ public class Enemy
                 MaxHp = 90, CurrentHp = 90, Attack = 22, Defense = 7, ExpReward = 100, GoldReward = 25,
                 Behavior = EnemyBehavior.Berserker },
         // Piso 5 — Boss
-        new() { Name = "★ Dragón Ancestral ★", IconKey = IconPalette.Critical,
+        new() { Name = "Dragón Ancestral", IconKey = IconPalette.Critical,
                 MaxHp = 220, CurrentHp = 220, Attack = 35, Defense = 18, ExpReward = 500, GoldReward = 200,
                 Behavior = EnemyBehavior.Boss },
     ];

@@ -92,7 +92,7 @@ public static class Menus
         var opts = new System.Collections.Generic.List<string>();
         for (int i = 0; i < dests.Count; i++)
         {
-            string marker = dests[i].IsDungeon ? Loc.T(" ⚠ MAZMORRA") : "";
+            string marker = dests[i].IsDungeon ? Loc.T(" (MAZMORRA)") : "";
             opts.Add("[" + (i + 1) + "] " + dests[i].Name + marker);
         }
         opts.Add(Loc.T("[B] Volver"));
@@ -152,7 +152,7 @@ public static class Menus
         r.AddMsg("");
         r.AddMsg(Loc.T("Misiones:"));
         foreach (var quest in QuestCatalog.All)
-            r.AddMsg((p.CompletedQuests.Contains(quest.Id) ? " ✓ " : " ○ ") + quest.Name + " — " + quest.Description);
+            r.AddMsg((p.CompletedQuests.Contains(quest.Id) ? "[X] " : "[ ] ") + quest.Name + " — " + quest.Description);
         r.AddMsg("");
 
         bool hasEquippable = p.Inventory.Any(i => Player.SlotFor(i.Type) != EquipmentSlot.None);
@@ -205,7 +205,7 @@ public static class Menus
         r.AddMsg("  " + Loc.T("Si se apaga, luchas a oscuras (-25% de daño)."));
         r.AddMsg("  " + Loc.T("Las salas de descanso recuperan HP y antorcha."));
         r.AddMsg("");
-        r.AddMsg("  " + Loc.T("⚠  ADVERTENCIA  ⚠"));
+        r.AddMsg("  " + Loc.T("ADVERTENCIA"));
         r.AddMsg("  " + Loc.T("Una vez dentro, NO podrás salir"));
         r.AddMsg("  " + Loc.T("hasta vencer o morir."));
         r.AddMsg("");
@@ -263,7 +263,7 @@ public static class Menus
             opts.Add(Loc.F("[4] Usar poción ({0} disp.)", GameActions.PotionCount(p)));
         opts.Add(Loc.T("[8] Huir de la mazmorra (pierdes progreso)"));
         if (p.CurrentHp < p.MaxHp / 2)
-            r.AddMsg(Loc.T("[AMARILLO]⚠ Tu HP está bajo. Considera prepararte.[/]"));
+            r.AddMsg(Loc.T("[AMARILLO]Tu HP está bajo. Considera prepararte.[/]"));
         r.SetMenu(opts.ToArray());
     }
 
