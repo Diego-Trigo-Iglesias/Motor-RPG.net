@@ -2,11 +2,11 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.6.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.7.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
-**TextRPG** es un juego de rol por turnos con sprites pixel art (personajes 64×64 y enemigos 32×32) con rampas de color y contorno, fondos multicapa con atmósfera animada (nubes, haces de luz, niebla, partículas y luces), animaciones de combate con partículas y sombras, y versión web en Blazor WebAssembly.
+**TextRPG** es un juego de rol por turnos con sprites pixel art (personajes 64×64 y enemigos 32×32) con rampas de color y contorno, fondos multicapa con atmósfera animada (nubes, haces de luz, niebla, partículas y luces), animaciones de combate con poses, partículas, cámara de impacto y sombras, y versión web en Blazor WebAssembly.
 
 ---
 
@@ -25,7 +25,7 @@ Demo en WebAssembly sin instalación.
 | **Sprites 64×64** | Héroes con rampas de color (30+ tonos), sombreado, contorno y detalles propios: armadura, capa, escudo y espada (Guerrero); sombrero, barba y bastón con orbe (Mago); capucha, cuero y dagas gemelas (Pícaro) |
 | **Enemigos 32×32** | Rata, goblin, esqueleto, orco y dragón rediseñados con sombreado, ojos brillantes, armas y contorno |
 | **Sprites de localización 32×16** | Pixel art detallado con paletas de 6-7 colores |
-| **Animaciones de ataque** | Embestida con estela, squash & stretch al atacar y al recibir golpe, destello de impacto, partículas propias (chispas doradas en críticos), temblor y flash |
+| **Animaciones de ataque** | Poses sobre el sprite real (inclinación, zancada, salto y ondeo de capa), embestida con estela, arcos de tajo, dash y teletransporte, impacto con zoom de cámara, destello, partículas propias (chispas doradas en críticos), temblor y flash |
 | **Fondos dinámicos con atmósfera** | Capas con perspectiva atmosférica (montañas y templos lejanos, copas, techos rocosos, muros de ladrillo), nubes a la deriva, haces de luz, niebla, ondas en el agua, antorchas parpadeantes con halo, motas y brasas; viñeta radial |
 | **6 localizaciones** | Aldea, Bosque, Cueva, Ruinas, Delta, Mazmorra — cada una con paleta, luces y partículas propias |
 | **Animación de viaje** | Transición animada con sprites al cambiar de localización |
@@ -223,10 +223,36 @@ La versión 1.6.0 convierte cada ronda de combate en una coreografía propia, ta
 
 ---
 
+## Movimiento real del pixel art (1.7.0)
+
+La versión 1.7.0 ataca la queja de que las animaciones seguían siendo planas: los sprites ya no se deslizan como una imagen rígida, sino que se deforman por bandas (inclinación, curvatura, zancada y ondeo de capa) con poses clave por clase y acción, y el impacto se siente con cámara.
+
+- **Poses sobre el sprite real** — `drawSpriteFlexOn` dibuja el mismo pixel art oficial en 16 bandas horizontales (8 en los enemigos) con `lean`, `bend`, `step`, `wave/waveAmp`, rotación y escala: el guerrero se agazapa, corre inclinado y aterriza con el arma; el mago levita con la capa ondeando y tiembla al cargar; el pícaro se desvanece, reaparece y acuchilla; el enemigo retrocede, se tambalea aturdido, salta para esquivar o gira y se disuelve al morir.
+
+- **Cámara de impacto** — `cameraPunch` añade un golpe de zoom alrededor del punto de impacto (con `imageSmoothingEnabled = false` para no emborronar el pixel art) que decae en unas décimas de segundo y se suma a la sacudida y al hit-stop.
+
+- **Coreografía por clase y acción** — Ataque normal, Ataque Fuerte, habilidad y Defensa tienen tiempos y efectos propios: carrera con líneas de velocidad y arcos de tajo que caben en pantalla, salto con polvo y ondas sísmicas, círculos mágicos con runas, orbe y haz arcano con rayos y anillos viajeros, teletransporte con humo, puñalada y estelas fantasma, burbuja de escudo, cono de fuego del jefe y garras o veneno del enemigo.
+
+- **Idle en todo el juego** — La escena principal, la selección de clase y las miniaturas usan las mismas poses flexibles, así que el sprite respira, se balancea y la capa ondea también fuera del combate.
+
+- **Capturas de la nueva versión** — Generadas desde el render real con los sprites del núcleo y el estado de combate que consume `canvasRenderer.js`:
+
+| Guerrero: Ataque Fuerte | Mago: Misil arcano |
+|---|---|
+| ![Guerrero ejecutando un ataque fuerte con arco de tajo, impacto y ondas en el suelo](docs/capturas/combate-guerrero.webp) | ![Mago lanzando un haz arcano contra un esqueleto entre círculos mágicos](docs/capturas/combate-mago.webp) |
+
+| Pícaro: ataque con tajo gemelo | Jefe: cono de fuego contra el escudo |
+|---|---|
+| ![Pícaro lanzándose al ataque con estelas de velocidad y explosión de impacto](docs/capturas/combate-picaro.webp) | ![Dragón lanzando su cono de fuego contra el héroe protegido por una burbuja de escudo](docs/capturas/combate-dragon.webp) |
+
+- **Verificación** — `node --check` al canvas, prueba de humo en Node con canvas simulado (132 escenarios y 31 860 fotogramas sin errores) y capturas revisadas una a una en un banco de pruebas local determinista con el render real; recursos versionados (`?v=170`). El escritorio (Raylib) conserva la coreografía 1.6.0.
+
+---
+
 ## Documentación
 
 - [Auditoría](docs/AUDITORIA.md): bugs críticos y altos encontrados, correcciones, optimizaciones y trabajo pendiente.
-- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.6.0).
+- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.7.0).
 
 ---
 
