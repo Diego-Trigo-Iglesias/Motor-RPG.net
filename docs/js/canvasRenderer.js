@@ -5,10 +5,9 @@
     // Accesibilidad: con movimiento reducido se desactivan temblores y destellos.
     const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     let canvas, ctx, offscreen, offCtx;
-    let scale = 1;
-    let animTime = 0, lastTime = 0;
+    let animTime = 0, lastTime = 0, frameDt = 0;
     let state = null;
-    let animState = { atk: 0, hit: 0, shakeX: 0, shakeY: 0, flash: 0, flashTint: [255, 255, 255], breath: 0, hitPlayer: 0, crit: 0, hitStop: 0, zoom: 0, zoomX: 400, zoomY: 225 };
+    let animState = { atk: 0, hit: 0, shakeX: 0, shakeY: 0, flash: 0, flashTint: [255, 255, 255], hitPlayer: 0, crit: 0, hitStop: 0, zoom: 0, zoomX: 400, zoomY: 225 };
     // Animación de ronda de combate (coreografía por clase y acción) y números flotantes
     let combatFx = null;
     let floatTexts = [];
@@ -94,7 +93,7 @@
             p.x += p.vx * dt;
             p.y += p.vy * dt;
             p.vy += p.grav * dt;
-            p.vx *= 0.98;
+            p.vx *= Math.pow(0.98, dt * 60);
         }
     }
 
@@ -252,9 +251,6 @@
         ctx.imageSmoothingEnabled = false;
         try { document.documentElement.lang = getLanguage(); } catch (e) {}
 
-        canvas.width = W;
-        canvas.height = H;
-        scale = pixelScale || 2;
 
         offscreen = document.createElement('canvas');
         offscreen.width = W;
@@ -262,29 +258,25 @@
         offCtx = offscreen.getContext('2d');
         offCtx.imageSmoothingEnabled = false;
 
-        // El tamaño en pantalla lo decide el CSS (.canvas-wrapper canvas).
+        // El tamaño en pantalla lo decide el CSS (.canvas-wrapper canvas); aquí solo la nitidez.
+        fitCanvas();
+        if (window.ResizeObserver) new ResizeObserver(fitCanvas).observe(canvas);
+        window.addEventListener('resize', fitCanvas);
+        console.assert(snapPose({ rot: 0.012 }, 64, 64).rot === 0, 'el reposo no debe girar el sprite');
+        console.assert(snapPose({ sx: 1.006 }, 64, 64).sx === 1 && snapPose({ sy: 0.9 }, 32, 32).sy === 29 / 32, 'el estirón va en texels enteros');
 
         lastTime = performance.now();
         requestAnimationFrame(loop);
         return true;
     }
 
-    // Paletas de colores por localización (para transición de viaje)
-    const LOC_PALETTES = {
-        village: { p: [55, 38, 22], s: [255, 210, 80] },
-        forest:  { p: [10, 22, 6],  s: [50, 150, 45] },
-        cave:    { p: [6, 4, 8],    s: [60, 140, 230] },
-        ruins:   { p: [45, 30, 16], s: [255, 200, 70] },
-        delta:   { p: [14, 10, 24], s: [80, 200, 180] },
-        dungeon: { p: [8, 2, 12],   s: [255, 100, 20] },
-    };
-
-    function lerpColor(a, b, t) {
-        return [
-            a[0] + (b[0] - a[0]) * t,
-            a[1] + (b[1] - a[1]) * t,
-            a[2] + (b[2] - a[2]) * t
-        ];
+    // El lienzo se amplía por un factor entero (píxeles todos iguales) y el CSS lo reduce suavizando
+    // hasta el tamaño de pantalla: así no hay columnas de píxeles de anchos distintos que «bailen».
+    function fitCanvas() {
+        if (!canvas) return;
+        const ratio = (canvas.clientWidth || W) * (window.devicePixelRatio || 1) / W;
+        const k = Math.max(1, Math.min(4, Math.ceil(ratio - 0.01)));
+        if (canvas.width !== W * k) { canvas.width = W * k; canvas.height = H * k; }
     }
 
     function pushState(s) {
@@ -329,24 +321,25 @@
         }
         // El objeto llega ya deserializado desde Blazor: clonarlo otra vez duplicaba el coste de cada acción.
         state = s;
-        animState.breath = 0;
     }
 
     function loop(now) {
         let dt = Math.min((now - lastTime) / 1000, 0.05);
         lastTime = now;
         animTime += dt;
+        frameDt = dt;
 
         if (animState.hitStop > 0) animState.hitStop = Math.max(0, animState.hitStop - dt);
         if (animState.atk > 0) animState.atk = Math.max(0, animState.atk - dt);
         if (animState.hit > 0) animState.hit = Math.max(0, animState.hit - dt);
-        if (animState.shakeX > 0) animState.shakeX *= 0.92;
-        if (animState.shakeY > 0) animState.shakeY *= 0.92;
+        // Amortiguación por tiempo, no por fotograma: igual a 60 que a 144 Hz
+        const damp = Math.pow(0.92, dt * 60);
+        if (animState.shakeX > 0) animState.shakeX *= damp;
+        if (animState.shakeY > 0) animState.shakeY *= damp;
         if (animState.flash > 0) animState.flash = Math.max(0, animState.flash - dt * 3);
         if (animState.hitPlayer > 0) animState.hitPlayer = Math.max(0, animState.hitPlayer - dt);
         if (animState.crit > 0) animState.crit = Math.max(0, animState.crit - dt);
         if (animState.zoom > 0.0005) animState.zoom *= Math.exp(-dt * 11); else animState.zoom = 0;
-        animState.breath += dt * 2.5;
         updateFloatTexts(dt);
         if (combatFx && combatFx.active) updateCombatFx(animState.hitStop > 0 ? 0 : dt);
         updateParticles(dt);
@@ -354,16 +347,11 @@
         render();
         // Cámara: golpe de zoom alrededor del impacto manteniendo el píxel art nítido
         const zoomNow = (!reduceMotion && animState.zoom > 0.004 && state && state.screen === 'Combat') ? 1 + animState.zoom : 1;
-        if (zoomNow > 1.004) {
-            const fw = W / zoomNow, fh = H / zoomNow;
-            let fx0 = animState.zoomX - fw / 2, fy0 = animState.zoomY - fh / 2;
-            fx0 = Math.max(0, Math.min(W - fw, fx0));
-            fy0 = Math.max(0, Math.min(H - fh, fy0));
-            ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(offscreen, fx0, fy0, fw, fh, 0, 0, W, H);
-        } else {
-            ctx.drawImage(offscreen, 0, 0);
-        }
+        const fw = W / zoomNow, fh = H / zoomNow;
+        const fx0 = Math.max(0, Math.min(W - fw, animState.zoomX - fw / 2));
+        const fy0 = Math.max(0, Math.min(H - fh, animState.zoomY - fh / 2));
+        ctx.imageSmoothingEnabled = false;   // se pierde cada vez que cambia el tamaño del lienzo
+        ctx.drawImage(offscreen, fx0, fy0, fw, fh, 0, 0, canvas.width, canvas.height);
         renderClassPreviews();
         requestAnimationFrame(loop);
     }
@@ -380,7 +368,7 @@
 
         //  Travel animation overrides everything 
         if (travelState.active) {
-            travelState.progress += travelState.progress < 1 ? 0.016 / travelState.duration : 0;
+            travelState.progress += travelState.progress < 1 ? frameDt / travelState.duration : 0;
             drawTravelAnimation();
             if (travelState.progress >= 1) {
                 travelState.active = false;
@@ -404,8 +392,9 @@
         if (state.screen === 'Title') { drawTitle(); drawSfxIcon(); return; }
         if (state.screen === 'CreateCharacter') { drawCharacterSelect(); drawSfxIcon(); return; }
 
-        let sx = !reduceMotion && animState.shakeX > 0.5 ? (Math.sin(animTime * 130) * animState.shakeX) : 0;
-        let sy = !reduceMotion && animState.shakeY > 0.5 ? (Math.cos(animTime * 150) * animState.shakeY) : 0;
+        // Temblor en píxeles enteros: con fracciones, todos los bordes de la escena se emborronan
+        let sx = !reduceMotion && animState.shakeX > 0.5 ? Math.round(Math.sin(animTime * 130) * animState.shakeX) : 0;
+        let sy = !reduceMotion && animState.shakeY > 0.5 ? Math.round(Math.cos(animTime * 150) * animState.shakeY) : 0;
 
         offCtx.save();
         offCtx.translate(sx, sy);
@@ -414,7 +403,7 @@
             drawCombat();
             drawParticles();
             // Combat red tint
-            offCtx.fillStyle = 'rgba(200,30,30,0.16)';
+            offCtx.fillStyle = 'rgba(200,30,30,0.05)';
             offCtx.fillRect(-20, -20, W + 40, H + 40);
         } else {
             drawMainScene();
@@ -444,324 +433,12 @@
     //  BACKGROUND — dispatcher
     // ═══════════════════════════════════════════════════════════════════════════════
     function drawBackground() {
-        let loc = state.location || 'village';
-        switch (loc) {
-            case 'village': drawBgVillage(); break;
-            case 'forest':  drawBgForest();  break;
-            case 'cave':    drawBgCave();    break;
-            case 'ruins':   drawBgRuins();   break;
-            case 'delta':   drawBgDelta();   break;
-            case 'dungeon': drawBgDungeon(); break;
-            default: bgGrad([10, 14, 28], [16, 20, 38]); break;
-        }
-        // Capa de atmósfera animada (nubes, luces, partículas, niebla)
-        drawAtmosphere(loc);
-        // Foreground depth layer
-        drawForeground(loc);
-    }
-
-    /** Dibuja elementos de primer plano para efecto de profundidad 3D. */
-    function drawForeground(loc) {
-        // Base oscura inferior
-        let fg = offCtx.createLinearGradient(0, H - 30, 0, H);
-        fg.addColorStop(0, 'rgba(0,0,0,0.35)');
-        fg.addColorStop(1, 'rgba(0,0,0,0.7)');
-        offCtx.fillStyle = fg;
-        offCtx.fillRect(0, H - 30, W, 30);
-
-        switch (loc) {
-            case 'village':
-                for (let i = 0; i < 20; i++) {
-                    let gx = (i * 53 + 17) % W;
-                    let gh = 8 + (i % 4) * 3;
-                    fillRect(gx, H - gh, 2, gh, 20, 40, 15, 0.55);
-                    fillRect(gx + 3, H - gh + 2, 1, gh - 2, 30, 55, 20, 0.4);
-                }
-                break;
-            case 'forest':
-                for (let i = 0; i < 25; i++) {
-                    let fx = (i * 37 + 11) % W;
-                    let fh = 12 + (i % 5) * 4;
-                    let a = 0.35 + (i % 3) * 0.08;
-                    fillCircle(fx, H - fh + 4, fh / 2, rgb(8, 30, 12, a));
-                    fillCircle(fx + 5, H - fh + 6, fh / 3, rgb(12, 40, 16, a - 0.1));
-                }
-                break;
-            case 'cave':
-                for (let i = 0; i < 8; i++) {
-                    let rx = (i * 97 + 31) % W;
-                    let rs = 12 + (i % 3) * 8;
-                    fillCircle(rx, H + 5, rs, rgb(15, 12, 10, 0.6));
-                    fillCircle(rx + 3, H - 2, rs - 4, rgb(25, 20, 18, 0.45));
-                }
-                break;
-            case 'ruins':
-                for (let i = 0; i < 12; i++) {
-                    let rx = (i * 67 + 23) % W;
-                    fillRect(rx, H - 10, 6 + (i % 3) * 4, 10, 30, 25, 20, 0.55);
-                    fillRect(rx + 2, H - 8, 3 + (i % 2) * 2, 6, 45, 35, 28, 0.4);
-                }
-                break;
-            case 'delta':
-                for (let i = 0; i < 15; i++) {
-                    let dx = (i * 43 + 7) % W;
-                    let dh = 6 + (i % 3) * 5;
-                    fillRect(dx, H - dh, 3, dh, 15, 25, 18, 0.6);
-                    fillCircle(dx + 1, H - dh - 2, 3, rgb(25, 40, 30, 0.45));
-                }
-                break;
-            case 'dungeon':
-                for (let i = 0; i < 10; i++) {
-                    let dx = (i * 73 + 13) % W;
-                    fillRect(dx, H - 6, 8, 6, 40, 35, 30, 0.6);
-                    fillRect(dx + 2, H - 8, 4, 4, 55, 45, 40, 0.45);
-                }
-                break;
-        }
-
-        // Detalles de primer plano por localización
-        if (loc === 'village') {
-            for (let i = 0; i < 26; i++) {
-                let gx = (i * 47 + 9) % W;
-                let sway = Math.sin(animTime * 1.5 + i) * 2;
-                fillRect(gx + sway, H - 24, 2, 10 + (i % 3) * 5, 26, 52, 26, 0.7);
-            }
-        } else if (loc === 'forest') {
-            for (let i = 0; i < 16; i++) {
-                let fx = (i * 59 + 14) % W;
-                let fh = 20 + (i % 4) * 12;
-                for (let k = 0; k < 5; k++) {
-                    let ang = Math.sin(animTime * 1.2 + i + k) * 3;
-                    fillRect(fx + k * 4 - 8 + ang, H - fh - k * 2, 3, fh, 10, 46, 18, 0.75);
-                }
-            }
-        } else if (loc === 'cave') {
-            for (let i = 0; i < 10; i++) {
-                let rx = (i * 83 + 5) % W;
-                let rs = 16 + (i % 3) * 10;
-                fillCircle(rx, H + 8, rs, rgb(18, 14, 12, 0.85));
-                fillCircle(rx - 4, H + 4, rs - 6, rgb(34, 28, 24, 0.5));
-            }
-        } else if (loc === 'ruins') {
-            for (let i = 0; i < 18; i++) {
-                let gx = (i * 61 + 7) % W;
-                let sway = Math.sin(animTime * 1.1 + i) * 2;
-                fillRect(gx + sway, H - 22 - (i % 3) * 6, 2, 18, 38, 80, 32, 0.6);
-                fillRect(gx + 3, H - 16 - (i % 2) * 5, 1, 12, 52, 100, 44, 0.45);
-            }
-        } else if (loc === 'delta') {
-            for (let i = 0; i < 20; i++) {
-                let rx = (i * 53 + 11) % W;
-                let rl = 16 + (i % 4) * 10;
-                let sway = Math.sin(animTime * 1.4 + i * 1.3) * 2.5;
-                fillRect(rx + sway, H - 18 - rl, 2, rl, 34, 54, 28, 0.75);
-                fillCircle(rx + sway, H - 20 - rl, 2.5, rgb(70, 52, 26, 0.8));
-            }
-        } else if (loc === 'dungeon') {
-            for (let i = 0; i < 12; i++) {
-                let dx = (i * 67 + 20) % W;
-                fillRect(dx, H - 8, 7, 8, 28, 20, 30, 0.75);
-                let glow = 0.35 + Math.sin(animTime * 2 + i) * 0.2;
-                fillRect(dx + 2, H - 3, 3, 1, 255, 140, 40, glow);
-            }
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════════
-    //  ATMÓSFERA — capas vivas: nubes, luces, motas, niebla, rayos (parallax)
-    // ═══════════════════════════════════════════════════════════════════════════════
-    function drawAtmosphere(loc) {
-        switch (loc) {
-            case 'village': {
-                drawCloudLayer(34, 0.10, [130, 118, 170], 4);
-                drawCloudLayer(70, 0.07, [118, 104, 158], 7);
-                // Halos cálidos de ventanas y faroles del camino
-                for (let i = 0; i < 6; i++) {
-                    let wx = 146 + i * 128;
-                    let wy = H - 73;
-                    let fl = 0.75 + Math.sin(animTime * 2.4 + i * 1.7) * 0.15 + Math.sin(animTime * 7.3 + i) * 0.06;
-                    drawRadialGlow(wx, wy, 30, 255, 190, 90, 0.11 * fl);
-                }
-                for (let i = 0; i < 4; i++) {
-                    let lx = 66 + i * 212;
-                    let lh = 26;
-                    fillRect(lx, H - 64, 3, lh, 38, 28, 20, 0.9);
-                    fillRect(lx - 4, H - 68, 11, 5, 54, 42, 30, 0.95);
-                    fillRect(lx - 3, H - 67, 9, 1, 88, 70, 48, 0.8);
-                    let fl2 = 0.72 + Math.sin(animTime * 4 + i * 2.1) * 0.28;
-                    fillRect(lx, H - 63, 3, 4, 255, 210, 110, 0.9 * fl2);
-                    drawRadialGlow(lx + 1.5, H - 60, 32, 255, 180, 80, 0.17 * fl2);
-                }
-                drawMotes(20, [255, 226, 170], 0.14, 0.6);
-                break;
-            }
-            case 'forest': {
-                drawCloudLayer(26, 0.10, [64, 120, 86], 3);
-                // Haces de luz filtrados entre las copas
-                for (let i = 0; i < 5; i++) {
-                    let lx = 60 + i * 160 + Math.sin(animTime * 0.4 + i) * 18;
-                    let a = 0.075 + Math.sin(animTime * 0.8 + i * 1.9) * 0.035;
-                    let g = offCtx.createLinearGradient(lx, 0, lx + 70, H * 0.85);
-                    g.addColorStop(0, rgb(190, 255, 200, a));
-                    g.addColorStop(1, rgb(190, 255, 200, 0));
-                    offCtx.fillStyle = g;
-                    offCtx.beginPath();
-                    offCtx.moveTo(lx, 0); offCtx.lineTo(lx + 26, 0);
-                    offCtx.lineTo(lx + 120, H); offCtx.lineTo(lx + 44, H);
-                    offCtx.closePath(); offCtx.fill();
-                }
-                drawMotes(26, [190, 255, 170], 0.2, 0.5);
-                drawFireflies(14, 0.9, [210, 255, 130]);
-                drawMistBand(H * 0.62, H * 0.16, [90, 150, 110], 0.10, 0.6);
-                break;
-            }
-            case 'cave': {
-                drawRadialGlow(W * 0.5, H * 0.42, 140, 80, 140, 220, 0.13 + Math.sin(animTime * 0.6) * 0.03);
-                drawDrips(10);
-                drawMotes(16, [140, 200, 240], 0.14, 0.4);
-                drawMistBand(H * 0.7, H * 0.2, [60, 90, 130], 0.10, 0.4);
-                break;
-            }
-            case 'ruins': {
-                drawCloudLayer(38, 0.11, [232, 170, 108], 5);
-                // Rayos del sol poniente
-                for (let i = 0; i < 4; i++) {
-                    let a = 0.055 + Math.sin(animTime * 0.5 + i * 1.4) * 0.025;
-                    let tipX = W / 2 + (i - 1.5) * 190;
-                    let g = offCtx.createLinearGradient(W / 2, 40, tipX, H);
-                    g.addColorStop(0, rgb(255, 212, 126, a));
-                    g.addColorStop(1, rgb(255, 212, 126, 0));
-                    offCtx.fillStyle = g;
-                    offCtx.beginPath();
-                    offCtx.moveTo(W / 2 - 12, 40); offCtx.lineTo(W / 2 + 16, 40);
-                    offCtx.lineTo(tipX + 70, H); offCtx.lineTo(tipX - 50, H);
-                    offCtx.closePath(); offCtx.fill();
-                }
-                drawMotes(26, [244, 214, 154], 0.18, 0.45);
-                drawFireflies(8, 0.8, [255, 214, 90]);
-                break;
-            }
-            case 'delta': {
-                drawCloudLayer(32, 0.09, [126, 116, 160], 3);
-                // Ondas concéntricas en el agua
-                for (let i = 0; i < 5; i++) {
-                    let rx = 110 + i * 150;
-                    let ry = H - 24 - (i % 2) * 7;
-                    let t = (animTime * 0.42 + i * 0.37) % 1;
-                    offCtx.strokeStyle = rgb(150, 224, 204, (1 - t) * 0.26);
-                    offCtx.lineWidth = 1;
-                    offCtx.beginPath();
-                    offCtx.ellipse(rx, ry, 8 + t * 28, 2 + t * 6, 0, 0, Math.PI * 2);
-                    offCtx.stroke();
-                }
-                drawMotes(16, [150, 224, 204], 0.12, 0.35);
-                drawMistBand(H * 0.55, H * 0.22, [96, 140, 128], 0.12, 0.35);
-                break;
-            }
-            case 'dungeon': {
-                // Antorchas en los pilares con parpadeo
-                for (let i = 0; i < 5; i++) {
-                    let tx = 40 + i * W / 4 + 38;
-                    let ty = H * 0.42;
-                    let fl = 0.65 + Math.sin(animTime * 8 + i * 2.4) * 0.2 + Math.sin(animTime * 17 + i) * 0.08;
-                    fillRect(tx - 3, ty + 4, 6, 10, 48, 38, 34, 0.9);
-                    fillRect(tx - 2, ty + 2, 4, 4, 72, 58, 46, 0.9);
-                    fillCircle(tx, ty - 2, 4 + Math.sin(animTime * 10 + i) * 1.2, rgb(255, 150, 40, 0.85 * fl));
-                    fillCircle(tx, ty - 5, 2.4 + Math.sin(animTime * 12 + i * 1.3) * 0.9, rgb(255, 232, 140, 0.9 * fl));
-                    drawRadialGlow(tx, ty - 2, 55 + Math.sin(animTime * 5 + i) * 6, 255, 130, 40, 0.16 * fl);
-                }
-                drawMotes(24, [255, 132, 52], 0.26, 0.8, true);
-                drawRadialGlow(W * 0.5, H - 10, 230, 220, 60, 20, 0.10 + Math.sin(animTime * 1.5) * 0.03);
-                break;
-            }
-        }
-    }
-
-    function drawCloudLayer(y, alpha, color, speed) {
-        const drift = (animTime * speed) % (W + 260);
-        for (let i = 0; i < 5; i++) {
-            const cx = ((i * 216 + drift + i * i * 37) % (W + 280)) - 140;
-            const cy = y + Math.sin(i * 1.7) * 10 + Math.sin(animTime * 0.3 + i) * 3;
-            fillCircle(cx, cy, 18 + (i % 2) * 6, rgb(color[0], color[1], color[2], alpha * 0.7));
-            fillCircle(cx + 26, cy - 5, 20, rgb(color[0], color[1], color[2], alpha));
-            fillCircle(cx + 54, cy + 2, 15, rgb(color[0], color[1], color[2], alpha * 0.8));
-            fillCircle(cx + 78, cy + 5, 11, rgb(color[0], color[1], color[2], alpha * 0.6));
-            fillCircle(cx - 16, cy + 4, 12, rgb(color[0], color[1], color[2], alpha * 0.55));
-        }
-    }
-
-    function drawMotes(count, color, alpha, speed, rising) {
-        for (let i = 0; i < count; i++) {
-            const bx = ((i * 173 + 31) % W);
-            const by = ((i * 97 + 41) % (H * 0.7)) + H * 0.12;
-            let px = bx + Math.sin(animTime * speed + i * 2.3) * 26;
-            let py = by + Math.cos(animTime * speed * 0.8 + i * 1.7) * 16;
-            if (rising) py = H - 20 - ((animTime * (22 + (i % 5) * 9) + i * 47) % (H * 0.85));
-            const tw = 0.5 + Math.sin(animTime * (1.2 + (i % 3) * 0.4) + i * 2.7) * 0.5;
-            const s = 1 + (i % 2);
-            fillCircle(px, py, s, rgb(color[0], color[1], color[2], alpha * (0.35 + 0.65 * tw)));
-        }
-    }
-
-    function drawFireflies(count, alpha, color) {
-        const c = color || [255, 224, 110];
-        for (let i = 0; i < count; i++) {
-            let px = W * 0.05 + (Math.sin(animTime * 0.55 + i * 2.4) * 0.5 + 0.5) * W * 0.9;
-            let py = H * 0.28 + (Math.cos(animTime * 0.45 + i * 3.1) * 0.5 + 0.5) * H * 0.5;
-            let a = alpha * (0.35 + Math.sin(animTime * 2 + i * 2.7) * 0.3);
-            if (a <= 0) continue;
-            fillCircle(px, py, 1.6 + Math.sin(animTime * 3 + i) * 0.6, rgb(c[0], c[1], c[2], a));
-            fillCircle(px, py, 5.5, rgb(c[0], c[1], c[2], a * 0.18));
-        }
-    }
-
-    function drawDrips(count) {
-        for (let i = 0; i < count; i++) {
-            const dx = ((i * 149 + 23) % W);
-            const t = (animTime * (0.3 + (i % 3) * 0.1) + i * 0.29) % 1;
-            const dy = t * (H - 80) + 16;
-            if (t < 0.92) fillRect(dx, dy, 1, 5, 160, 210, 240, 0.35);
-            if (t > 0.84) fillCircle(dx, H - 42, 3 + (t - 0.84) * 40, rgb(130, 190, 230, 0.12));
-        }
-    }
-
-    function drawMistBand(y, height, color, alpha, speed) {
-        const g = offCtx.createLinearGradient(0, y - height, 0, y + height);
-        g.addColorStop(0, rgb(color[0], color[1], color[2], 0));
-        g.addColorStop(0.5, rgb(color[0], color[1], color[2], alpha + Math.sin(animTime * speed) * 0.02));
-        g.addColorStop(1, rgb(color[0], color[1], color[2], 0));
-        offCtx.fillStyle = g;
-        offCtx.fillRect(0, y - height, W, height * 2);
-    }
-
-    function drawMountainRidge(baseY, height, color, offset, seed) {
-        const shift = ((offset % 140) + 140) % 140;
-        for (let i = -1; i < 9; i++) {
-            const x = i * 140 + shift + ((seed * 53) % 140);
-            const h = height * (0.55 + ((i + seed) % 5) * 0.13);
-            drawTriangle(x, baseY - h, x - 96, baseY, x + 96, baseY, color[0], color[1], color[2], 0.85);
-            drawTriangle(x - 4, baseY - h + 4, x + 2, baseY - h + 2, x + 2, baseY - h + h * 0.35, 240, 240, 255, 0.12);
-        }
-    }
-
-    //  Helpers 
-    function bgGrad(top, bot) {
-        let g = offCtx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, rgb(top[0], top[1], top[2]));
-        g.addColorStop(1, rgb(bot[0], bot[1], bot[2]));
-        offCtx.fillStyle = g;
-        offCtx.fillRect(0, 0, W, H);
+        window.TextRPG.Backgrounds.draw(offCtx, state.location || 'village', reduceMotion ? 0 : animTime);
     }
 
     function fillRect(x, y, w, h, r, g, b, a) {
         offCtx.fillStyle = a !== undefined ? `rgba(${r|0},${g|0},${b|0},${a})` : rgb(r, g, b);
         offCtx.fillRect(x, y, w, h);
-    }
-
-    function fillCircle(x, y, r, color) {
-        offCtx.beginPath();
-        offCtx.arc(x, y, Math.max(r, 0.5), 0, Math.PI * 2);
-        offCtx.fill();
     }
 
     function drawTriangle(x1, y1, x2, y2, x3, y3, r, g, b, a) {
@@ -775,644 +452,29 @@
     }
 
     // Silueta: casa con techo
-    function drawHouse(x, y, w, h, rWall, gWall, bWall, rRoof, gRoof, bRoof, hasWindow) {
-        // Techo
-        drawTriangle(x + w / 2, y - h / 3, x - w / 4, y + h / 6, x + w + w / 4, y + h / 6, rRoof, gRoof, bRoof, 0.8);
-        // Paredes
-        fillRect(x, y, w, h, rWall, gWall, bWall, 0.8);
-        // Ventana
-        if (hasWindow) {
-            fillRect(x + w / 2 - 3, y + h / 2 - 3, 6, 6, 255, 200, 80, 0.9);
-            fillRect(x + w / 2 - 2, y + h / 2 - 5, 4, 2, 255, 220, 120, 0.5);
-        }
-    }
-
-    // Silueta: árbol
-    function drawTree(x, y, h, rTr, gTr, bTr, rFol, gFol, bFol, rFol2, gFol2, bFol2) {
-        let aFol = 0.6, aFol2 = 0.5;
-        // Tronco
-        fillRect(x - 2, y, 4, h, rTr, gTr, bTr, 0.7);
-        // Copa
-        let cy = y - h / 3;
-        fillCircle(x, cy, h / 3, rgb(rFol, gFol, bFol, aFol));
-        fillCircle(x - h / 4, cy + h / 6, h / 4, rgb(rFol2, gFol2, bFol2, aFol2));
-        fillCircle(x + h / 4, cy + h / 6, h / 4, rgb(rFol2, gFol2, bFol2, aFol2));
-        fillCircle(x - h / 6, cy - h / 6, h / 5, rgb(rFol, gFol, bFol, aFol));
-        fillCircle(x + h / 6, cy - h / 6, h / 5, rgb(rFol, gFol, bFol, aFol));
-    }
-
-    // Silueta: árbol de pantano
-    function drawSwampTree(x, y, h, rTr, gTr, bTr, rFol, gFol, bFol) {
-        fillRect(x - 2, y, 4, h / 2, rTr, gTr, bTr, 0.7);
-        fillRect(x - 1, y + h / 2, 3, h / 4, rTr, gTr, bTr, 0.5);
-        let bx = x + 8, by = y + h / 4;
-        for (let i = 0; i < 5; i++)
-            fillRect(bx + i * 3, by - i, 2, 3, rTr, gTr, bTr, 0.6);
-        fillCircle(bx + 5, by - 8, 10, rgb(rFol, gFol, bFol, 0.5));
-        fillCircle(bx + 12, by - 4, 8, rgb(rFol, gFol, bFol, 0.4));
-        fillCircle(x - 3, y - h / 6, 8, rgb(rFol, gFol, bFol, 0.5));
-    }
-
-    // Estalactita
-    function drawStalactite(x, y, h, r1, g1, b1, r2, g2, b2, r3, g3, b3) {
-        drawTriangle(x, y, x - 6, y + h * 2 / 3, x + 6, y + h * 2 / 3, r1, g1, b1, 0.7);
-        drawTriangle(x, y + h * 2 / 3, x - 3, y + h, x + 3, y + h, r3, g3, b3, 0.6);
-        drawTriangle(x + 1, y, x - 3, y + h * 2 / 3, x + 5, y + h * 2 / 3, r2, g2, b2, 0.5);
-    }
-
-    // Columna
-    function drawColumn(x, y, h, r, g, b, rs, gs, bs, fallen) {
-        if (fallen) {
-            fillRect(x - h / 2, y, h, 5, r, g, b, 0.7);
-            fillRect(x - h / 2, y + 2, h - 4, 2, rs, gs, bs, 0.5);
-            fillRect(x - h / 2 - 4, y - 2, 6, 8, r, g, b, 0.7);
-            fillRect(x + h / 2 - 2, y - 1, 6, 6, r, g, b, 0.7);
-        } else {
-            fillRect(x - 3, y - h, 6, h, r, g, b, 0.7);
-            fillRect(x - 2, y - h, 2, h, rs, gs, bs, 0.5);
-            fillRect(x - 5, y - h, 10, 4, r, g, b, 0.7);
-            fillRect(x - 5, y, 10, 3, r, g, b, 0.7);
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════════
-    //  ALDEA — noche, estrellas, luna, casas, árboles, luciérnagas
-    // ═══════════════════════════════════════════════════════════════════════════════
-    function drawBgVillage() {
-        bgGrad([18, 14, 35], [45, 30, 18]);
-        // Montañas lejanas en dos capas (perspectiva atmosférica)
-        drawMountainRidge(H - 126, 78, [38, 28, 52], animTime * 2.5, 3);
-        drawMountainRidge(H - 108, 56, [54, 40, 48], animTime * 5, 7);
-        let g = offCtx.createLinearGradient(0, 0, 0, H / 3);
-        g.addColorStop(0, 'rgba(30,25,55,0.4)');
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = g;
-        offCtx.fillRect(0, 0, W, H / 3);
-
-        // Estrellas
-        for (let i = 0; i < 25; i++) {
-            let px = (Math.sin(animTime * 0.05 + i * 7.3) * 0.5 + 0.5) * W * 0.9 + W * 0.05;
-            let py = (Math.sin(animTime * 0.03 + i * 11.7) * 0.5 + 0.5) * H * 0.3 + 5;
-            let a = 0.35 + Math.sin(animTime * 1.5 + i * 2.3) * 0.3;
-            fillCircle(px, py, 1 + (i % 3 === 0 ? 1 : 0), rgb(255, 240, 200, a));
-        }
-
-        // Luna creciente
-        let mx = W - 120, my = 45;
-        fillCircle(mx, my, 18, rgb(240, 230, 210, 0.8));
-        fillCircle(mx + 5, my - 3, 14, rgb(18, 14, 35, 1));
-        fillCircle(mx, my, 25, rgb(240, 230, 210, 0.1));
-
-        // Árboles lejanos
-        for (let i = 0; i < 5; i++) {
-            let tx = 20 + i * W / 5 + Math.sin(i * 2.5) * 30;
-            let th = 60 + (i % 3) * 30;
-            drawTree(tx, H - 60 - th + 10, th, 15, 12, 20, 10, 18, 10, 8, 14, 8);
-        }
-
-        // Casas
-        drawHouse(120, H - 95, 50, 40, 60, 40, 25, 130, 50, 30, true);
-        drawHouse(260, H - 90, 45, 35, 55, 38, 22, 120, 45, 25, true);
-        drawHouse(400, H - 100, 55, 45, 65, 45, 28, 140, 55, 35, true);
-        drawHouse(560, H - 85, 40, 30, 50, 35, 20, 110, 40, 20, false);
-        drawHouse(700, H - 92, 48, 38, 58, 40, 24, 125, 48, 28, true);
-        drawHouse(850, H - 88, 42, 34, 52, 36, 22, 115, 42, 24, false);
-
-        // Valla
-        for (let i = 0; i < 12; i++) {
-            let vx = 60 + i * 75;
-            fillRect(vx, H - 42, 3, 12, 60, 40, 25);
-            fillRect(vx + 5, H - 38, 50, 2, 50, 35, 20);
-            fillRect(vx + 5, H - 34, 50, 2, 50, 35, 20);
-        }
-
-        // Camino
-        fillRect(0, H - 18, W, 18, 80, 60, 35);
-        fillRect(0, H - 16, W, 6, 60, 45, 25);
-
-        // Luciérnagas
-        for (let i = 0; i < 15; i++) {
-            let px = W * 0.05 + (Math.sin(animTime * 0.6 + i * 2.1) * 0.5 + 0.5) * W * 0.9;
-            let py = H * 0.3 + (Math.cos(animTime * 0.5 + i * 2.7) * 0.5 + 0.5) * H * 0.5;
-            let sz = 1.5 + Math.sin(animTime * 2.5 + i * 3) * 0.8;
-            let a = 0.4 + Math.sin(animTime * 2 + i * 3) * 0.3;
-            fillCircle(px, py, Math.max(sz, 0.5), rgb(255, 220, 100, a));
-            fillCircle(px, py, sz * 2.5, rgb(255, 220, 100, a * 0.25));
-        }
-
-        // Humo chimeneas
-        for (let i = 0; i < 6; i++) {
-            let hx = 145 + i * 140;
-            let hy = H - 125 - Math.sin(animTime * 0.8 + i * 1.5) * 10;
-            let a = 0.12 + Math.sin(animTime * 0.6 + i * 2.1) * 0.08;
-            fillCircle(hx, hy, 4 + Math.sin(animTime * 1.2 + i * 1.8) * 2, rgb(180, 160, 140, a));
-            fillCircle(hx + 3, hy - 8, 3 + Math.sin(animTime * 1.0 + i * 2.5) * 1.5, rgb(160, 140, 120, a * 0.7));
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════════
-    //  BOSQUE — árboles, rayos de luna, niebla, hongos, hojas
-    // ═══════════════════════════════════════════════════════════════════════════════
-    function drawBgForest() {
-        bgGrad([2, 14, 6], [8, 20, 5]);
-        let g1 = offCtx.createLinearGradient(0, 0, 0, H);
-        g1.addColorStop(0, 'rgba(20,55,25,0.3)');
-        g1.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = g1;
-        offCtx.fillRect(0, 0, W, H);
-        let g2 = offCtx.createLinearGradient(0, H / 3, 0, H * 2 / 3);
-        g2.addColorStop(0, 'rgba(35,90,45,0.2)');
-        g2.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = g2;
-        offCtx.fillRect(0, H / 3, W, H / 3);
-
-        // Copa superior enmarcando la escena
-        for (let i = 0; i < 15; i++) {
-            let cx = i * 62 + Math.sin(animTime * 0.3 + i) * 6;
-            fillCircle(cx, -6 + (i % 3) * 6, 34, rgb(4, 22, 8, 0.85));
-            fillCircle(cx + 24, 6 + (i % 4) * 5, 22, rgb(8, 32, 12, 0.7));
-        }
-
-        // Árboles fondo
-        let treeBg = [30, 100, 180, 280, 380, 480, 580, 680, 780, 880, 930];
-        for (let tx of treeBg) {
-            let th = 120 + (tx * 7 % 5) * 40;
-            drawTree(tx, H - 30 - th + 15, th, 10, 20, 10, 8, 25, 12, 6, 20, 10);
-        }
-
-        // Árboles principales
-        drawTree(60, H - 60, 130, 40, 25, 15, 20, 80, 25, 15, 60, 20);
-        drawTree(180, H - 55, 120, 50, 30, 18, 25, 90, 30, 18, 70, 25);
-        drawTree(350, H - 65, 140, 35, 20, 12, 22, 85, 28, 16, 65, 22);
-        drawTree(520, H - 50, 110, 45, 28, 16, 20, 78, 25, 14, 58, 20);
-        drawTree(720, H - 58, 135, 38, 22, 14, 24, 88, 30, 18, 68, 24);
-        drawTree(900, H - 52, 115, 42, 26, 15, 22, 82, 28, 16, 62, 22);
-
-        // Rayos de luna
-        for (let i = 0; i < 8; i++) {
-            let rx = W * 0.03 + i * W * 0.13 + Math.sin(i * 1.7) * 15;
-            let a = 0.08 + Math.sin(animTime * 0.7 + i * 1.3) * 0.06;
-            let rw = 3 + (i % 3) * 2;
-            let g = offCtx.createLinearGradient(rx, 0, rx + rw, 0);
-            g.addColorStop(0, rgb(180, 220, 190, a));
-            g.addColorStop(1, rgb(180, 220, 190, 0));
-            offCtx.fillStyle = g;
-            offCtx.fillRect(rx, 0, rw, H);
-        }
-
-        // Niebla (3 capas)
-        for (let layer = 0; layer < 3; layer++) {
-            let ly = H * (2 / 3 + layer * 0.08);
-            let lh = H * (0.33 - layer * 0.08);
-            let g = offCtx.createLinearGradient(0, ly, 0, ly + lh);
-            let a = 0.25 - layer * 0.07;
-            g.addColorStop(0, rgb(40, 80, 50, a));
-            g.addColorStop(1, 'rgba(0,0,0,0)');
-            offCtx.fillStyle = g;
-            offCtx.fillRect(0, ly, W, lh);
-        }
-
-        // Bruma partículas
-        for (let i = 0; i < 24; i++) {
-            let px = (Math.sin(animTime * 0.25 + i * 2.5) * 0.5 + 0.5) * W * 1.2 - W * 0.1;
-            let py = H * 0.5 + (Math.cos(animTime * 0.18 + i * 3.3) * 0.5 + 0.5) * H * 0.4;
-            let a = 0.1 + Math.sin(animTime * 0.5 + i * 1.7) * 0.07;
-            fillCircle(px, py, 3 + Math.sin(animTime * 0.4 + i * 2.1) * 1.5, rgb(120, 200, 140, a));
-        }
-
-        // Hongos bioluminiscentes
-        let mushrooms = [[95, 380], [220, 410], [460, 390], [610, 420], [800, 395], [350, 430]];
-        for (let [hx, hy] of mushrooms) {
-            let a = 0.25 + Math.sin(animTime * 1.8 + hx * 0.05) * 0.18;
-            fillCircle(hx, hy, 3, rgb(200, 120, 60, a));
-            fillCircle(hx + 3, hy - 2, 2, rgb(230, 180, 140, a * 0.8));
-            fillCircle(hx, hy, 8, rgb(200, 120, 60, a * 0.2));
-        }
-
-        // Hojas cayendo
-        for (let i = 0; i < 8; i++) {
-            let lx = (Math.sin(animTime * 1.2 + i * 2.3) * 0.5 + 0.5) * W;
-            let ly = (animTime * 25 + i * 40) % H;
-            let lw = 2 + Math.sin(animTime * 3 + i * 1.5) * 1;
-            fillCircle(lx, ly, lw, rgb(40, 120, 35, 0.2));
-            fillCircle(lx + 2, ly + 1, lw * 0.5, rgb(50, 140, 45, 0.15));
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════════
-    //  CUEVA — estalactitas, estalagmitas, cristales, agua, sombras
-    // ═══════════════════════════════════════════════════════════════════════════════
-    function drawBgCave() {
-        bgGrad([2, 2, 6], [6, 4, 3]);
-        let g1 = offCtx.createLinearGradient(0, 0, 0, H);
-        g1.addColorStop(0, 'rgba(8,8,20,0.35)');
-        g1.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = g1;
-        offCtx.fillRect(0, 0, W, H);
-        let g2 = offCtx.createLinearGradient(0, H / 4, 0, H / 2);
-        g2.addColorStop(0, 'rgba(15,15,35,0.25)');
-        g2.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = g2;
-        offCtx.fillRect(0, H / 4, W, H / 4);
-
-        // Techo rocoso y resplandor de la abertura
-        for (let i = 0; i < 16; i++) fillCircle(i * 56, -8 + (i % 3) * 8, 30, rgb(12, 10, 14, 0.75));
-        drawRadialGlow(W * 0.5, H * 0.42, 150, 40, 80, 140, 0.18);
-        for (let i = 0; i < 10; i++) fillCircle(i * 90 + 20, H * 0.42 + Math.sin(i) * 16, 24, rgb(30, 30, 34, 0.18));
-
-        // Estalactitas
-        let stalactites = [[30, 50], [80, 70], [140, 45], [210, 80], [280, 55],
-            [350, 65], [420, 40], [490, 90], [560, 50], [630, 75],
-            [700, 55], [770, 85], [840, 45], [910, 60]];
-        for (let [sx, len] of stalactites)
-            drawStalactite(sx, 0, len, 50, 45, 40, 35, 30, 28, 25, 22, 20);
-
-        // Estalagmitas
-        let stalagmites = [[50, 25], [120, 35], [190, 20], [260, 40], [340, 30],
-            [410, 22], [480, 45], [550, 28], [620, 38], [690, 25],
-            [760, 42], [830, 30], [890, 20]];
-        for (let [gx, glen] of stalagmites)
-            drawTriangle(gx, H, gx - 4, H - glen, gx + 4, H - glen, 35, 30, 28, 0.5);
-
-        // Cristales multicolor
-        let gems = [[60, 140, 0], [170, 250, 1], [300, 380, 0], [450, 200, 2],
-            [540, 350, 1], [660, 120, 0], [750, 280, 2], [840, 390, 1],
-            [200, 360, 2], [500, 120, 1]];
-        for (let [cx, cy, hue] of gems) {
-            let a = 0.45 + Math.sin(animTime * 1.8 + cx * 0.08) * 0.3;
-            let sz = 2.5 + Math.sin(animTime * 2.2 + cy * 0.06) * 1.2;
-            let col = hue === 1 ? [40, 200, 180] : hue === 2 ? [200, 80, 220] : [60, 140, 230];
-            fillCircle(cx, cy, Math.max(sz, 0.5), rgb(col[0], col[1], col[2], a));
-            fillCircle(cx, cy, sz * 2.5, rgb(col[0], col[1], col[2], a * 0.25));
-            fillCircle(cx, cy, sz * 0.4, rgb(220, 240, 255, a * 0.6));
-        }
-
-        // Agua con reflejos
-        let wg = offCtx.createLinearGradient(0, H - 40, 0, H);
-        wg.addColorStop(0, 'rgba(5,10,30,0.7)');
-        wg.addColorStop(1, 'rgba(3,6,20,0.5)');
-        offCtx.fillStyle = wg;
-        offCtx.fillRect(0, H - 40, W, 40);
-        for (let i = 0; i < 12; i++) {
-            let rx = (Math.sin(animTime * 0.3 + i * 2.5) * 0.5 + 0.5) * W;
-            let ry = H - 15 + Math.sin(animTime * 1.5 + i * 1.8) * 5;
-            let a = 0.1 + Math.sin(animTime * 2 + i * 3.1) * 0.08;
-            fillCircle(rx, ry, 2, rgb(60, 140, 200, a));
-        }
-
-        // Sombra inferior
-        let sg = offCtx.createLinearGradient(0, H / 2, 0, H);
-        sg.addColorStop(0, 'rgba(0,0,0,0.2)');
-        sg.addColorStop(1, 'rgba(0,0,0,0.7)');
-        offCtx.fillStyle = sg;
-        offCtx.fillRect(0, H / 2, W, H / 2);
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════════
-    //  RUINAS — atardecer, columnas, polvo, luciérnagas
-    // ═══════════════════════════════════════════════════════════════════════════════
-    function drawBgRuins() {
-        bgGrad([28, 20, 14], [45, 30, 16]);
-        let g1 = offCtx.createLinearGradient(0, 0, 0, H);
-        g1.addColorStop(0, 'rgba(70,50,25,0.3)');
-        g1.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = g1;
-        offCtx.fillRect(0, 0, W, H);
-
-        // Pirámide/templo lejano entre brumas
-        drawMountainRidge(H - 74, 46, [72, 50, 30], animTime * 2, 5);
-        drawTriangle(W / 2, H * 0.30, W * 0.36, H - 40, W * 0.64, H - 40, 74, 50, 34, 0.42);
-        drawTriangle(W / 2, H * 0.33, W * 0.42, H - 40, W * 0.58, H - 40, 96, 66, 42, 0.35);
-
-        // Sol poniente
-        offCtx.fillStyle = rgb(240, 180, 60, 0.08);
-        fillCircle(W / 2, 30, 100, rgb(240, 180, 60, 0.08));
-        fillCircle(W / 2, 35, 60, rgb(255, 200, 80, 0.12));
-        fillCircle(W / 2, 40, 30, rgb(255, 220, 100, 0.18));
-        fillCircle(W / 2, 42, 18, rgb(255, 200, 70, 0.7));
-        fillCircle(W / 2, 42, 14, rgb(255, 220, 120, 0.6));
-
-        // Nubes
-        for (let i = 0; i < 6; i++) {
-            let nx = (Math.sin(i * 1.3 + animTime * 0.02) * 0.5 + 0.5) * W * 0.8 + W * 0.1;
-            let ny = 20 + i * 12;
-            fillCircle(nx, ny, 18 + i * 2, rgb(200, 120, 60, 0.1));
-            fillCircle(nx + 20, ny + 5, 14 + i, rgb(210, 140, 70, 0.08));
-        }
-
-        // Columnas en pie
-        drawColumn(120, H - 30, 130, 55, 45, 35, 35, 28, 22, false);
-        drawColumn(280, H - 25, 110, 50, 40, 32, 32, 26, 20, false);
-        drawColumn(680, H - 28, 120, 55, 45, 35, 35, 28, 22, false);
-        drawColumn(850, H - 22, 100, 50, 40, 32, 32, 26, 20, false);
-
-        // Columnas caídas
-        drawColumn(350, H - 18, 80, 45, 38, 30, 30, 25, 20, true);
-        drawColumn(550, H - 15, 70, 45, 38, 30, 30, 25, 20, true);
-
-        // Bloques
-        fillRect(180, H - 16, 25, 16, 60, 50, 40, 0.6);
-        fillRect(750, H - 14, 30, 14, 55, 45, 35, 0.6);
-        fillRect(440, H - 12, 20, 12, 50, 40, 32, 0.6);
-
-        // Hierba
-        for (let i = 0; i < 30; i++) {
-            let gx = Math.sin(i * 1.7) * W * 0.45 + W * 0.05 + i * W * 0.03;
-            let gh = 5 + (i % 5) * 3;
-            fillRect(gx, H - 6 - gh * 2, 2, gh, 40, 85, 35, 0.45);
-            fillRect(gx + 3, H - 6 - gh * 2 + gh / 2, 1, gh / 2, 55, 105, 45, 0.35);
-        }
-
-        // Polvo dorado
-        for (let i = 0; i < 20; i++) {
-            let px = (Math.sin(animTime * 0.35 + i * 1.7) * 0.5 + 0.5) * W;
-            let py = (Math.cos(animTime * 0.28 + i * 2.9) * 0.5 + 0.5) * H * 0.5 + H * 0.15;
-            let a = 0.1 + Math.sin(animTime * 0.8 + i * 2.3) * 0.08;
-            fillCircle(px, py, 1.5 + Math.sin(animTime * 0.5 + i * 1.5) * 0.5, rgb(220, 190, 130, a));
-        }
-
-        // Luciérnagas doradas
-        for (let i = 0; i < 10; i++) {
-            let px = W * 0.1 + (Math.sin(animTime * 0.5 + i * 2.5) * 0.5 + 0.5) * W * 0.8;
-            let py = H * 0.35 + (Math.cos(animTime * 0.45 + i * 3.1) * 0.5 + 0.5) * H * 0.5;
-            let a = 0.2 + Math.sin(animTime * 1.8 + i * 2.7) * 0.15;
-            fillCircle(px, py, 2, rgb(255, 210, 80, a));
-            fillCircle(px, py, 4, rgb(255, 210, 80, a * 0.25));
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════════
-    //  DELTA — pantano, agua, árboles retorcidos, juncos, niebla, fuegos fatuos
-    // ═══════════════════════════════════════════════════════════════════════════════
-    function drawBgDelta() {
-        bgGrad([16, 10, 28], [10, 18, 14]);
-        let g1 = offCtx.createLinearGradient(0, 0, 0, H / 2);
-        g1.addColorStop(0, 'rgba(25,18,38,0.3)');
-        g1.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = g1;
-        offCtx.fillRect(0, 0, W, H / 2);
-
-        // Estrellas tenues y línea de árboles lejana
-        for (let i = 0; i < 34; i++) {
-            let sx = (i * 137.5) % W;
-            let sy = (i * 53) % 120;
-            fillCircle(sx, sy, 1, rgb(220, 240, 230, 0.18 + Math.sin(animTime * 1.4 + i) * 0.14));
-        }
-        for (let i = 0; i < 13; i++) fillCircle(i * 70, H - 112 + Math.sin(i * 1.3) * 10, 38, rgb(10, 22, 18, 0.5));
-
-        // Luna brumosa
-        let mx = W - 100, my = 50;
-        fillCircle(mx, my, 22, rgb(200, 210, 190, 0.3));
-        fillCircle(mx, my, 16, rgb(220, 230, 210, 0.4));
-        fillCircle(mx, my, 30, rgb(200, 210, 190, 0.08));
-
-        // Árboles retorcidos
-        drawSwampTree(60, H - 40, 110, 25, 18, 12, 15, 35, 20);
-        drawSwampTree(180, H - 35, 95, 22, 16, 10, 12, 30, 18);
-        drawSwampTree(350, H - 45, 130, 28, 20, 14, 18, 38, 22);
-        drawSwampTree(520, H - 30, 85, 22, 16, 10, 12, 30, 18);
-        drawSwampTree(700, H - 42, 120, 26, 18, 12, 16, 36, 20);
-        drawSwampTree(880, H - 32, 90, 24, 17, 11, 14, 32, 19);
-
-        // Juncos
-        let reeds = [[40, 30], [90, 25], [150, 35], [230, 28], [290, 32],
-            [410, 28], [470, 35], [560, 25], [620, 30], [670, 22],
-            [760, 32], [820, 28], [910, 25], [940, 30]];
-        for (let [rx, rl] of reeds) {
-            fillRect(rx, H - 10 - rl, 2, rl, 45, 65, 35, 0.6);
-            fillCircle(rx + 1, H - 10 - rl, 3, rgb(80, 60, 30, 0.7));
-            fillRect(rx + 3, H - 5 - (rl - 5), 2, rl - 5, 35, 55, 28, 0.5);
-            fillCircle(rx + 4, H - 5 - (rl - 5), 2.5, rgb(70, 50, 25, 0.6));
-        }
-
-        // Superficie agua
-        let wg = offCtx.createLinearGradient(0, H - 40, 0, H);
-        wg.addColorStop(0, 'rgba(8,25,20,0.75)');
-        wg.addColorStop(1, 'rgba(5,18,14,0.6)');
-        offCtx.fillStyle = wg;
-        offCtx.fillRect(0, H - 40, W, 40);
-
-        // Reflejos agua
-        for (let i = 0; i < 16; i++) {
-            let rx = (Math.sin(animTime * 0.25 + i * 2.1) * 0.5 + 0.5) * W;
-            let ry = H - 18 + Math.sin(animTime * 1.2 + i * 1.5) * 8;
-            let a = 0.07 + Math.sin(animTime * 1.8 + i * 2.5) * 0.06;
-            fillCircle(rx, ry, 2, rgb(100, 160, 140, a));
-            fillCircle(rx + 4, ry + 2, 1.5, rgb(120, 180, 160, a * 0.5));
-        }
-
-        // Reflejos luna
-        for (let i = 0; i < 5; i++) {
-            let rx = mx + Math.sin(animTime * 0.5 + i * 1.3) * 15;
-            let ry = H - 25 + i * 6;
-            let a = 0.15 - i * 0.025;
-            if (a > 0) fillCircle(rx, ry, 3 - i * 0.4, rgb(200, 220, 190, a));
-        }
-
-        // Fuegos fatuos
-        for (let i = 0; i < 12; i++) {
-            let px = W * 0.05 + (Math.sin(animTime * 0.4 + i * 2.8) * 0.5 + 0.5) * W * 0.9;
-            let py = H * 0.25 + (Math.cos(animTime * 0.35 + i * 3.4) * 0.5 + 0.5) * H * 0.5;
-            let sz = 2 + Math.sin(animTime * 2.5 + i * 3.7) * 1;
-            let a = 0.25 + Math.sin(animTime * 2 + i * 2.3) * 0.18;
-            let c = i % 3 === 0 ? [80, 200, 180] : i % 3 === 1 ? [180, 220, 80] : [140, 200, 220];
-            fillCircle(px, py, Math.max(sz, 0.5), rgb(c[0], c[1], c[2], a));
-            fillCircle(px, py, sz * 3, rgb(c[0], c[1], c[2], a * 0.25));
-        }
-
-        // Niebla baja (2 capas)
-        let fg1 = offCtx.createLinearGradient(0, H * 3 / 5, 0, H);
-        fg1.addColorStop(0, 'rgba(60,80,75,0.15)');
-        fg1.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = fg1;
-        offCtx.fillRect(0, H * 3 / 5, W, H * 2 / 5);
-
-        let fg2 = offCtx.createLinearGradient(0, H * 4 / 5, 0, H);
-        fg2.addColorStop(0, 'rgba(40,60,55,0.25)');
-        fg2.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = fg2;
-        offCtx.fillRect(0, H * 4 / 5, W, H / 5);
-
-        // Bruma
-        for (let i = 0; i < 20; i++) {
-            let px = (Math.sin(animTime * 0.15 + i * 2.2) * 0.5 + 0.5) * W * 1.3 - W * 0.15;
-            let py = H * 0.4 + (Math.cos(animTime * 0.12 + i * 3.6) * 0.5 + 0.5) * H * 0.4;
-            let a = 0.05 + Math.sin(animTime * 0.4 + i * 1.9) * 0.04;
-            fillCircle(px, py, 4 + Math.sin(animTime * 0.3 + i * 2.5) * 2, rgb(100, 140, 130, a));
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════════
-    //  MAZMORRA — piedra oscura, lava, rejas, cadenas, fuego
-    // ═══════════════════════════════════════════════════════════════════════════════
-    function drawBgDungeon() {
-        bgGrad([4, 1, 8], [10, 2, 5]);
-        let g1 = offCtx.createLinearGradient(0, 0, 0, H);
-        g1.addColorStop(0, 'rgba(20,3,15,0.35)');
-        g1.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = g1;
-        offCtx.fillRect(0, 0, W, H);
-
-        // Resplandor rojo
-        let rg = offCtx.createLinearGradient(0, H / 2, 0, H);
-        rg.addColorStop(0, 'rgba(180,30,10,0.2)');
-        rg.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = rg;
-        offCtx.fillRect(0, H / 2, W, H / 2);
-
-        let rg2 = offCtx.createLinearGradient(0, H * 3 / 4, 0, H);
-        rg2.addColorStop(0, 'rgba(220,40,15,0.12)');
-        rg2.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = rg2;
-        offCtx.fillRect(0, H * 3 / 4, W, H / 4);
-
-        // Muro de ladrillos de piedra
-        for (let by = 20; by < H - 70; by += 22) {
-            for (let bx = (Math.floor(by / 22) % 2) * 24 - 24; bx < W; bx += 48) {
-                fillRect(bx + 1, by + 1, 45, 19, 30, 22, 38, 0.35);
-                fillRect(bx + 1, by + 1, 45, 1, 58, 46, 64, 0.22);
-                fillRect(bx + 1, by + 19, 45, 1, 10, 6, 14, 0.3);
-            }
-        }
-
-        // Pilares
-        for (let i = 0; i < 5; i++) {
-            let px = 40 + i * W / 4 + 30;
-            fillRect(px, 0, 16, H, 20, 15, 25, 0.6);
-            fillRect(px + 2, 0, 3, H, 30, 22, 35, 0.4);
-            fillRect(px + 11, 0, 3, H, 12, 8, 16, 0.5);
-        }
-
-        // Rejas
-        for (let i = 0; i < 14; i++) {
-            let bx = 80 + i * 60;
-            fillRect(bx, H / 4, 3, H / 2, 60, 50, 60, 0.5);
-            fillRect(bx + 1, H / 4 + 2, 1, H / 2 - 4, 90, 80, 90, 0.3);
-        }
-        fillRect(60, H / 3, W - 120, 4, 55, 45, 55, 0.5);
-        fillRect(60, H / 2, W - 120, 4, 55, 45, 55, 0.5);
-
-        // Llamas
-        for (let i = 0; i < 7; i++) {
-            let fx = W * 0.06 + i * W * 0.15 + Math.sin(animTime * 3.5 + i * 2) * 18;
-            let fy = H - 12 + Math.sin(animTime * 5 + i * 2.5) * 6;
-
-            fillCircle(fx, H - 5, 20 + Math.sin(animTime * 2 + i * 1.2) * 5, rgb(255, 60, 10, 0.12));
-            fillCircle(fx, fy, 14 + Math.sin(animTime * 4 + i * 1.5) * 4, rgb(200, 60, 15, 0.35));
-            fillCircle(fx, fy - 4, 9 + Math.sin(animTime * 4.5 + i * 1.8) * 3, rgb(255, 140, 30, 0.3));
-            fillCircle(fx, fy - 8, 5 + Math.sin(animTime * 5 + i * 2) * 2, rgb(255, 210, 60, 0.25));
-            fillCircle(fx, fy - 11, 2 + Math.sin(animTime * 5.5 + i * 2.2) * 1, rgb(255, 250, 220, 0.2));
-        }
-
-        // Ascuas
-        for (let i = 0; i < 15; i++) {
-            let sx = (Math.sin(animTime * 2 + i * 1.3) * 0.5 + 0.5) * W;
-            let sy = H - 30 - (animTime * 35 + i * 20) % (H * 0.6);
-            let a = 0.3 - ((H - sy) / H) * 0.2;
-            if (a > 0) fillCircle(sx, sy, 1.5 + Math.sin(animTime * 3 + i * 2.5) * 0.5, rgb(255, 150, 30, a));
-        }
-
-        // Cadenas
-        for (let i = 0; i < 4; i++) {
-            let cx = 100 + i * (W - 200) / 3;
-            for (let j = 0; j < 8; j++) {
-                let cy = 40 + j * 18;
-                let sway = Math.sin(animTime * 1.5 + i * 1.7 + j * 0.5) * 4;
-                fillRect(cx + sway, cy, 2, 8, 60, 55, 60, 0.4);
-                fillRect(cx + sway + 3, cy + 2, 3, 4, 45, 40, 45, 0.3);
-            }
-        }
-
-        // Techo opresivo y esquinas
-        let tg = offCtx.createLinearGradient(0, 0, 0, H / 3);
-        tg.addColorStop(0, 'rgba(0,0,0,0.75)');
-        tg.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = tg;
-        offCtx.fillRect(0, 0, W, H / 3);
-
-        let cgL = offCtx.createLinearGradient(0, 0, 60, 0);
-        cgL.addColorStop(0, 'rgba(0,0,0,0.4)');
-        cgL.addColorStop(1, 'rgba(0,0,0,0)');
-        offCtx.fillStyle = cgL;
-        offCtx.fillRect(0, 0, 60, H);
-
-        let cgR = offCtx.createLinearGradient(W - 60, 0, W, 0);
-        cgR.addColorStop(0, 'rgba(0,0,0,0)');
-        cgR.addColorStop(1, 'rgba(0,0,0,0.4)');
-        offCtx.fillStyle = cgR;
-        offCtx.fillRect(W - 60, 0, 60, H);
-    }
-
     // ═══════════════════════════════════════════════════════════════════════════════
     //  TRAVEL ANIMATION — sprite transition between locations
     // ═══════════════════════════════════════════════════════════════════════════════
     function drawTravelAnimation() {
-        let p = Math.min(travelState.progress, 1);
-        let cx = W / 2, cy = H / 2;
+        const p = Math.min(travelState.progress, 1), leaving = p < 0.5, cx = W / 2, cy = H / 2;
+        window.TextRPG.Backgrounds.draw(offCtx, leaving ? travelState.fromLoc : travelState.toLoc, reduceMotion ? 0 : animTime);
 
-        // Fondo oscuro con túnel de estrellas en perspectiva
-        let bgG = offCtx.createLinearGradient(0, 0, 0, H);
-        bgG.addColorStop(0, '#080a16');
-        bgG.addColorStop(1, '#101226');
-        offCtx.fillStyle = bgG;
-        offCtx.fillRect(0, 0, W, H);
-        drawRadialGlow(cx, cy, 280, 120, 150, 255, 0.10);
-        for (let i = 0; i < 44; i++) {
-            let ang = i * 2.399963;
-            let dist = (animTime * (110 + (i % 5) * 42) + i * 47) % 380;
-            let stx = cx + Math.cos(ang) * dist * 1.5;
-            let sty = cy + Math.sin(ang) * dist * 0.85;
-            let sa = Math.max(0, 0.55 - dist / 760);
-            fillRect(stx, sty, 2, 2, 180, 210, 255, sa);
+        // El héroe sale andando del lugar de origen y entra, también andando, en el de destino
+        const k = leaving ? p * 2 : (p - 0.5) * 2;
+        const x = leaving ? 120 + k * k * 330 : 120 - (1 - k) * (1 - k) * 190;
+        if (state.playerSprite) {
+            const pose = idlePose(0.4);
+            pose.rig = classKey(state.playerClass);
+            pose.breathe = false;
+            pose.lean = 3;
+            pose.walk = x * 0.08;
+            pose.walkAmp = 1;
+            drawShadow(x, 211, 42, 8, 0.45);
+            drawSpriteFlex(state.playerSprite, x, 190, 0, -40, 120, 120, pose);
         }
-
-        // Posiciones animadas
-        let fromX, fromY, fromW, fromH, fromAlpha;
-        let toX, toY, toW, toH, toAlpha;
-
-        let sw = 160, sh = 80; // sprite display size
-
-        if (p < 0.5) {
-            // Fase 1 (0-0.5): origen visible, destino apareciendo
-            let phase = p / 0.5;
-            fromX = cx - sw / 2 - 100 - phase * 60;
-            fromY = cy - sh / 2;
-            fromW = sw * (1 - phase * 0.2);
-            fromH = sh * (1 - phase * 0.2);
-            fromAlpha = 1 - phase * 0.5;
-            toX = cx + 40 - (1 - phase) * 100;
-            toY = cy - sh / 2 + (1 - phase) * 20;
-            toW = sw * (0.5 + phase * 0.5);
-            toH = sh * (0.5 + phase * 0.5);
-            toAlpha = phase * 0.7;
-        } else {
-            // Fase 2 (0.5-1): origen desaparece, destino se centra
-            let phase = (p - 0.5) / 0.5;
-            fromX = cx - sw / 2 - 160 - phase * 50;
-            fromY = cy - sh / 2 + phase * 15;
-            fromW = sw * 0.8 * (1 - phase * 0.7);
-            fromH = sh * 0.8 * (1 - phase * 0.7);
-            fromAlpha = 0.5 * (1 - phase);
-            toX = cx - sw / 2 + phase * 50;
-            toY = cy - sh / 2;
-            toW = sw;
-            toH = sh;
-            toAlpha = 0.7 + phase * 0.3;
-        }
-
-        // Sprite origen
-        if (fromAlpha > 0 && state.playerSprite) {
-            offCtx.globalAlpha = fromAlpha;
-            drawSprite(state.playerSprite, fromX, fromY, fromW, fromH);
-            offCtx.globalAlpha = 1;
-        }
-
-        // Sprite destino (location sprite from state)
-        if (toAlpha > 0 && state.locationSprite) {
-            offCtx.globalAlpha = toAlpha;
-            drawSprite(state.locationSprite, toX, toY, toW, toH);
-            offCtx.globalAlpha = 1;
-        }
+        // Fundido a negro en el cambio de escenario
+        const fade = clamp01(1 - Math.abs(p - 0.5) / 0.14);
+        if (fade > 0) fillRect(0, 0, W, H, 6, 8, 18, fade);
 
         // Línea separadora animada
         let lineY = cy + 50;
@@ -1434,14 +496,6 @@
             offCtx.fillStyle = rgb(255, 220, 50, textAlpha * glow * 0.85);
             offCtx.fillRect(cx - nw / 2 - 18, ty - 9, 6, 6);
             offCtx.fillRect(cx + nw / 2 + 12, ty - 9, 6, 6);
-        }
-
-        // Partículas brillantes
-        for (let i = 0; i < 8; i++) {
-            let px = cx + Math.sin(animTime * 3 + i * 1.5 + p * 2) * 80 * (1 + p);
-            let py = cy + Math.cos(animTime * 2.5 + i * 2.1 + p * 1.5) * 60 * (1 + p);
-            let pa = 0.3 + Math.sin(animTime * 4 + i * 2) * 0.2;
-            fillCircle(px, py, 2 + i % 2, rgb(255, 220, 100, pa * 0.8));
         }
     }
 
@@ -1492,14 +546,13 @@
             let startX = cx - gap * (heroes.length - 1) / 2;
             for (let i = 0; i < heroes.length; i++) {
                 let hx = startX + i * gap;
-                let bob = Math.sin(animTime * 2 + i * 1.4) * 4;
                 let cycle = (animTime * 0.24 + i * 0.31) % 1;
                 let strike = cycle < 0.16 ? Math.sin((cycle / 0.16) * Math.PI) : 0;
                 let ci = i % 3;
                 let tint = CLASS_TINTS[ci];
                 let lunge = strike * (ci === 0 ? 14 : (ci === 1 ? 3 : 22));
                 drawRadialGlow(hx, 300, 86, 255, 200, 110, 0.14 + Math.sin(animTime * 2 + i) * 0.03 + strike * 0.12);
-                drawShadow(hx + lunge * 0.6, 334, 42, 9, 0.4);
+                drawShadow(hx + lunge, 328, 42, 8, 0.4);
                 offCtx.fillStyle = rgb(255, 214, 140, 0.08 + strike * 0.07);
                 offCtx.beginPath();
                 offCtx.ellipse(hx, 332, 54 + strike * 5, 12, 0, 0, Math.PI * 2);
@@ -1507,14 +560,7 @@
                 if (ci === 1 && strike > 0.02) {
                     drawMagicCircle(hx, 332, 48, Math.min(1, strike * 1.6), { main: tint, light: [206, 224, 255], glow: [120, 160, 255] }, 0.75, animTime * 1.5);
                 }
-                const pose = idlePose(i * 1.3 + 0.5);
-                pose.rot += -0.05 * strike;
-                pose.sx *= 1 + 0.06 * strike;
-                pose.sy *= 1 - 0.06 * strike;
-                pose.lean += 9 * strike;
-                pose.bend += -4 * strike;
-                pose.step = 4 * strike;
-                drawSpriteFlex(heroes[i], hx + lunge, 326 + bob - strike * 4, 0, -56, 112, 112, pose);
+                drawSpriteFlex(heroes[i], hx + lunge, 326, 0, -56, 112, 112, showcasePose(ci, i * 1.3 + 0.5, strike, lunge));
                 if (strike > 0.02) {
                     if (ci === 0) {
                         drawSlashArc(hx + 42 + lunge * 1.4, 252, 36, -2.45, 0.65, 9 + strike * 3, strike, [255, 226, 170], 1, null);
@@ -1538,7 +584,7 @@
             }
         }
         if (state.enemySprite && !heroes.length) {
-            drawSprite(state.enemySprite, cx - 34, 220, 68, 68);
+            drawSprite(state.enemySprite, cx - 32, 220, 64, 64);
         }
 
         // Chispas ascendentes
@@ -1644,7 +690,6 @@
             let name = L(CLASS_LABELS_ES[i % 3], CLASS_LABELS_EN[i % 3]);
             let cycle = (animTime * 0.42 + i * 0.33) % 1;
             let strike = cycle < 0.22 ? Math.sin((cycle / 0.22) * Math.PI) : 0;
-            let bob = Math.sin(animTime * 2 + i * 1.4) * 4;
             let lunge = strike * (i % 3 === 0 ? 18 : (i % 3 === 1 ? 4 : 30));
             let baseY = 176;
 
@@ -1664,7 +709,7 @@
 
             // Plataforma y resplandor
             drawRadialGlow(hx, 316, 96, tint[0], tint[1], tint[2], 0.18 + strike * 0.14);
-            drawShadow(hx + lunge * 0.6, 336, 48, 10, 0.42);
+            drawShadow(hx + lunge, 334, 48, 9, 0.42);
             offCtx.fillStyle = rgb(tint[0], tint[1], tint[2], 0.16);
             offCtx.beginPath();
             offCtx.ellipse(hx, 334, 62, 14, 0, 0, Math.PI * 2);
@@ -1676,15 +721,9 @@
             offCtx.stroke();
 
             // Héroe: respiración, inclinación y estirón al atacar (bandas de píxel animadas)
-            const selPose = {
-                rot: -0.05 * strike + Math.sin(animTime * 1.4 + i) * 0.018,
-                sx: 1 + 0.06 * strike, sy: 1 - 0.06 * strike,
-                lean: 10 * strike + Math.sin(animTime * 1.1 + i) * 1.5,
-                bend: -4 * strike + Math.sin(animTime * 1.7 + i) * 1.6,
-                step: 4 * strike, wave: animTime * 5 + i, waveAmp: 1.5,
-                dx: 0, dy: 0, alpha: 1
-            };
-            drawSpriteFlex(heroes[i], hx + lunge, baseY + 100 + bob - strike * 6, 0, -38, 124, 124, selPose);
+            const selPose = showcasePose(i % 3, i, strike, lunge);
+            if (i % 3 === 2 && strike > 0.05) drawSpriteFlex(heroes[i], hx - lunge * 1.2, baseY + 132, 0, -38, 124, 124, selPose, { tint: [120, 230, 140], alpha: 0.28 * strike });
+            drawSpriteFlex(heroes[i], hx + lunge, baseY + 132, 0, -38, 124, 124, selPose);
 
             // Ataque distintivo por clase (1.6.0): tajo, orbe arcano o tajo gemelo
             let ci = i % 3;
@@ -1712,7 +751,6 @@
                 }
             } else {
                 if (strike > 0.05) {
-                    drawSpriteFlash(heroes[i], hx - 62 - lunge * 1.2, baseY + bob - strike * 5, 124, 124, 120, 230, 140, 0.28 * strike);
                     drawDashStreaks(hx - 64, hx - 64 + lunge * 2.6, 214, { light: [206, 255, 192] }, 0.8 * strike);
                 }
                 let k1 = clamp01((strike - 0.08) / 0.5), k2 = clamp01((strike - 0.2) / 0.5);
@@ -1751,8 +789,8 @@
             let c2d = null;
             try { c2d = el.getContext('2d'); } catch (e) { c2d = null; }
             if (!c2d) continue;
-            if (el.width !== 144) el.width = 144;
-            if (el.height !== 144) el.height = 144;
+            if (el.width !== 192) el.width = 192;
+            if (el.height !== 192) el.height = 192;
             c2d.imageSmoothingEnabled = false;
             classPreviews.push({ canvas: el, ctx: c2d, index: idx });
         }
@@ -1780,7 +818,6 @@
 
             let cycle = (animTime * 0.5 + p.index * 0.27) % 1;
             let strike = cycle < 0.24 ? Math.sin((cycle / 0.24) * Math.PI) : 0;
-            let bob = Math.sin(animTime * 2.4 + p.index * 1.3) * 3;
 
             // Plataforma y sombra
             c.fillStyle = rgb(0, 0, 0, 0.4);
@@ -1879,16 +916,7 @@
             if (heroes && heroes[p.index % heroes.length]) {
                 let drawSize = size * (96 / 144);
                 let lunge = strike * (p.index % 3 === 0 ? 11 : (p.index % 3 === 1 ? 0 : 17));
-                const pvPose = {
-                    rot: -0.06 * strike + Math.sin(animTime * 1.5 + p.index) * 0.02,
-                    sx: 1 + 0.07 * strike, sy: 1 - 0.07 * strike,
-                    lean: 9 * strike + Math.sin(animTime * 1.2 + p.index) * 1.8,
-                    bend: -3 * strike + Math.sin(animTime * 1.8 + p.index) * 1.8,
-                    step: 4 * strike, wave: animTime * 5.5 + p.index, waveAmp: 1.6,
-                    dx: 0, dy: 0, alpha: 1
-                };
-                const pcx = size * 0.5 + lunge, pcy = size * 0.52 - 2 + bob - strike * 4;
-                drawSpriteFlexOn(c, heroes[p.index % heroes.length], pcx, pcy + drawSize * 0.32, 0, -drawSize * 0.32, drawSize, drawSize, pvPose);
+                drawSpriteFlexOn(c, heroes[p.index % heroes.length], size * 0.5 + lunge, size * 0.86, 0, -drawSize / 2, drawSize, drawSize, showcasePose(p.index % 3, p.index, strike, lunge));
             }
         }
     }
@@ -1897,19 +925,17 @@
     //  MAIN SCENE
     // ═══════════════════════════════════════════════════════════════════════════════
     function drawMainScene() {
-        let cx = W / 2;
-        let breath = Math.sin(animState.breath) * 3;
-
         // Plataforma de luz y sombra bajo el héroe
         drawRadialGlow(120, 198, 82, 255, 208, 128, 0.11 + Math.sin(animTime * 1.4) * 0.02);
-        drawShadow(120, 214, 42, 9, 0.4);
+        drawShadow(120, 211, 42, 8, 0.45);
         if (state.playerSprite) {
             offCtx.fillStyle = rgb(255, 214, 140, 0.08 + Math.sin(animTime * 2) * 0.02);
             offCtx.beginPath();
             offCtx.ellipse(120, 212, 56, 13, 0, 0, Math.PI * 2);
             offCtx.fill();
             const idleMain = idlePose(0.4);
-            drawSpriteFlex(state.playerSprite, 120, 190 + breath, 0, -40, 120, 120, idleMain);
+            idleMain.rig = classKey(state.playerClass);
+            drawSpriteFlex(state.playerSprite, 120, 190, 0, -40, 120, 120, idleMain);
         }
         // Aro de habilidad lista
         if ((state.skillUses || 0) > 0) {
@@ -1939,7 +965,7 @@
         offCtx.strokeStyle = rgb(96, 114, 152, 0.55);
         offCtx.lineWidth = 1;
         offCtx.strokeRect(W - 152.5, 14.5, 140, 62);
-        if (state.locationSprite) drawSprite(state.locationSprite, W - 142, 20, 100, 50);
+        if (state.locationSprite) drawSprite(state.locationSprite, W - 130, 21, 96, 48);
 
         offCtx.font = 'bold 14px monospace';
         offCtx.textAlign = 'left';
@@ -2784,61 +1810,192 @@
         };
     }
 
-    // ── Sprite animado por bandas: inclina, flexiona y agita el píxel art ────
-    function drawSpriteFlexOn(c, sprite, pivotX, pivotY, offX, offY, w, h, pose, alpha) {
+    // ── Sprite articulado en la rejilla del propio píxel art ──────────────────
+    // La pose se compone a la resolución nativa del sprite (filas, piernas y arma por separado)
+    // y se amplía por un factor entero: sin píxeles girados ni tamaños mezclados, nada «baila».
+    // Rectángulos [x, y, ancho, alto] en texels del sprite; pivot = punto desde el que gira la pieza.
+    const RIGS = {
+        warrior: {
+            legs: 47, eyes: [[27, 14, 3, 2], [35, 14, 3, 2]], skin: [27, 16],
+            parts: {
+                shield: { rects: [[0, 31, 16, 25]], pivot: [8, 43] },
+                weapon: { rects: [[57, 0, 7, 36], [52, 36, 12, 4], [56, 40, 8, 11]], pivot: [59, 43] }
+            }
+        },
+        mage: {
+            legs: 999, hem: true,
+            parts: { weapon: { rects: [[47, 4, 14, 16], [52, 20, 5, 39]], pivot: [54, 44] } }
+        },
+        rogue: {
+            legs: 51, eyes: [[27, 17, 4, 2], [33, 17, 4, 2]], skin: [28, 19],
+            parts: {
+                offhand: { rects: [[6, 27, 12, 14], [5, 41, 14, 19]], pivot: [13, 30] },
+                weapon: { rects: [[45, 27, 12, 14], [44, 41, 15, 19]], pivot: [50, 30] }
+            }
+        },
+        biped: { legs: 24, parts: {} },
+        none: { legs: 999, parts: {} }
+    };
+
+    const _rigLayers = new Map();
+    function getRigLayers(sprite, rigName) {
+        const key = _getSpriteKey(sprite) + '|' + rigName;
+        let layers = _rigLayers.get(key);
+        if (layers) return layers;
+        const src = getSpriteCanvas(sprite), rig = RIGS[rigName];
+        const blank = () => { const c = document.createElement('canvas'); c.width = sprite.width; c.height = sprite.height; return c; };
+        const body = blank(), bc = body.getContext('2d');
+        bc.drawImage(src, 0, 0);
+        const parts = {};
+        for (const name in rig.parts) {
+            const pc = blank(), pg = pc.getContext('2d');
+            for (const r of rig.parts[name].rects) {
+                pg.drawImage(src, r[0], r[1], r[2], r[3], r[0], r[1], r[2], r[3]);
+                bc.clearRect(r[0], r[1], r[2], r[3]);
+            }
+            parts[name] = pc;
+        }
+        if (_rigLayers.size >= 48) _rigLayers.delete(_rigLayers.keys().next().value);
+        layers = { body: body, parts: parts };
+        _rigLayers.set(key, layers);
+        return layers;
+    }
+
+    // Giro y estirón cuantizados a texels enteros: por debajo de medio paso la pose no cambia.
+    function snapPose(p, sw, sh) {
+        const step = 2 / Math.max(sw, sh);
+        return {
+            rot: Math.round((p.rot || 0) / step) * step,
+            sx: Math.round((p.sx || 1) * sw) / sw,
+            sy: Math.round((p.sy || 1) * sh) / sh
+        };
+    }
+
+    const _stageA = document.createElement('canvas'), _stageB = document.createElement('canvas');
+
+    // opts: { alpha, tint: [r,g,b] (silueta entera), flash: [r,g,b,a] (destello encima) }
+    function drawSpriteFlexOn(c, sprite, pivotX, pivotY, offX, offY, w, h, pose, opts) {
         if (!sprite || !sprite.pixels) return;
-        const tmp = getSpriteCanvas(sprite);
-        if (!tmp) return;
         const sw = sprite.width, sh = sprite.height;
-        if (!sw || !sh) return;
-        const bands = sh >= 48 ? 16 : 8;
-        const rows = sh / bands;
-        const p = pose || {};
-        c.save();
-        c.imageSmoothingEnabled = false;
-        c.globalAlpha = alpha === undefined ? (p.alpha === undefined ? 1 : clamp01(p.alpha)) : clamp01(alpha);
-        c.translate(pivotX, pivotY);
-        if (p.rot) c.rotate(p.rot);
-        c.scale(p.sx || 1, p.sy || 1);
-        const left = offX - w / 2, top = offY - h / 2;
-        const lean = p.lean || 0, bend = p.bend || 0, step = p.step || 0, wave = p.wave || 0, wAmp = p.waveAmp || 0;
-        const bandH = h / bands;
-        for (let i = 0; i < bands; i++) {
-            const u = i / (bands - 1);
+        if (!sw || !sh || !getSpriteCanvas(sprite)) return;
+        const p = pose || {}, o = opts || {};
+        const px = Math.max(1, Math.round(w / sw));           // píxeles de pantalla por texel: siempre entero
+        const rigName = (RIGS[p.rig] && (sw === 64 || p.rig === 'biped')) ? p.rig : 'none', rig = RIGS[rigName];
+        const layers = getRigLayers(sprite, rigName);
+        const q = snapPose(p, sw, sh);
+        const M = sw, AW = sw + 2 * M, AH = sh + 2 * M, S = Math.max(sw, sh) * 3, half = S >> 1;
+        const A = _stageA, B = _stageB;
+        if (A.width < AW || A.height < AH) { A.width = Math.max(A.width, AW); A.height = Math.max(A.height, AH); }
+        if (B.width < S) { B.width = S; B.height = S; }
+        const a = A.getContext('2d'), b = B.getContext('2d');
+
+        // Paso 1: filas, piernas y piezas con desplazamientos enteros (copia exacta, sin remuestreo)
+        a.setTransform(1, 0, 0, 1, 0, 0);
+        a.clearRect(0, 0, AW, AH);
+        a.imageSmoothingEnabled = false;
+        const lean = (p.lean || 0) / px, bend = (p.bend || 0) / px, step = (p.step || 0) / px;
+        const wAmp = p.waveAmp ? p.waveAmp / px : (rig.hem ? 1 : 0), wave = p.waveAmp ? (p.wave || 0) : animTime * 2.6;
+        const rowDx = function (y) {
+            const u = y / (sh - 1);
             let dx = lean * Math.pow(u, 1.15) + bend * Math.sin(u * Math.PI);
             if (u > 0.68) dx += step * ((u - 0.68) / 0.32);
-            if (wAmp) dx += Math.sin(wave - u * 4.6) * wAmp * u;
-            c.drawImage(tmp, 0, i * rows, sw, rows, left + dx, top + i * bandH, w, bandH + 0.6);
+            // La onda mueve el bajo de la túnica, o el torso si hay piernas: los pies no resbalan
+            if (wAmp) dx += Math.sin(wave - u * 4.6) * wAmp * (rig.hem ? Math.max(0, (u - 0.78) / 0.22) : Math.sin(u * Math.PI));
+            return Math.round(dx);
+        };
+        const chest = Math.round(sh * 0.58), br = p.breathe ? 1 : 0;
+        const wk = clamp01(p.walkAmp || 0), ph = p.walk || 0, legTop = rig.legs, mid = sw >> 1;
+        const sn = Math.sin(ph), fwd = wk ? Math.round(Math.cos(ph) * 2 * wk) : 0;
+        const liftL = wk ? Math.round(Math.max(0, sn) * 2 * wk) : 0, liftR = wk ? Math.round(Math.max(0, -sn) * 2 * wk) : 0;
+        for (let y = sh - 1; y >= 0; y--) {
+            const dx = M + rowDx(y);
+            if (y >= legTop) {
+                // Paso alterno: una pierna sube y avanza mientras la otra apoya y retrocede
+                a.drawImage(layers.body, 0, y, mid, 1, dx + fwd, M + y - liftL, mid, 1);
+                a.drawImage(layers.body, mid, y, sw - mid, 1, dx + mid - fwd, M + y - liftR, sw - mid, 1);
+            } else {
+                a.drawImage(layers.body, 0, y, sw, 1, dx, M + y + (y < chest ? br : 0), sw, 1);
+            }
+        }
+        if (rig.eyes && ((animTime + (p.seed || 0) * 1.7) % 3.7) < 0.13) {
+            const sk = sprite.pixels[rig.skin[1] * sw + rig.skin[0]];
+            if (sk) {
+                a.fillStyle = rgb(sk.r, sk.g, sk.b);
+                for (const e of rig.eyes) a.fillRect(M + rowDx(e[1]) + e[0], M + e[1] + br, e[2], e[3]);
+            }
+        }
+        for (const name in rig.parts) {
+            const pv = rig.parts[name].pivot, t = (p.parts && p.parts[name]) || {};
+            const r = Math.round((t.rot || 0) * 16) / 16;
+            a.save();
+            a.translate(M + rowDx(pv[1]) + Math.round(t.dx || 0) + pv[0] + 0.5, M + (pv[1] < chest ? br : 0) + Math.round(t.dy || 0) + pv[1] + 0.5);
+            if (r) a.rotate(r);
+            a.drawImage(layers.parts[name], -pv[0] - 0.5, -pv[1] - 0.5);
+            a.restore();
+        }
+
+        // Paso 2: giro y estirón del conjunto, todavía en texels
+        b.setTransform(1, 0, 0, 1, 0, 0);
+        b.globalCompositeOperation = 'source-over';
+        b.clearRect(0, 0, S, S);
+        b.imageSmoothingEnabled = false;
+        b.translate(half, half);
+        if (q.rot) b.rotate(q.rot);
+        if (q.sx !== 1 || q.sy !== 1) b.scale(q.sx, q.sy);
+        // Los pies quedan donde los pedía el llamador aunque el tamaño se redondee a un múltiplo entero
+        const left = Math.round(offX / px) - (sw >> 1), top = Math.round((offY + h / 2) / px) - sh;
+        b.drawImage(A, 0, 0, AW, AH, left - M, top - M, AW, AH);
+        const tintStage = function (col) {
+            b.setTransform(1, 0, 0, 1, 0, 0);
+            b.globalCompositeOperation = 'source-atop';
+            b.fillStyle = rgb(col[0], col[1], col[2]);
+            b.fillRect(0, 0, S, S);
+            b.globalCompositeOperation = 'source-over';
+        };
+        if (o.tint) tintStage(o.tint);
+
+        // Paso 3: ampliación entera con el pivote en la rejilla del texel
+        const X = Math.round(pivotX / px) * px - half * px, Y = Math.round(pivotY / px) * px - half * px;
+        c.save();
+        c.imageSmoothingEnabled = false;
+        c.globalAlpha = clamp01(o.alpha === undefined ? (p.alpha === undefined ? 1 : p.alpha) : o.alpha);
+        c.drawImage(B, 0, 0, S, S, X, Y, S * px, S * px);
+        if (o.flash && o.flash[3] > 0.02) {
+            tintStage(o.flash);
+            c.globalAlpha = clamp01(o.flash[3]);
+            c.drawImage(B, 0, 0, S, S, X, Y, S * px, S * px);
         }
         c.restore();
     }
 
-    function drawSpriteFlex(sprite, pivotX, pivotY, offX, offY, w, h, pose) {
-        drawSpriteFlexOn(offCtx, sprite, pivotX, pivotY, offX, offY, w, h, pose);
+    function drawSpriteFlex(sprite, pivotX, pivotY, offX, offY, w, h, pose, opts) {
+        drawSpriteFlexOn(offCtx, sprite, pivotX, pivotY, offX, offY, w, h, pose, opts);
     }
 
-    function drawGhostSprite(sprite, pivotX, pivotY, offX, offY, w, h, pose, r, g, b, alpha) {
-        if (alpha <= 0.01 || !sprite) return;
-        offCtx.save();
-        offCtx.translate(pivotX, pivotY);
-        if (pose.rot) offCtx.rotate(pose.rot);
-        offCtx.scale(pose.sx || 1, pose.sy || 1);
-        drawSpriteFlash(sprite, offX - w / 2, offY - h / 2, w, h, r, g, b, clamp01(alpha));
-        offCtx.restore();
-    }
     // ── Poses: respiración, carreras, saltos, tajos y golpes ──────────────────
+    // En reposo solo respira (el pecho baja un texel) y parpadea: nada de giros ni estirones continuos.
     function idlePose(seed) {
-        const tm = animTime;
-        const b = Math.sin(tm * 2.1 + seed);
         return {
-            rot: Math.sin(tm * 1.5 + seed) * 0.016,
-            sx: 1 + b * 0.012,
-            sy: 1 - b * 0.02,
-            lean: Math.sin(tm * 1.2 + seed) * 1.5,
-            bend: Math.sin(tm * 1.7 + seed) * 1.8,
-            step: 0, wave: tm * 5 + seed, waveAmp: 1.5,
+            rot: 0, sx: 1, sy: 1, lean: 0, bend: 0, step: 0, wave: 0, waveAmp: 0,
+            breathe: Math.sin(animTime * 2.1 + seed) > 0.25, seed: seed,
             dx: 0, dy: 0, alpha: 1, vis: true, charge: 0, ghosts: 0
         };
+    }
+
+    const HERO_RIGS = ['warrior', 'mage', 'rogue'];
+    // Ataque de exhibición (título, selección y miniaturas) con la misma articulación que el combate:
+    // el guerrero descarga la espada, el mago alza el bastón y el pícaro lanza las dos dagas.
+    function showcasePose(ci, seed, strike, lunge) {
+        const pose = idlePose(seed);
+        pose.rig = HERO_RIGS[ci];
+        pose.lean = 6 * strike;
+        pose.walk = lunge * 0.35;
+        pose.walkAmp = strike > 0.03 && ci !== 1 ? 1 : 0;
+        if (strike > 0.03) pose.breathe = false;
+        pose.parts = ci === 0 ? { weapon: { rot: 2.1 * strike }, shield: { dx: -2 * strike, dy: 2 * strike } }
+            : ci === 1 ? { weapon: { dy: -5 * strike } }
+            : { weapon: { rot: -1.8 * strike }, offhand: { rot: -1.6 * Math.max(0, strike - 0.25) / 0.75 } };
+        return pose;
     }
 
     function playerPoseAt(fx, t) {
@@ -2925,21 +2082,41 @@
             const k = phase(t, fx.hitPlayerAt - 0.10, 0.4);
             if (k > 0 && k < 1) { const s = Math.sin(k * Math.PI); p.dx -= 70 * s; p.dy -= 40 * s; p.rot -= 0.42 * s; p.lean -= 10 * s; }
         }
-        // Respiración y vaivén de fondo siempre activos
-        const idl = idlePose(0.6);
-        p.lean += idl.lean * 0.8;
-        p.bend += idl.bend * 0.8;
-        if (!p.waveAmp) { p.wave = idl.wave; p.waveAmp = 1.4; }
+        // Articulación real: el arma gira desde la mano, el escudo se alza y el bastón sube al conjurar
+        const parts = p.parts = {};
+        if (action === 'defend') {
+            const k = p.charge;
+            if (cls === 'warrior') { parts.shield = { dx: 6 * k, dy: -5 * k }; parts.weapon = { rot: -0.3 * k }; }
+            else if (cls === 'rogue') { parts.weapon = { rot: 0.75 * k }; parts.offhand = { rot: -0.75 * k }; }
+            else parts.weapon = { dy: -4 * k };
+        } else if (cls === 'mage') {
+            parts.weapon = { dy: -5 * p.charge };
+        } else if (hitAt >= 0) {
+            const wind = easeOut(phase(t, 0, 0.12)), swing = easeOut(phase(t, hitAt - 0.07, 0.09)), rec = easeInOut(phase(t, hitAt + 0.2, 0.26));
+            if (cls === 'warrior') {
+                parts.weapon = { rot: -0.65 * wind + 2.45 * swing - 1.8 * rec };
+                parts.shield = { dx: -2 * swing * (1 - rec), dy: 2 * swing * (1 - rec) };
+            } else {
+                const second = easeOut(phase(t, hitAt + 0.02, 0.09));
+                parts.weapon = { rot: 0.5 * wind - 2.0 * swing + 1.5 * rec };
+                parts.offhand = { rot: 0.35 * wind - 1.75 * second + 1.4 * rec };
+            }
+        }
+        p.breathe = !p.charge && idlePose(0.6).breathe;
+        p.seed = 0.6;
         return p;
     }
+
+    // Qué criaturas andan sobre dos piernas (dan pasos al embestir); el resto salta, repta o vuela
+    const ENEMY_RIGS = { goblin: 'biped', skeleton: 'biped', orc: 'biped' };
 
     // ── Personalidad de movimiento por enemigo (1.8.0) ────────────────────────
     function enemyKind() {
         const n = String((state && state.enemyName) || '').toLowerCase();
-        if (n.indexOf('rat') === 0) return 'rat';
-        if (n.indexOf('goblin') === 0 || n.indexOf('trasgo') === 0) return 'goblin';
+        if (/\brat/.test(n)) return 'rat';   // «Rata gigante» y «Giant Rat»
+        if (/goblin|trasgo/.test(n)) return 'goblin';
         if (n.indexOf('skelet') >= 0 || n.indexOf('esquelet') >= 0) return 'skeleton';
-        if (n.indexOf('orc') === 0) return 'orc';
+        if (/\borc/.test(n)) return 'orc';
         if (n.indexOf('drag') >= 0 || n.indexOf('dragón') >= 0 || n.indexOf('dragon') >= 0) return 'dragon';
         return 'beast';
     }
@@ -2955,45 +2132,34 @@
             pose.dy += -hop * 3.2 * act;
             pose.sy *= 1 + Math.sin(tm * 12.8) * 0.035 * act;
             pose.sx *= 1 - Math.sin(tm * 12.8) * 0.02 * act;
-            pose.lean += Math.sin(tm * 8.1) * 2.2 * act;
-            pose.waveAmp = 2.4; pose.wave = tm * 9;
+            pose.bend += Math.sin(tm * 8.1) * 2.2 * act;
         } else if (kind === 'goblin') {
             const hop = Math.abs(Math.sin(tm * 3.3 + 0.3));
             pose.dy += -hop * 3.4 * act;
             pose.sx *= 1 + (hop - 0.5) * 0.05 * act;
             pose.sy *= 1 - (hop - 0.5) * 0.05 * act;
-            pose.lean += Math.sin(tm * 2.6 + 0.8) * 2.6 * act;
-            pose.bend += Math.sin(tm * 5.2) * 1.8 * act;
-            pose.waveAmp = 1.7; pose.wave = tm * 6.5;
+            pose.bend += Math.sin(tm * 2.6 + 0.8) * 2.6 * act;
         } else if (kind === 'skeleton') {
             pose.rot += Math.sin(tm * 4.2 + 0.2) * 0.032 * act;
             pose.bend += Math.sin(tm * 6.8) * 2.6 * act;
-            pose.lean += Math.sin(tm * 3.1 + 1.1) * 1.8 * act;
             pose.step += Math.sin(tm * 4.2 + 0.9) * 2.2 * act;
-            pose.waveAmp = 2.1; pose.wave = tm * 7.5;
         } else if (kind === 'orc') {
             const b = Math.sin(tm * 1.9);
             pose.sy *= 1 - b * 0.04 * act;
             pose.sx *= 1 + b * 0.035 * act;
-            pose.lean += Math.sin(tm * 1.3 + 0.6) * 3.0;
-            pose.bend += Math.sin(tm * 2.2) * 1.4;
-            pose.step += Math.sin(tm * 1.9) * 1.2 * act;
-            pose.waveAmp = 1.0; pose.wave = tm * 3.4;
+            pose.bend += Math.sin(tm * 1.3 + 0.6) * 3.0 * act;
         } else if (kind === 'dragon') {
             const hov = Math.sin(tm * 2.1 + 0.4);
             pose.dy += hov * 4.2;
             pose.rot += hov * 0.03;
             pose.sx *= 1 + Math.sin(tm * 4.2) * 0.025;
-            pose.lean += Math.sin(tm * 1.7) * 2.4;
             pose.waveAmp = 3.6; pose.wave = tm * 6.2;
-        } else {
-            pose.waveAmp = 1.5; pose.wave = tm * 5.2;
         }
         return pose;
     }
 
     function enemyPoseAt(fx, t) {
-        const e = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, alpha: 1, vis: true, charge: 0, lean: 0, bend: 0, step: 0, wave: 0, waveAmp: 1.2 };
+        const e = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, alpha: 1, vis: true, charge: 0, lean: 0, bend: 0, step: 0, wave: 0, waveAmp: 0 };
         if (!fx) return e;
         const flags = fx.flags;
         if (fx.hitAt >= 0 && t >= fx.hitAt && !flags.enemyDodged) {
@@ -3043,8 +2209,7 @@
             if (fx.hitAt >= 0 && t >= fx.hitAt && t < fx.hitAt + 0.34) { const k = phase(t, fx.hitAt, 0.34); e.sx *= 1 - 0.06 * Math.sin(k * Math.PI); e.sy *= 1 - 0.06 * Math.sin(k * Math.PI); }
             if (fx.hitAt >= 0 && t > fx.hitAt + 0.15) { e.rot += Math.sin(animTime * 7) * 0.07; e.lean += Math.sin(animTime * 5.2) * 4; e.dy += Math.sin(animTime * 6) * 2; }
         }
-        if (flags.enemyEnraged && !flags.enemyDead) { e.sy *= 1 + Math.sin(animTime * 7) * 0.03; e.lean += Math.sin(animTime * 4.4) * 2.5; }
-        e.wave = animTime * 5.5; e.waveAmp = 1.2;
+        if (flags.enemyEnraged && !flags.enemyDead) { e.sy *= 1 + Math.sin(animTime * 7) * 0.03; e.bend += Math.sin(animTime * 4.4) * 2.5; }
         return e;
     }
     // ── Capas de efectos ──────────────────────────────────────────────────────
@@ -3473,35 +2638,13 @@
         const cls = fx ? fx.cls : classKey(state.playerClass);
         const pal = fx ? fx.pal : CLASS_FX[cls];
         const F = fx ? fx.flags : { enemyDodged: false, playerDodged: false, enemyStunned: false, ignoredShield: false, shieldActive: false, enemyEnraged: false, bossUnleashing: false, defending: false, enemyDead: false, enemyActs: false };
-        const breath = Math.sin(animState.breath) * 3;
-
-        // Suelo de arena con perspectiva, losas y runas tenues
-        let floor = offCtx.createLinearGradient(0, 192, 0, H - 110);
-        floor.addColorStop(0, 'rgba(10, 12, 24, 0)');
-        floor.addColorStop(0.35, 'rgba(22, 26, 44, 0.5)');
-        floor.addColorStop(1, 'rgba(6, 8, 16, 0.85)');
-        offCtx.fillStyle = floor;
-        offCtx.fillRect(0, 192, W, H - 302);
-        for (let i = 0; i < 9; i++) {
-            let lx = 18 + i * 92;
-            let ly = 348 + (i % 2) * 16;
-            fillRect(lx, ly, 72, 5, 64, 76, 108, 0.10);
-            fillRect(lx + 4, ly + 9, 58, 3, 64, 76, 108, 0.06);
-        }
-        for (let i = 0; i < 6; i++) {
-            let rx = 66 + i * 132;
-            let ra = 0.10 + Math.sin(animTime * 1.6 + i) * 0.05;
-            fillRect(rx, 300, 16, 2, 120, 190, 255, ra);
-            fillRect(rx + 7, 293, 2, 16, 120, 190, 255, ra);
-        }
-
         // Aro de habilidad lista (jugador)
         if ((state.skillUses || 0) > 0) {
             let pulse = 0.3 + Math.sin(animTime * 2.5) * 0.18;
             offCtx.strokeStyle = rgb(120, 200, 255, pulse);
             offCtx.lineWidth = 2;
             offCtx.beginPath();
-            offCtx.ellipse(px, 214, 52 + Math.sin(animTime * 2.5) * 3, 11, 0, 0, Math.PI * 2);
+            offCtx.ellipse(px, 202, 52 + Math.sin(animTime * 2.5) * 3, 11, 0, 0, Math.PI * 2);
             offCtx.stroke();
         }
 
@@ -3514,27 +2657,37 @@
         if (fx) {
             pPose = playerPoseAt(fx, t);
             ePose = enemyPoseAt(fx, t);
-            ePose.bend += Math.sin(animTime * 1.4 + 1.1) * 1.4;
-            ePose.lean += Math.sin(animTime * 1.1 + 0.7) * 1.2;
+            ePose.breathe = !ePose.charge && idlePose(1.9).breathe;
+            // Las piernas siguen a la distancia recorrida: solo dan pasos mientras el cuerpo avanza por el suelo
+            const prevT = Math.max(0, t - 1 / 60);
+            const stride = function (pose, prevDx) {
+                pose.walk = pose.dx * 0.16;
+                pose.walkAmp = pose.dy > -6 ? clamp01(Math.abs(pose.dx - prevDx) * 60 / 140) : 0;
+            };
+            stride(pPose, playerPoseAt(fx, prevT).dx);
+            stride(ePose, enemyPoseAt(fx, prevT).dx);
         } else {
             pPose = idlePose(0.6);
             ePose = idlePose(1.9);
-            ePose.waveAmp = 1.2;
         }
-        if (!(fx && F.enemyDead) && ePose.vis) applyEnemyKind(ePose, enemyKind());
+        pPose.rig = cls;
+        const eKind = enemyKind();
+        ePose.rig = ENEMY_RIGS[eKind] || 'none';
+        if (!(fx && F.enemyDead) && ePose.vis) applyEnemyKind(ePose, eKind);
         const air = pPose.dy < 0 ? Math.min(1, -pPose.dy / 150) : 0;
 
         // Sombras
-        drawShadow(px + pPose.dx * 0.93, 214, 44 * (1 - air * 0.4), 9 * (1 - air * 0.4), 0.42 * (1 - air * 0.5));
-        if (ePose.vis && ePose.alpha > 0.05) drawShadow(ex + ePose.dx * 0.93, 212, 46 * ePose.alpha, 9 * ePose.alpha, 0.42 * ePose.alpha);
+        // Sombras pegadas a los pies: el héroe pisa en y=200 y el enemigo, algo más al fondo, en y=172
+        drawShadow(px + pPose.dx, 201, 44 * (1 - air * 0.4), 8 * (1 - air * 0.4), 0.45 * (1 - air * 0.5));
+        if (ePose.vis && ePose.alpha > 0.05) drawShadow(ex + ePose.dx, 173, 40 * ePose.alpha, 7 * ePose.alpha, 0.45 * ePose.alpha);
 
         // Plataforma de luz del jugador y resplandor del enemigo
         drawRadialGlow(px, 184, 80, 255, 210, 130, 0.07);
         offCtx.fillStyle = rgb(255, 214, 140, 0.05);
         offCtx.beginPath();
-        offCtx.ellipse(px, 212, 56, 12, 0, 0, Math.PI * 2);
+        offCtx.ellipse(px, 202, 56, 12, 0, 0, Math.PI * 2);
         offCtx.fill();
-        drawRadialGlow(ex + ePose.dx, 186, 92, 255, 90, 70, 0.09 + (F.enemyEnraged ? 0.06 + Math.sin(animTime * 7) * 0.03 : 0) + (F.shieldActive ? 0.04 : 0));
+        drawRadialGlow(ex + ePose.dx, 150, 92, 255, 90, 70, 0.09 + (F.enemyEnraged ? 0.06 + Math.sin(animTime * 7) * 0.03 : 0) + (F.shieldActive ? 0.04 : 0));
 
         // Aura del enemigo (enfurecido / jefe) y burbuja de escudo tras él
         if (F.enemyEnraged && !F.enemyDead && ePose.vis) drawEnemyAura(ex + ePose.dx, 158, pal, animTime, ePose.alpha, true);
@@ -3548,18 +2701,15 @@
 
         // Enemigo (sprite animado por bandas)
         if (state.enemySprite && ePose.vis && ePose.alpha > 0.02) {
-            const eb = (!fx || !F.enemyDead) ? Math.sin(animState.breath + 1.3) * 2.5 : 0;
-            const ecx = ex + ePose.dx, ecy = 124 + eb + ePose.dy;
-            drawSpriteFlex(state.enemySprite, ecx, ecy, 0, 0, 88, 88, ePose);
+            const ecx = ex + ePose.dx, ecy = 124 + ePose.dy;
             let eFlash = 0, eFlashCol = [255, 255, 255];
             if (fx && fx.hitAt >= 0 && !F.enemyDodged && t >= fx.hitAt && t < fx.hitAt + 0.3) {
                 eFlash = 1 - (t - fx.hitAt) / 0.3;
                 if (fx.crit) { eFlashCol = [255, 232, 140]; eFlash = Math.min(1, eFlash * 1.25); }
             }
             if (animState.hit > 0) eFlash = Math.max(eFlash, Math.min(1, animState.hit / 0.46));
-            if (eFlash > 0.02) {
-                drawSpriteFlash(state.enemySprite, ecx - 44, ecy - 44, 88, 88, eFlashCol[0], eFlashCol[1], eFlashCol[2], Math.min(1, eFlash * 0.85));
-            }
+            // El destello sale de la propia pose: sigue al sprite aunque esté inclinado o a media zancada
+            drawSpriteFlex(state.enemySprite, ecx, ecy, 0, 0, 96, 96, ePose, { flash: [eFlashCol[0], eFlashCol[1], eFlashCol[2], Math.min(1, eFlash * 0.85)] });
         }
 
         // Jugador: estelas fantasma y sprite animado por bandas
@@ -3573,17 +2723,14 @@
                     if (!gp.vis) continue;
                     const ga = (0.34 - g * 0.05) * (1 - phase(t, fx.pDur - 0.14, 0.14));
                     if (ga <= 0.01) continue;
-                    drawGhostSprite(state.playerSprite, px + gp.dx, py + breath + gp.dy + 100, 0, -40, 120, 120, gp, gCol[0], gCol[1], gCol[2], ga * Math.max(pPose.ghosts, 0.4));
+                    gp.rig = cls;
+                    drawSpriteFlex(state.playerSprite, px + gp.dx, py + gp.dy + 100, 0, -40, 120, 120, gp, { tint: gCol, alpha: ga * Math.max(pPose.ghosts, 0.4) });
                 }
             }
             if (pPose.vis && pPose.alpha > 0.02) {
                 const pShake = animState.hitPlayer > 0 ? Math.sin(animState.hitPlayer * 52) * 7 : 0;
-                const pvx = px + pPose.dx + pShake, pvy = py + breath + pPose.dy + 100;
-                drawSpriteFlex(state.playerSprite, pvx, pvy, 0, -40, 120, 120, pPose);
-                if (animState.hitPlayer > 0.02) {
-                    const ha = Math.min(1, animState.hitPlayer / 0.48);
-                    drawSpriteFlash(state.playerSprite, pvx - 60, pvy - 100, 120, 120, 255, 80, 60, ha * 0.7);
-                }
+                const pvx = px + pPose.dx + pShake, pvy = py + pPose.dy + 100;
+                drawSpriteFlex(state.playerSprite, pvx, pvy, 0, -40, 120, 120, pPose, { flash: [255, 80, 60, Math.min(1, animState.hitPlayer / 0.48) * 0.7] });
             }
         }
 
@@ -3599,16 +2746,16 @@
         offCtx.font = 'bold 12px monospace';
         offCtx.textAlign = 'center';
         textShadow(state.playerName || '', px, py + 130, rgb(230, 236, 248));
-        textShadow(state.enemyName || '', ex, ey + 90, rgb(245, 92, 88));
+        textShadow(state.enemyName || '', ex, ey + 106, rgb(245, 92, 88));
         if (state.playerHpBar) drawHpBar(px - 60, py + 137, 120, 10, state.playerHpBar.current, state.playerHpBar.max, COLORS.hpGreen);
-        if (state.enemyHpBar) drawHpBar(ex - 60, ey + 96, 120, 10, state.enemyHpBar.current, state.enemyHpBar.max, COLORS.hpRed);
+        if (state.enemyHpBar) drawHpBar(ex - 60, ey + 112, 120, 10, state.enemyHpBar.current, state.enemyHpBar.max, COLORS.hpRed);
         if (state.enemyIntent) {
             let danger = state.enemyIntent.indexOf('Aliento') >= 0 || state.enemyIntent.indexOf('BREATH') >= 0 || state.enemyIntent.indexOf('Breath') >= 0;
             offCtx.fillStyle = rgb(8, 10, 22, 0.55);
-            offCtx.fillRect(ex - 100, ey + 110, 200, 16);
+            offCtx.fillRect(ex - 100, ey + 126, 200, 16);
             offCtx.font = (danger ? 'bold ' : '') + '10px monospace';
             offCtx.textAlign = 'center';
-            textShadow(L('Intención: ', 'Intent: ') + state.enemyIntent, ex, ey + 122, danger ? rgb(255, 120, 66) : rgb(180, 202, 236));
+            textShadow(L('Intención: ', 'Intent: ') + state.enemyIntent, ex, ey + 138, danger ? rgb(255, 120, 66) : rgb(180, 202, 236));
         }
         offCtx.fillStyle = rgb(8, 10, 22, 0.6);
         offCtx.fillRect(W / 2 - 46, 8, 92, 19);
@@ -3700,39 +2847,7 @@
         let tmp = getSpriteCanvas(sprite);
         if (!tmp) return;
         offCtx.imageSmoothingEnabled = false;
-        offCtx.drawImage(tmp, x, y, w, h);
-    }
-
-    // Silueta coloreada en caché para destellos de impacto
-    const _flashCache = new Map();
-    function drawSpriteFlash(sprite, x, y, w, h, r, g, b, alpha) {
-        if (!sprite || !sprite.pixels || alpha <= 0) return;
-        let baseKey = _getSpriteKey(sprite);
-        if (!baseKey) return;
-        let key = baseKey + '#' + r + ',' + g + ',' + b;
-        let tmp = _flashCache.get(key);
-        let sw = sprite.width, sh = sprite.height;
-        if (!tmp) {
-            tmp = document.createElement('canvas');
-            tmp.width = sw;
-            tmp.height = sh;
-            let tc = tmp.getContext('2d');
-            for (let py = 0; py < sh; py++) {
-                for (let px = 0; px < sw; px++) {
-                    let p = sprite.pixels[py * sw + px];
-                    if (!p || p.a === 0) continue;
-                    tc.fillStyle = rgb(r, g, b);
-                    tc.fillRect(px, py, 1, 1);
-                }
-            }
-            if (_flashCache.size >= 24) _flashCache.delete(_flashCache.keys().next().value);
-            _flashCache.set(key, tmp);
-        }
-        offCtx.save();
-        offCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
-        offCtx.imageSmoothingEnabled = false;
-        offCtx.drawImage(tmp, x, y, w, h);
-        offCtx.restore();
+        offCtx.drawImage(tmp, Math.round(x), Math.round(y), Math.round(w), Math.round(h));
     }
 
     // ═══════════════════════════════════════════════════════════════════════════════
