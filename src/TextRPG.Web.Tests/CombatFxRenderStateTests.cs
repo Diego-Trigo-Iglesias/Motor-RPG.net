@@ -106,7 +106,7 @@ public sealed class CombatFxRenderStateTests
 
         Assert.True(anim.GetProperty("bossUnleashing").GetBoolean());
         Assert.Equal(40, anim.GetProperty("damageToEnemy").GetInt32());
-        Assert.Equal(0, root.GetProperty("enemyHpBar").GetProperty("current").GetInt32());
+        Assert.Equal(0, root.GetProperty("enemyHpBar").GetProperty("Current").GetInt32());
         Assert.Equal(2, root.GetProperty("combatRound").GetInt32());
     }
 }
