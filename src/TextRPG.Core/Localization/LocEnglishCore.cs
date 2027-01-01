@@ -137,5 +137,10 @@ internal static class LocEnglishCore
         // Tienda
         ["[{0}] {1} ({2} oro) {3}"] = "[{0}] {1} ({2} gold) {3}",
         ["[B] Salir"] = "[B] Exit",
+
+        // Efectos de combate (1.6.0)
+        ["¡ESQUIVADO!"] = "DODGED!",
+        ["¡CRÍTICO!"] = "CRITICAL!",
+        ["BLOQUEADO"] = "BLOCKED",
     };
 }
