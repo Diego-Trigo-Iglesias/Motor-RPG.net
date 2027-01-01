@@ -66,7 +66,7 @@ internal static class LocEnglishCore
         ["Escudado Maldito"] = "Cursed Shieldbearer",
         ["Araña Venenosa"] = "Venomous Spider",
         ["Berserker del Abismo"] = "Abyssal Berserker",
-        ["★ Dragón Ancestral ★"] = "★ Ancient Dragon ★",
+        ["Dragón Ancestral"] = "Ancient Dragon",
         ["¡Aliento de dragón! Ataque masivo (×3)"] = "Dragon breath! Massive attack (×3)",
         ["Cargando aliento (daño reducido a la mitad)"] = "Charging breath (damage halved)",
         ["Ataca enfurecido (×1,5 de daño)"] = "Attacks enraged (×1.5 damage)",

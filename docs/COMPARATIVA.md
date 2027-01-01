@@ -1,6 +1,6 @@
 # Comparativa con otros RPG y análisis de mejoras
 
-Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.3.0 (internacionalización es/en, punto 10) y la versión 1.4.0, una mejora visual profunda de sprites, animaciones, fondos y UI guiada por proyectos de pixel art y render 2D referenciados al final. Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
+Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.3.0 (internacionalización es/en, punto 10) la versión 1.4.0, una mejora visual profunda de sprites, animaciones, fondos y UI guiada por proyectos de pixel art y render 2D referenciados al final, y la versión 1.5.0, centrada en la interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada). Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
 
 ## 1. Dónde está TextRPG en el panorama
 
@@ -114,7 +114,19 @@ La 1.4.0 se centró en el detalle gráfico tras revisar proyectos y guías de pi
 7. **UI web** — capa CSS 1.4.0 con fondo radial, marco de lienzo con halo, paneles y botones con degradado/bisel/brillo, título con degradado; recursos versionados (`?v=140`).
 8. **Tests y verificación** — nuevo `PixelArtTests` (13 casos: tamaños, píxeles opacos, colores distintos, contorno, mapeo bilingüe, efectos, mezcla de color) hasta **123 tests de dominio + 7 bUnit**. El arte se validó con un previsualizador local que compone hojas PNG desde las coordenadas C#; al no haber SDK .NET local ni navegador controlable, la compilación y los tests se confirman en GitHub Actions y la revisión visual final (canvas y Raylib) queda para una pasada humana tras el despliegue.
 
-## 8. Hoja de ruta restante (no implementada)
+## 8. Mejoras implementadas en la iteración 1.5.0 (interfaz, iconos, móvil, clases y semilla)
+
+La 1.5.0 responde a la revisión de uso real en móvil: pantalla desaprovechada, pictogramas tipo emoji, tarjetas de clase planas y una semilla confusa para jugadores nuevos.
+
+1. **Iconos vectoriales sin emojis** — Nuevo componente `src/TextRPG.Web/Components/Icon.razor` con SVG `stroke` de 2 px y viewBox 24×24 (globo, trofeo, diana, espada, escudo, calavera, rayo, corona, luna, estrella, aviso, altavoz, llama, corazón, frasco, gota, bomba, mochila, mapa, tienda, guardar, descargar, check, círculo, dado, info, play, flecha, pin) usado en título, combate, menú principal, viaje, inventario, creación de personaje y juego. El canvas dibuja altavoz, luna y diana con trazados propios (`drawIconOn`, `drawIcon`) y el escritorio sustituye símbolos por etiquetas textuales: el jefe pasa a ser "Dragón Ancestral" (sin ★), `⚠` desaparece de acciones, avisos y render, y los estados se muestran como `[ENFURECIDO]`, `[JEFE ENFURECIDO]`, `[JEFE FINAL]`; los iconos de comportamiento devuelven claves (`shield`, `skull`, `bolt`, `crown`, `sword`).
+2. **Layout móvil a pantalla completa** — CSS 1.5.0: en `max-width: 900px` se oculta el pie, `html/body` y `.layout` pasan a `100dvh` sin scroll del documento, el lienzo queda fijo arriba y `.menu-overlay` hace scroll interno; en `max-width: 480px` se compactan tarjetas y texto; en horizontal (`max-height: 560px`) se reparte en dos columnas lienzo (56 %) + panel (44 %). El canvas retira su `style` inline.
+3. **Selección de clase animada** — `CharacterCreation.razor` muestra tres tarjetas (`.class-card`) con miniatura `<canvas class="class-preview" data-class-preview="0..2">` animada desde `canvasRenderer.js` (`initClassPreviews` + `renderClassPreviews`: respiración idle, embestida, tajo en arco y partículas), nombre, rol, descripción, chips de HP/ATK/DEF (calculados con `Player.Create`) y habilidad de clase. En el lienzo principal, la pantalla `CreateCharacter` dibuja `drawCharacterSelect`: sala con pilares, haces de luz por clase, pedestales y tajo épico periódico con `drawSlashFx`.
+4. **Semilla comprensible** — La semilla se oculta por defecto tras el interruptor «Jugar una aventura concreta (opcional)» con explicación breve, campo saneado (solo dígitos, máximo 9), botón «Aleatoria» (`Random.Shared.Next(1, 1_000_000)`), pista dinámica con la semilla elegida y nota específica del reto diario con la semilla de hoy sin campo de entrada.
+5. **Viaje y menús** — `TravelPanel` añade icono, descripción de cada localización y distintivo «Mazmorra»; `MainMenuScreen` separa `.action-key` del icono; `TitleScreen` añade introducción, pista del reto diario y récord con trofeo; `InventoryPanel` marca misiones con check/círculo.
+6. **Localización y tests** — `LocEnglishWeb.cs` reescrito sin emojis y con todas las claves nuevas; `LocEnglishDesktop.cs` y `LocEnglishCore.cs` actualizados. Nuevos tests bUnit (iconos SVG sin emojis, clases con miniaturas, selección de clase, semilla opcional solo con dígitos y reto diario) hasta **12 tests bUnit** junto a **123 tests de dominio**.
+7. **Verificación** — Sintaxis del canvas con `node --check`; compilación Razor/C#, tests y despliegue en GitHub Actions con recursos versionados (`?v=150`).
+
+## 9. Hoja de ruta restante (no implementada)
 
 | Prioridad | Mejora | Por qué | Esfuerzo |
 |-----------|--------|---------|----------|
@@ -123,7 +135,7 @@ La 1.4.0 se centró en el detalle gráfico tras revisar proyectos y guías de pi
 | 3 | **Más profundidad de construcción**: subclases, estados adicionales (quemadura, sangrado) y encuentros propios por localización | La construcción de personaje es el principal motor de rejugabilidad según Caves of Qud y Shattered PD | Medio |
 | 4 | **Música de fondo y remapeo de teclas** | Pulido de experiencia | Bajo |
 
-## 9. Fuentes consultadas
+## 10. Fuentes consultadas
 
 - Repositorios y métricas (API de GitHub, 31-12-2026): [00-Evan/shattered-pixel-dungeon](https://github.com/00-Evan/shattered-pixel-dungeon), [crawl/crawl](https://github.com/crawl/crawl), [BrogueCE/BrogueCE](https://github.com/BrogueCE/BrogueCE), [CleverRaven/Cataclysm-DDA](https://github.com/CleverRaven/Cataclysm-DDA), [FaronBracy/RogueSharp](https://github.com/FaronBracy/RogueSharp), [Thraka/SadConsole](https://github.com/Thraka/SadConsole), [raylib-cs/raylib-cs](https://github.com/raylib-cs/raylib-cs).
 - [Shattered Pixel Dungeon — ficha con características](https://pixeldungeon.fandom.com/wiki/Shattered_Pixel_Dungeon)

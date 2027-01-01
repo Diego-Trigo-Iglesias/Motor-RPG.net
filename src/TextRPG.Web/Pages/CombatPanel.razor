@@ -7,18 +7,18 @@
     <div class="menu-overlay">
         <div class="menu-box combat-box">
             <div class="menu-title">
-                ⚔ @Loc.T("Combate") ⚔
+                <Icon Name="sword" Size="18" /> @Loc.T("Combate")
                 @if (Enemy?.Behavior != null && Enemy.Behavior != EnemyBehavior.Normal)
                 {
                     <span class="behavior-badge @GetBehaviorBadgeClass(Enemy.Behavior)">
-                        @GetBehaviorIcon(Enemy.Behavior) @GetBehaviorName(Enemy.Behavior)
+                        <Icon Name="@GetBehaviorIcon(Enemy.Behavior)" Size="13" /> @GetBehaviorName(Enemy.Behavior)
                     </span>
                 }
             </div>
 
             @if (Player != null && Player.IsInDarkness)
             {
-                <div class="darkness-warning">@Loc.T("🌑 Antorcha apagada: tu daño se reduce un 25%.")</div>
+                <div class="darkness-warning"><Icon Name="moon" Size="15" /> @Loc.T("Antorcha apagada: tu daño se reduce un 25%.")</div>
             }
 
             @* Intención del enemigo: se muestra antes de elegir acción *@
@@ -32,47 +32,47 @@
             @* Acciones tácticas *@
             <div class="combat-actions">
                 <button class="menu-btn fight-btn" @onclick="async () => await OnAttack.InvokeAsync()">
-                    <span class="action-key">[1]</span> @Loc.T("Atacar")
+                    <span class="action-key">[1]</span> <Icon Name="sword" /> @Loc.T("Atacar")
                     <span class="action-desc">@Loc.T("Daño normal")</span>
                 </button>
                 <button class="menu-btn heavy-btn" @onclick="async () => await OnHeavyAttack.InvokeAsync()">
-                    <span class="action-key">[2]</span> @Loc.T("Ataque fuerte")
+                    <span class="action-key">[2]</span> <Icon Name="flame" /> @Loc.T("Ataque fuerte")
                     <span class="action-desc">@Loc.T("1.5× daño, no puedes esquivar")</span>
                 </button>
                 <button class="menu-btn defend-btn" @onclick="async () => await OnDefend.InvokeAsync()">
-                    <span class="action-key">[3]</span> @Loc.T("Defender")
+                    <span class="action-key">[3]</span> <Icon Name="shield" /> @Loc.T("Defender")
                     <span class="action-desc">@Loc.T("-50% daño recibido")</span>
                 </button>
                 @if (Player != null && Player.SkillUsesRemaining > 0)
                 {
                     <button class="menu-btn skill-btn" @onclick="async () => await OnSkill.InvokeAsync()">
-                        <span class="action-key">[4]</span> @Player.SkillName
+                        <span class="action-key">[4]</span> <Icon Name="star" /> @Player.SkillName
                         <span class="action-desc">@Player.SkillDescription (@Loc.F("{0} uso", Player.SkillUsesRemaining))</span>
                     </button>
                 }
                 @if (Player != null && Player.Inventory.Any(i => i.HealAmount > 0))
                 {
                     <button class="menu-btn potion-btn" @onclick="async () => await OnUsePotion.InvokeAsync()">
-                        <span class="action-key">[5]</span> @Loc.T("Usar poción")
+                        <span class="action-key">[5]</span> <Icon Name="flask" /> @Loc.T("Usar poción")
                         <span class="action-desc">(@Loc.F("{0} disp.", Player.Inventory.Count(i => i.HealAmount > 0)))</span>
                     </button>
                 }
                 @if (Player != null && Player.Inventory.Any(i => i.Id == "bomb"))
                 {
                     <button class="menu-btn bomb-btn" @onclick="UseBomb">
-                        <span class="action-key">[6]</span> @Loc.T("Lanzar bomba")
+                        <span class="action-key">[6]</span> <Icon Name="bomb" /> @Loc.T("Lanzar bomba")
                         <span class="action-desc">@Loc.F("30 daño directo ({0} disp.)", Player.Inventory.Count(i => i.Id == "bomb"))</span>
                     </button>
                 }
                 @if (Player != null && Player.PoisonTurnsRemaining > 0 && Player.Inventory.Any(i => i.Id == "antidote"))
                 {
                     <button class="menu-btn antidote-btn" @onclick="UseAntidote">
-                        <span class="action-key">[7]</span> @Loc.T("Antídoto")
+                        <span class="action-key">[7]</span> <Icon Name="drop" /> @Loc.T("Antídoto")
                         <span class="action-desc">@Loc.T("Cura el veneno")</span>
                     </button>
                 }
                 <button class="menu-btn flee-btn" @onclick="async () => await OnFlee.InvokeAsync()">
-                    <span class="action-key">[8]</span> @Loc.T("Huir")
+                    <span class="action-key">[8]</span> <Icon Name="arrowRight" /> @Loc.T("Huir")
                 </button>
             </div>
 
@@ -80,7 +80,7 @@
             @if (Player != null && Player.PoisonTurnsRemaining > 0)
             {
                 <div class="poison-warning">
-                    @Loc.F("☠ VENENO: -{0} HP/turno ({1} turnos restantes)", Player.PoisonDamagePerTurn, Player.PoisonTurnsRemaining)
+                    <Icon Name="skull" Size="15" /> @Loc.F("VENENO: -{0} HP/turno ({1} turnos restantes)", Player.PoisonDamagePerTurn, Player.PoisonTurnsRemaining)
                 </div>
             }
 
@@ -91,8 +91,8 @@
 else if (Mode == CombatMode.Victory)
 {
     <div class="menu-overlay">
-        <div class="menu-box">
-            <div class="menu-title victory-text">@Loc.T("Victoria!")</div>
+        <div class="menu-box victory-box">
+            <div class="menu-title victory-text"><Icon Name="trophy" Size="18" /> @Loc.T("Victoria!")</div>
             <button class="menu-btn" @onclick="async () => await OnContinue.InvokeAsync()">@Loc.T("[Enter] Continuar")</button>
         </div>
     </div>
@@ -101,7 +101,7 @@ else if (Mode == CombatMode.Defeat)
 {
     <div class="menu-overlay">
         <div class="menu-box">
-            <div class="menu-title defeat-text">@Loc.T("Derrota...")</div>
+            <div class="menu-title defeat-text"><Icon Name="skull" Size="18" /> @Loc.T("Derrota...")</div>
             @if (!string.IsNullOrEmpty(Summary))
             {
                 <div class="defeat-summary">@Summary</div>
@@ -133,11 +133,11 @@ else if (Mode == CombatMode.Defeat)
 
     private static string GetBehaviorIcon(EnemyBehavior b) => b switch
     {
-        EnemyBehavior.Shielded => "🛡",
-        EnemyBehavior.Venomous => "☠",
-        EnemyBehavior.Berserker => "⚡",
-        EnemyBehavior.Boss => "👑",
-        _ => ""
+        EnemyBehavior.Shielded => "shield",
+        EnemyBehavior.Venomous => "skull",
+        EnemyBehavior.Berserker => "bolt",
+        EnemyBehavior.Boss => "crown",
+        _ => "sword"
     };
 
     private static string GetBehaviorName(EnemyBehavior b) => b switch

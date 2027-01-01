@@ -6,23 +6,23 @@
     <div class="menu-box">
         @if (Location?.HasEnemies ?? false)
         {
-            <button class="menu-btn" @onclick="OnExplore">@Loc.T("[1] Explorar")</button>
+            <button class="menu-btn" @onclick="OnExplore"><span class="action-key">[1]</span> <Icon Name="sword" /> @Loc.T("Explorar")</button>
         }
-        <button class="menu-btn" @onclick="OnTravel">@Loc.T("[2] Viajar")</button>
+        <button class="menu-btn" @onclick="OnTravel"><span class="action-key">[2]</span> <Icon Name="map" /> @Loc.T("Viajar")</button>
         @if (Location?.HasShop ?? false)
         {
-            <button class="menu-btn" @onclick="OnShop">@Loc.T("[3] Tienda")</button>
+            <button class="menu-btn" @onclick="OnShop"><span class="action-key">[3]</span> <Icon Name="shop" /> @Loc.T("Tienda")</button>
         }
         @if (Location?.HasHealer ?? false)
         {
-            <button class="menu-btn" @onclick="OnHeal">@Loc.F("[4] Curandero ({0} oro)", GameConstants.HealCost)</button>
+            <button class="menu-btn" @onclick="OnHeal"><span class="action-key">[4]</span> <Icon Name="heart" /> @Loc.F("Curandero ({0} oro)", GameConstants.HealCost)</button>
         }
-        <button class="menu-btn" @onclick="OnInventory">@Loc.T("[5] Inventario")</button>
+        <button class="menu-btn" @onclick="OnInventory"><span class="action-key">[5]</span> <Icon Name="bag" /> @Loc.T("Inventario")</button>
         @if (Player != null && GameActions.HasUsablePotion(Player))
         {
-            <button class="menu-btn potion-btn" @onclick="async () => await OnUsePotion.InvokeAsync()">@Loc.F("[6] Usar poción ({0} en inventario)", GameActions.PotionCount(Player))</button>
+            <button class="menu-btn potion-btn" @onclick="async () => await OnUsePotion.InvokeAsync()"><span class="action-key">[6]</span> <Icon Name="flask" /> @Loc.F("Usar poción ({0} en inventario)", GameActions.PotionCount(Player))</button>
         }
-        <button class="menu-btn" @onclick="OnBackup">@Loc.T("[8] Copia de seguridad")</button>
+        <button class="menu-btn" @onclick="OnBackup"><span class="action-key">[8]</span> <Icon Name="download" /> @Loc.T("Copia de seguridad")</button>
         <div class="help-bar">@Loc.T("[1-8] Acciones · [M] Silencio · [ENTER] Seleccionar")</div>
     </div>
 </div>

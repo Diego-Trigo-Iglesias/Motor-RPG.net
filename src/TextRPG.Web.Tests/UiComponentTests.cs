@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using TextRPG.Core;
 using TextRPG.Core.Enums;
 using TextRPG.Core.Models;
@@ -176,5 +177,105 @@ public sealed class UiComponentTests : TestContext
         {
             Loc.SetLanguage(previous);
         }
+    }
+
+    [Fact]
+    public void TitleAndCombat_UseVectorIcons_WithoutEmoji()
+    {
+        var title = RenderComponent<TitleScreen>(p => p.Add(c => c.HasSavedGame, true));
+        Assert.Contains("<svg", title.Markup);
+        Assert.Contains("class=\"icon", title.Markup);
+        Assert.DoesNotContain("⚠", title.Markup);
+        Assert.DoesNotContain("★", title.Markup);
+
+        var player = Player.Create("Hero", CharacterClass.Warrior);
+        var enemy = new Enemy { Name = "Dragón Ancestral", MaxHp = 120, CurrentHp = 120, Attack = 18, Behavior = EnemyBehavior.Boss };
+        var combat = RenderComponent<CombatPanel>(p => p
+            .Add(c => c.Mode, CombatPanel.CombatMode.Fighting)
+            .Add(c => c.Player, player)
+            .Add(c => c.Enemy, enemy));
+
+        Assert.Contains("<svg", combat.Markup);
+        Assert.Contains("behavior-badge", combat.Markup);
+        Assert.Contains("JEFE FINAL", combat.Markup);
+        Assert.DoesNotContain("⚠", combat.Markup);
+        Assert.DoesNotContain("⭐", combat.Markup);
+        Assert.DoesNotContain("☠", combat.Markup);
+        Assert.DoesNotContain("⚔", combat.Markup);
+    }
+
+    [Fact]
+    public void CharacterCreation_ShowsThreeClassesWithAnimatedPreviewsAndSkills()
+    {
+        var cut = RenderComponent<CharacterCreation>(p => p.Add(c => c.HeroName, "Hero"));
+
+        Assert.Contains("Crea tu personaje", cut.Markup);
+        Assert.Contains("Guerrero", cut.Markup);
+        Assert.Contains("Mago", cut.Markup);
+        Assert.Contains("Pícaro", cut.Markup);
+        Assert.Contains("Tanque y resistencia", cut.Markup);
+        Assert.Contains("Embestida", cut.Markup);
+        Assert.Contains("Misil arcano", cut.Markup);
+        Assert.Contains("Puñalada trapera", cut.Markup);
+        Assert.Contains("Elige tu clase con [1], [2] o [3]", cut.Markup);
+
+        var previews = cut.FindAll("canvas.class-preview");
+        Assert.Equal(3, previews.Count);
+        Assert.Equal("0", previews[0].GetAttribute("data-class-preview"));
+        Assert.Equal("2", previews[2].GetAttribute("data-class-preview"));
+
+        Assert.Contains("<svg", cut.Markup);
+        Assert.DoesNotContain("🎯", cut.Markup);
+        Assert.DoesNotContain("⚔", cut.Markup);
+        // La semilla está oculta por defecto tras un interruptor opcional.
+        Assert.DoesNotContain("seed-input", cut.Markup);
+        Assert.Contains("Jugar una aventura concreta (opcional)", cut.Markup);
+    }
+
+    [Fact]
+    public void CharacterCreation_SelectingClass_InvokesCallback()
+    {
+        var selected = new List<CharacterClass>();
+        var cut = RenderComponent<CharacterCreation>(p => p.Add(c => c.OnSelectClass, cls => selected.Add(cls)));
+
+        cut.FindAll("button.class-card")[1].Click();
+        cut.FindAll("button.class-card")[2].Click();
+
+        Assert.Equal(new[] { CharacterClass.Mage, CharacterClass.Rogue }, selected);
+    }
+
+    [Fact]
+    public void CharacterCreation_SeedIsOptional_AndOnlyDigitsAreAccepted()
+    {
+        string? seed = null;
+        var cut = RenderComponent<CharacterCreation>(p => p
+            .Add(c => c.HeroName, "Hero")
+            .Add(c => c.SeedTextChanged, value => seed = value));
+
+        Assert.DoesNotContain("seed-input", cut.Markup);
+
+        cut.Find("input[type=checkbox]").Change(true);
+        var seedInput = cut.Find("input.seed-input");
+        seedInput.TriggerEvent("oninput", new ChangeEventArgs { Value = "12ab34" });
+        Assert.Equal("1234", seed);
+
+        seed = null;
+        cut.Find("button.seed-random-btn").Click();
+        Assert.NotNull(seed);
+        Assert.InRange(seed!.Length, 1, 6);
+        Assert.True(seed.All(char.IsDigit));
+    }
+
+    [Fact]
+    public void CharacterCreation_DailyChallenge_ShowsTodaysSeed_WithoutSeedInput()
+    {
+        var cut = RenderComponent<CharacterCreation>(p => p
+            .Add(c => c.IsDailyChallenge, true)
+            .Add(c => c.DailySeed, 20261231));
+
+        Assert.Contains("Reto diario", cut.Markup);
+        Assert.Contains("20261231", cut.Markup);
+        Assert.DoesNotContain("Jugar una aventura concreta", cut.Markup);
+        Assert.DoesNotContain("seed-input", cut.Markup);
     }
 }

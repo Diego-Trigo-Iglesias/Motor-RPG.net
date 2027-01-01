@@ -2,13 +2,25 @@
 
 <div class="menu-overlay">
     <div class="menu-box">
-        <div class="menu-title">@Loc.T("Viajar")</div>
+        <div class="menu-title"><Icon Name="map" Size="18" /> @Loc.T("Viajar")</div>
         @{
             int i = 1;
             foreach (var loc in World.Locations.Where(l => l.Id != CurrentLocationId))
             {
                 var locId = loc.Id;
-                <button class="menu-btn" @onclick="async () => await OnTravelTo.InvokeAsync(locId)">[@(i++)] @loc.Name</button>
+                bool isDungeon = loc.IsDungeon;
+                <button class="menu-btn travel-btn @(isDungeon ? "travel-danger" : "")" @onclick="async () => await OnTravelTo.InvokeAsync(locId)">
+                    <span class="travel-head">
+                        <span class="action-key">[@(i++)]</span>
+                        <Icon Name="@(isDungeon ? "warning" : "pin")" />
+                        <span class="travel-name">@loc.Name</span>
+                        @if (isDungeon)
+                        {
+                            <span class="travel-badge">@Loc.T("Mazmorra")</span>
+                        }
+                    </span>
+                    <span class="travel-desc">@loc.Description</span>
+                </button>
             }
         }
         <button class="menu-btn" @onclick="async () => await OnBack.InvokeAsync()">@Loc.T("[B] Volver")</button>
