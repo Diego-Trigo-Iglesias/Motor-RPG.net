@@ -1,10 +1,10 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.5.0
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.6.0
 
 Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
 
-La primera parte documenta la auditoría de la versión 1.0.0 y su corrección en la 1.1.0. La sección **Iteración 1.2.0** recoge la implementación de la hoja de ruta (puntos 1–9) y el único bug nuevo que encontraron los tests de interfaz. La sección **Iteración 1.3.0** recoge la internacionalización es/en (punto 10). La sección **Iteración 1.4.0** recoge la mejora visual (sprites 64×64/32×32, animaciones, atmósfera y UI). La sección **Iteración 1.5.0** recoge la mejora de interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada) y mantiene la limitación de verificación visual.
+La primera parte documenta la auditoría de la versión 1.0.0 y su corrección en la 1.1.0. La sección **Iteración 1.2.0** recoge la implementación de la hoja de ruta (puntos 1–9) y el único bug nuevo que encontraron los tests de interfaz. La sección **Iteración 1.3.0** recoge la internacionalización es/en (punto 10). La sección **Iteración 1.4.0** recoge la mejora visual (sprites 64×64/32×32, animaciones, atmósfera y UI). La sección **Iteración 1.5.0** recoge la mejora de interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada). La sección **Iteración 1.6.0** recoge las animaciones de combate épicas y distintas por clase y acción, y mantiene la limitación de verificación visual.
 
 ## Resumen
 
@@ -218,7 +218,22 @@ Implementada en la rama `feat/ui-v1.5.0`: el objetivo era aprovechar toda la pan
 
 La sintaxis del canvas se valida con `node --check` y la compilación Razor/C#, los tests y el despliegue se validan en GitHub Actions; el aspecto real en móvil y escritorio (iconos, layout a pantalla completa, animaciones de clase y semilla) no se ha podido inspeccionar en navegador ni Raylib en este entorno y queda pendiente de una pasada humana tras el despliegue.
 
-## Trabajo pendiente (actualizado tras 1.5.0)
+## Iteración 1.6.0 (combate épico por clase)
+
+Implementada en la rama `feat/combat-fx-v1.6.0`: el objetivo era que cada ataque dejara de verse plano e idéntico, con animaciones detalladas y distintas por clase y acción.
+
+- **Estado de animación:** `WebRenderer.GetRenderState` expone en `animations` la acción (`attack`/`heavy`/`defend`/`skill`), la clase, el nombre de la habilidad, crítico, esquivas, aturdimiento, escudo, furia, aliento del jefe, defensa, daños y comportamiento enemigo.
+- **Canvas (`canvasRenderer.js`):** nuevo motor `startCombatFx`/`updateCombatFx` con línea temporal, hit-stop, números flotantes y efectos por clase: Guerrero (carrera + tajo triple, salto sísmico con grieta y ondas, embestida con ariete y aturdimiento), Mago (círculos mágicos, orbe cargado, proyectil con estela, orbes en órbita, haz arcano y nova), Pícaro (humo, después de imágenes, tajos en X, puñalada desde atrás), Defensa (burbuja con ondas) y fase enemiga (zarpazos, globo venenoso, cono de fuego del jefe, aura de furia, escudo rompible, esquivas, estrellas de aturdimiento y disolución al morir). `drawCharacterSelect` y `renderClassPreviews` usan el ataque propio de cada clase.
+- **Escritorio (Raylib):** `Effects.cs` incorpora la misma línea temporal con posturas, flash de impacto y dibujo de efectos con primitivas; `GameRenderer.DrawCombat` integra posiciones animadas, rotación/escala de sprites, estelas y sombras dinámicas. Claves es→en añadidas en `LocEnglishCore.cs` (`¡ESQUIVADO!`, `¡CRÍTICO!`, `BLOQUEADO`).
+- **Tests:** nuevo `CombatFxRenderStateTests` con 4 casos sobre el estado de animación (habilidad, ataque fuerte/defensa, esquivas/escudo, aliento del jefe y enemigo derrotado) → **123 tests de dominio + 16 bUnit**.
+- **Verificación local:** `node --check` sobre el canvas y prueba de humo en Node con canvas simulado (132 combinaciones de clase/acción/estado, 17 340 fotogramas) sin errores de ejecución.
+- **Documentación:** `README.md` (sección "Combate épico por clase (1.6.0)"), `docs/COMPARATIVA.md` (§9) y este documento.
+
+### Limitación de verificación
+
+La sintaxis del canvas se valida con `node --check` y la prueba de humo en Node comprueba que ninguna combinación lanza excepciones, pero no evalúa el resultado visual; la compilación C#, los tests y el despliegue se validan en GitHub Actions. El aspecto real de las animaciones en navegador y Raylib queda pendiente de una pasada humana tras el despliegue.
+
+## Trabajo pendiente (actualizado tras 1.6.0)
 
 | Idea | Estado | Motivo / dónde encaja |
 |------|--------|-----------------------|
@@ -233,6 +248,7 @@ La sintaxis del canvas se valida con `node --check` y la compilación Razor/C#, 
 | Internacionalización es/en (punto 10 de la hoja de ruta) | **Hecho en 1.3.0** | `Loc` + diccionarios por área; cambio con `L` en web y escritorio; detalle en [COMPARATIVA.md](COMPARATIVA.md) §6 |
 | Mejora visual (sprites, animación, atmósfera, UI) | **Hecho en 1.4.0** | Sprites 64×64/32×32, partículas y atmósfera en canvas, sombras/glows en escritorio; detalle en [COMPARATIVA.md](COMPARATIVA.md) §7 |
 | Interfaz sin emojis, móvil a pantalla completa, clases animadas y semilla explicada | **Hecho en 1.5.0** | Componente `Icon` SVG + iconos en canvas, CSS `100dvh`, escena y miniaturas de clase animadas, semilla opcional explicada; detalle en [COMPARATIVA.md](COMPARATIVA.md) §8 |
+| Animaciones de combate épicas y distintas por clase y acción | **Hecho en 1.6.0** | Motor de coreografía en canvas y escritorio (Guerrero, Mago, Pícaro, Defensa, enemigo/jefe), hit-stop, números flotantes y ataque propio en la selección de clase; detalle en [COMPARATIVA.md](COMPARATIVA.md) §9 |
 | Pruebas visuales automatizadas (capturas del canvas) | **Pendiente** | `PixelArtTests` cubre el arte procedural; falta comparar capturas reales del render (no hay navegador controlable en este entorno) |
 
-*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **123 tests de dominio** (`TextRPG.Tests`, 13 de localización y 13 de pixel art) y los **12 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente sprites, animaciones, atmósfera, idioma, audio, copia de seguridad y salas de mazmorra).*
+*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **123 tests de dominio** (`TextRPG.Tests`, 13 de localización y 13 de pixel art) y los **16 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente sprites, animaciones, atmósfera, idioma, audio, copia de seguridad y salas de mazmorra).*

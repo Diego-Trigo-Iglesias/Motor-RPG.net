@@ -1,6 +1,6 @@
 # Comparativa con otros RPG y análisis de mejoras
 
-Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.3.0 (internacionalización es/en, punto 10) la versión 1.4.0, una mejora visual profunda de sprites, animaciones, fondos y UI guiada por proyectos de pixel art y render 2D referenciados al final, y la versión 1.5.0, centrada en la interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada). Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
+Fecha: 31 de diciembre de 2026. Esta comparativa se hizo junto a la auditoría ([AUDITORIA.md](AUDITORIA.md)) para decidir qué mejoras merecía la pena incorporar a TextRPG (Motor-RPG.net) y cuáles dejar como hoja de ruta. Se ha actualizado tras implementar la versión 1.3.0 (internacionalización es/en, punto 10) la versión 1.4.0, una mejora visual profunda de sprites, animaciones, fondos y UI guiada por proyectos de pixel art y render 2D referenciados al final, la versión 1.5.0, centrada en la interfaz (iconos vectoriales sin emojis, layout móvil a pantalla completa, selección de clase animada y semilla explicada), y la versión 1.6.0, centrada en animaciones de combate épicas y distintas por clase y acción. Los datos de repositorios son los que devuelve la API de GitHub en esa fecha; los de juegos comerciales proceden de los análisis y wikis enlazados al final.
 
 ## 1. Dónde está TextRPG en el panorama
 
@@ -126,7 +126,20 @@ La 1.5.0 responde a la revisión de uso real en móvil: pantalla desaprovechada,
 6. **Localización y tests** — `LocEnglishWeb.cs` reescrito sin emojis y con todas las claves nuevas; `LocEnglishDesktop.cs` y `LocEnglishCore.cs` actualizados. Nuevos tests bUnit (iconos SVG sin emojis, clases con miniaturas, selección de clase, semilla opcional solo con dígitos y reto diario) hasta **12 tests bUnit** junto a **123 tests de dominio**.
 7. **Verificación** — Sintaxis del canvas con `node --check`; compilación Razor/C#, tests y despliegue en GitHub Actions con recursos versionados (`?v=150`).
 
-## 9. Hoja de ruta restante (no implementada)
+## 9. Mejoras implementadas en la iteración 1.6.0 (combate épico por clase)
+
+La 1.6.0 responde a la queja de que todos los ataques se veían iguales y planos: cada clase y cada acción tiene ahora su propia coreografía con varios tiempos (preparación, golpe, impacto, recuperación) y una línea temporal compartida con el turno enemigo.
+
+1. **Motor de coreografía y estado de animación** — `WebRenderer.GetRenderState` amplía `animations` con `action` (attack/heavy/defend/skill), `playerClass`, `skillName`, `isCritical`, `enemyDodged`, `playerDodged`, `enemyStunned`, `ignoredShield`, `shieldActive`, `enemyEnraged`, `bossUnleashing`, `defending`, `damageToEnemy`, `damageToPlayer` y `enemyBehavior`. En el canvas, `startCombatFx`/`updateCombatFx` dirigen la ronda: hit-stop congelando la línea temporal en el impacto, sacudida, destello con tinte, partículas y números flotantes de daño, crítico, curación, bloqueo y esquiva.
+2. **Guerrero** — Ataque: retroceso, carrera hasta el enemigo con estelas fantasma, tajo de tres capas (halo, cuerpo degradado y núcleo blanco), segundo tajo y explosión de impacto. Ataque Fuerte: salto en arco, tajo descendente, aterrizaje con grieta ramificada, doble onda de choque y nubes de polvo. Embestida: arranque instantáneo, ariete de energía, onda de choque, impacto crítico y estrellas de aturdimiento sobre el enemigo.
+3. **Mago** — Círculo mágico giratorio bajo el héroe y bajo el enemigo en la habilidad; orbe de carga que crece en la mano; proyectil con estela de orbes fantasma y trayectoria curva; Ataque Fuerte con orbes en órbita y nova; habilidad con tres orbes que convergen, haz arcano de doble capa con rayos secundarios, ráfagas de partículas y nova final.
+4. **Pícaro** — Desvanecimiento con humo y dash con estela verde; ataque con doble tajo en X; Ataque Fuerte apareciendo detrás del enemigo para cruzarlo con triple tajo; habilidad con desaparición, puñalada desde la espalda, humo y reaparición en su sitio.
+5. **Defensa y fase enemiga** — Burbuja de escudo azul con hexágonos y ondas al bloquear; el enemigo embiste (zarpazos), el venenoso lanza un globo con estela, el jefe desata un cono de fuego por capas con ascuas, el enfurecido ataca con zarpazo amplio; se dibujan aura de furia, escudo rompible, salto de esquiva del enemigo, esquiva del jugador, estrellas de aturdimiento y disolución con polvo y ceniza al morir.
+6. **Selección de clase y miniaturas** — `drawCharacterSelect` y `renderClassPreviews` usan el ataque propio de cada clase (tajo del guerrero, círculo + orbe del mago, estela + X del pícaro) en lugar de un arco idéntico para los tres.
+7. **Escritorio (Raylib)** — `Drawing/Effects.cs` añade la misma línea temporal con posturas (`GetPlayerPose`/`GetEnemyPose`), `DrawCombatGround`, `DrawCombatFront` y `EnemyFlash`; `GameRenderer.DrawCombat` dibuja estelas fantasma, sprites rotados/escalados, destellos de impacto, sombras dinámicas y efectos por clase con primitivas de Raylib. Se añaden las claves es→en `¡ESQUIVADO!`, `¡CRÍTICO!` y `BLOQUEADO` en `LocEnglishCore.cs`.
+8. **Tests y verificación** — Nuevo `CombatFxRenderStateTests` (4 casos: habilidad de clase con crítico/aturdimiento/escudo perforado/furia, ataque fuerte vs defensa, esquivas y escudo activo, aliento del jefe y enemigo derrotado) hasta **123 tests de dominio + 16 bUnit**. La sintaxis del canvas se valida con `node --check` y se ejecutó una prueba de humo en Node con canvas simulado (132 escenarios y 17 340 fotogramas) sin errores; compilación y despliegue en GitHub Actions con recursos versionados (`?v=160`).
+
+## 10. Hoja de ruta restante (no implementada)
 
 | Prioridad | Mejora | Por qué | Esfuerzo |
 |-----------|--------|---------|----------|
@@ -135,7 +148,7 @@ La 1.5.0 responde a la revisión de uso real en móvil: pantalla desaprovechada,
 | 3 | **Más profundidad de construcción**: subclases, estados adicionales (quemadura, sangrado) y encuentros propios por localización | La construcción de personaje es el principal motor de rejugabilidad según Caves of Qud y Shattered PD | Medio |
 | 4 | **Música de fondo y remapeo de teclas** | Pulido de experiencia | Bajo |
 
-## 10. Fuentes consultadas
+## 11. Fuentes consultadas
 
 - Repositorios y métricas (API de GitHub, 31-12-2026): [00-Evan/shattered-pixel-dungeon](https://github.com/00-Evan/shattered-pixel-dungeon), [crawl/crawl](https://github.com/crawl/crawl), [BrogueCE/BrogueCE](https://github.com/BrogueCE/BrogueCE), [CleverRaven/Cataclysm-DDA](https://github.com/CleverRaven/Cataclysm-DDA), [FaronBracy/RogueSharp](https://github.com/FaronBracy/RogueSharp), [Thraka/SadConsole](https://github.com/Thraka/SadConsole), [raylib-cs/raylib-cs](https://github.com/raylib-cs/raylib-cs).
 - [Shattered Pixel Dungeon — ficha con características](https://pixeldungeon.fandom.com/wiki/Shattered_Pixel_Dungeon)
