@@ -163,7 +163,21 @@ La 1.8.0 continúa la línea de movimiento real del pixel art fuera del combate 
 
 3. **Capturas y verificación** — Nueva captura `docs/capturas/titulo.webp` revisada en el banco de pruebas local; `node --check` y prueba de humo (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# y recursos versionados (`?v=180`).
 
-## 12. Hoja de ruta restante (no implementada)
+## 12. Mejoras implementadas en la iteración 1.9.0 (píxel nítido, movimiento articulado y fondos detallados)
+
+La 1.9.0 ataca la queja principal sobre la demo: píxeles que bailaban, personajes que flotaban y fondos planos.
+
+1. **Escala entera de punta a punta** — Pose compuesta a resolución nativa, ampliación entera (héroes ×2, enemigos ×3) y lienzo ampliado por un entero que el navegador solo reduce.
+
+2. **Movimiento articulado** — Arma, escudo y dagas giran por separado; las piernas dan pasos reales; respiración y parpadeo en reposo; personajes y sombras apoyados en el suelo.
+
+3. **Fondos en píxel art** — Seis escenas a 400×225 con suelo en perspectiva y capas animadas (humo, fuego, luciérnagas, hojas, gotas, niebla, pájaros, reflejos), pintadas una sola vez y guardadas en caché.
+
+4. **Viaje andando y tiempos reales** — El héroe camina entre localizaciones; temblor, partículas y viaje ya no dependen de la frecuencia de la pantalla.
+
+5. **Capturas y verificación** — `titulo.webp` renovada y nueva `combate-mazmorra.webp`; `node --check` y recorrido con la compilación real de Blazor sin errores de consola; sin cambios en C# y recursos versionados (`?v=190`).
+
+## 13. Hoja de ruta restante (no implementada)
 
 | Prioridad | Mejora | Por qué | Esfuerzo |
 |-----------|--------|---------|----------|
