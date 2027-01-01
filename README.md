@@ -2,7 +2,7 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.8.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.9.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
@@ -265,10 +265,32 @@ La versión 1.8.0 saca el movimiento del combate y lo lleva al resto del juego, 
 
 ---
 
+## Píxel nítido, movimiento articulado y fondos detallados (1.9.0)
+
+La versión 1.9.0 rehace cómo se dibuja y se mueve todo lo que aparece en el lienzo:
+
+- **Píxeles que no bailan** — Cada sprite se compone a su resolución nativa y se amplía por un factor entero (héroes ×2, enemigos ×3), con la posición ajustada a la rejilla del propio sprite. El lienzo se amplía también por un factor entero según la pantalla y el navegador solo lo reduce, así que ya no hay columnas de píxeles de anchos distintos ni parpadeo al moverse.
+
+- **Movimiento articulado** — Los héroes dejan de flotar y de deformarse como gelatina: pisan el suelo con su sombra, respiran, parpadean y dan pasos reales al correr (las piernas siguen la distancia recorrida). La espada y el escudo del guerrero, el bastón del mago y las dos dagas del pícaro giran por separado al atacar y al defender. Los enemigos bípedos (goblin, esqueleto y orco) también dan pasos al embestir.
+
+- **Fondos en píxel art con mucho detalle** — Las seis localizaciones se pintan de nuevo a 400×225 con el mismo grano que los personajes y un suelo en perspectiva: aldea al atardecer (casas de entramado con ventanas encendidas, iglesia, molino, pozo y faroles), bosque con rayos de luz, cueva de cristales con charcas, ruinas a contraluz, delta de noche con luna y palafito, y mazmorra con antorchas, estandartes y alfombra. Cada una tiene su capa animada: humo, llamas, luciérnagas, hojas, gotas, niebla, pájaros o reflejos.
+
+- **Viaje andando** — Al viajar, el héroe sale caminando del lugar de origen y entra en el de destino tras un fundido.
+
+- **Igual a cualquier velocidad de pantalla** — El temblor de cámara, las partículas y el viaje avanzan por tiempo y no por fotograma, así que se ven igual a 60 que a 144 Hz.
+
+![Pantalla de título con la aldea al atardecer y los tres héroes](docs/capturas/titulo.webp)
+
+![Pícaro asestando un golpe crítico en la mazmorra, con antorchas, estandartes y alfombra](docs/capturas/combate-mazmorra.webp)
+
+- **Verificación** — `node --check` a los dos archivos JS y recorrido con la compilación real de Blazor en un servidor local: título, selección de clase, escena principal, viaje y combates con las tres clases en cueva, ruinas, delta y mazmorra, sin errores de consola; sin cambios en C# y recursos versionados (`?v=190`). Las cuatro capturas de combate de la sección anterior son de la 1.7.0 y conservan los fondos antiguos.
+
+---
+
 ## Documentación
 
 - [Auditoría](docs/AUDITORIA.md): bugs críticos y altos encontrados, correcciones, optimizaciones y trabajo pendiente.
-- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.8.0).
+- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.9.0).
 
 ---
 

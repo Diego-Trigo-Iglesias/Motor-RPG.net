@@ -1,6 +1,6 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.8.0
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.9.0
 
 Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
 
@@ -261,7 +261,21 @@ Implementada en la rama `feat/title-enemy-motion-v1.8.0`: el movimiento real del
 
 - **Verificación:** `node --check` y prueba de humo en Node (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# (123 tests de dominio y 16 bUnit siguen vigentes) y recursos versionados (`?v=180`). El escritorio conserva la coreografía 1.6.0.
 
-## Trabajo pendiente (actualizado tras 1.8.0)
+## Iteración 1.9.0 (píxel nítido, movimiento articulado y fondos detallados)
+
+Implementada en la rama `feat/pixel-art-fondos-v1.9.0`, solo en la web (`canvasRenderer.js`, nuevo `backgrounds.js` y CSS).
+
+- **Causa del mal aspecto:** los sprites se ampliaban por factores no enteros (64→120 y 32→88), se giraban y estiraban ya ampliados, se colocaban en posiciones con decimales y el CSS volvía a estirar el lienzo con `image-rendering: pixelated`. El resultado eran píxeles de tamaños mezclados que parpadeaban al moverse. Además los personajes flotaban sobre el fondo (la sombra del enemigo quedaba 44 px por debajo de sus pies).
+
+- **Motor de sprites:** `drawSpriteFlexOn` compone la pose en la rejilla nativa del sprite (filas, piernas y piezas con desplazamientos enteros), cuantiza giro y estirón con `snapPose` y amplía por un factor entero con el pivote en la rejilla. `RIGS` separa espada y escudo del guerrero, bastón del mago y dagas del pícaro, que giran sobre su propio pivote; las piernas dan pasos según la distancia recorrida. `fitCanvas` amplía el lienzo por un entero (1–4) según el tamaño en pantalla.
+
+- **Fondos:** `backgrounds.js` pinta una vez cada localización a 400×225 (ruido determinista, tramado ordenado y suelo en perspectiva) y añade por fotograma solo las capas animadas. Sustituye unas 900 líneas de fondos vectoriales. Medido en local: unos 40 ms para pintar una escena y menos de 1 ms por fotograma.
+
+- **Correcciones de paso:** `enemyKind` ya reconoce «Giant Rat» y «Orc» aunque no estén al principio del nombre; la animación de viaje, el temblor y las partículas avanzan por tiempo; el héroe ya no sale aplastado en el viaje; se retira código muerto (`LOC_PALETTES`, `lerpColor`, `drawSpriteFlash`).
+
+- **Verificación:** `node --check` y recorrido manual con la compilación real de Blazor en un servidor local (tres clases, cinco localizaciones con combate, mazmorra, viaje, título y selección) sin errores de consola; dos autocomprobaciones con `console.assert` (cuantización de pose y fondo sin huecos). Sin cambios en C#. No se ha ejecutado la prueba de humo en Node de versiones anteriores ni se ha probado en un móvil real.
+
+## Trabajo pendiente (actualizado tras 1.9.0)
 
 | Idea | Estado | Motivo / dónde encaja |
 |------|--------|-----------------------|
@@ -279,6 +293,7 @@ Implementada en la rama `feat/title-enemy-motion-v1.8.0`: el movimiento real del
 | Animaciones de combate épicas y distintas por clase y acción | **Hecho en 1.6.0** | Motor de coreografía en canvas y escritorio (Guerrero, Mago, Pícaro, Defensa, enemigo/jefe), hit-stop, números flotantes y ataque propio en la selección de clase; detalle en [COMPARATIVA.md](COMPARATIVA.md) §9 |
 | Movimiento real del pixel art (poses, cámara de impacto y capturas) | **Hecho en 1.7.0** | Sprite deformado por bandas con poses por clase/acción, zoom de impacto sin suavizado, idle en escena principal y selección de clase, 4 capturas revisadas en banco local; detalle en [COMPARATIVA.md](COMPARATIVA.md) §10 |
 | Vida en todo el juego: título animado y personalidad por enemigo | **Hecho en 1.8.0** | Título con poses flexibles y ataque de exhibición por clase; sello de movimiento propio para Rata, Goblin, Esqueleto, Orco y Dragón; captura del título en README y portfolio; detalle en [COMPARATIVA.md](COMPARATIVA.md) §11 |
+| Píxel nítido, movimiento articulado y fondos detallados | **Hecho en 1.9.0** | Escala entera, piezas articuladas, pasos reales, seis fondos en píxel art con capas animadas y viaje andando; detalle en [COMPARATIVA.md](COMPARATIVA.md) §12 |
 | Pruebas visuales automatizadas (capturas del canvas) | **Pendiente** | `PixelArtTests` cubre el arte procedural; falta comparar capturas reales del render (no hay navegador controlable en este entorno) |
 
 *Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **123 tests de dominio** (`TextRPG.Tests`, 13 de localización y 13 de pixel art) y los **16 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente sprites, animaciones, atmósfera, idioma, audio, copia de seguridad y salas de mazmorra). En la 1.7.0 el canvas de combate sí se revisó visualmente en un banco de pruebas local determinista con los sprites y estados reales; el resto de pantallas sigue pendiente de esa pasada humana.*
