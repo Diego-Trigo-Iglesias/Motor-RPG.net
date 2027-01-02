@@ -237,15 +237,15 @@ La versión 1.7.0 ataca la queja de que las animaciones seguían siendo planas: 
 
 - **Idle en todo el juego** — La escena principal, la selección de clase y las miniaturas usan las mismas poses flexibles, así que el sprite respira, se balancea y la capa ondea también fuera del combate.
 
-- **Capturas de la nueva versión** — Generadas desde el render real con los sprites del núcleo y el estado de combate que consume `canvasRenderer.js`:
+- **Capturas** — Rehechas con la 1.12.1 desde la demo publicada, con los fondos y los cuerpos por piezas actuales:
 
 | Guerrero: Ataque Fuerte | Mago: Misil arcano |
 |---|---|
 | ![Guerrero ejecutando un ataque fuerte con arco de tajo, impacto y ondas en el suelo](docs/capturas/combate-guerrero.webp) | ![Mago lanzando un haz arcano contra un esqueleto entre círculos mágicos](docs/capturas/combate-mago.webp) |
 
-| Pícaro: ataque con tajo gemelo | Jefe: cono de fuego contra el escudo |
+| Pícaro: Puñalada trapera | Jefe: cono de fuego contra el escudo |
 |---|---|
-| ![Pícaro lanzándose al ataque con estelas de velocidad y explosión de impacto](docs/capturas/combate-picaro.webp) | ![Dragón lanzando su cono de fuego contra el héroe protegido por una burbuja de escudo](docs/capturas/combate-dragon.webp) |
+| ![Pícaro apareciendo a la espalda de un orco con un tajo crítico y explosión de impacto](docs/capturas/combate-picaro.webp) | ![Dragón lanzando su cono de fuego contra el héroe protegido por una burbuja de escudo](docs/capturas/combate-dragon.webp) |
 
 - **Verificación** — `node --check` al canvas, prueba de humo en Node con canvas simulado (132 escenarios y 31 860 fotogramas sin errores) y capturas revisadas una a una en un banco de pruebas local determinista con el render real; recursos versionados (`?v=170`). El escritorio (Raylib) conserva la coreografía 1.6.0.
 
@@ -330,9 +330,9 @@ La versión 1.9.0 rehace cómo se dibuja y se mueve todo lo que aparece en el li
 
 ![Pantalla de título con la aldea al atardecer y los tres héroes](docs/capturas/titulo.webp)
 
-![Pícaro asestando un golpe crítico en la mazmorra, con antorchas, estandartes y alfombra](docs/capturas/combate-mazmorra.webp)
+![Pícaro asestando un tajo gemelo a un berserker en la mazmorra, con antorchas, estandartes y alfombra](docs/capturas/combate-mazmorra.webp)
 
-- **Verificación** — `node --check` a los dos archivos JS y recorrido con la compilación real de Blazor en un servidor local: título, selección de clase, escena principal, viaje y combates con las tres clases en cueva, ruinas, delta y mazmorra, sin errores de consola; sin cambios en C# y recursos versionados (`?v=190`). Las cuatro capturas de combate de la sección anterior son de la 1.7.0 y conservan los fondos antiguos.
+- **Verificación** — `node --check` a los dos archivos JS y recorrido con la compilación real de Blazor en un servidor local: título, selección de clase, escena principal, viaje y combates con las tres clases en cueva, ruinas, delta y mazmorra, sin errores de consola; sin cambios en C# y recursos versionados (`?v=190`). Las capturas de este README se rehicieron con la 1.12.1.
 
 ---
 
