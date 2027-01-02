@@ -434,7 +434,7 @@ public static class GameActions
         player.CurrentHp = player.MaxHp;
 
         return new DefeatOutcome(wasInDungeon, goldLost, player.MaxHp,
-            Loc.F("Has caído en combate... Despiertas en la aldea con las fuerzas recuperadas. Pierdes {0} de oro.", goldLost));
+            Loc.F("Has caído en combate... Piedragrís te recoge y cura tus heridas. Pierdes {0} de oro.", goldLost));
     }
 
     // ══════════════════════════════════════════════════

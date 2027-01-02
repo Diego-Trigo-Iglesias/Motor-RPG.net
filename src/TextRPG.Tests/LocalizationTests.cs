@@ -87,7 +87,9 @@ public sealed class LocalizationTests
             Assert.Equal("Iron Sword", ItemCatalog.IronSword.Name);
             Assert.Equal("+6ATK", ItemCatalog.IronSword.ToStatString());
             Assert.Equal("First Blood", QuestCatalog.FirstBlood.Name);
-            Assert.Equal("Win your first battle.", QuestCatalog.FirstBlood.Description);
+            Assert.Equal("Win your first battle for Valdumbra.", QuestCatalog.FirstBlood.Description);
+            Assert.Equal("LEGENDS OF VALDUMBRA", Loc.T("LEYENDAS DE VALDUMBRA"));
+            Assert.Equal("Forge your legend before night falls.", Loc.T("Forja tu leyenda antes de que caiga la noche."));
             Assert.Equal("Dungeon Crawler", QuestCatalog.DungeonCrawler.Name);
             Assert.Equal("Greystone Village", World.Get("village").Name);
             Assert.Equal("Deep Dungeon", World.Get("dungeon").Name);

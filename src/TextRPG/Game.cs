@@ -66,7 +66,7 @@ public sealed class Game : IDisposable
     public void Run()
     {
         SetConfigFlags(ConfigFlags.Msaa4xHint | ConfigFlags.VSyncHint);
-        InitWindow(SW, SH, "TextRPG - Terminal RPG");
+        InitWindow(SW, SH, "Leyendas de Valdumbra");
         SetExitKey(KeyboardKey.Null); // ESC es «Volver»: sin esto Raylib cierra la ventana por su cuenta
         SetTargetFPS(60);
         _ren.Init(SW, SH);

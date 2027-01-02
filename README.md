@@ -1,12 +1,12 @@
-# TextRPG — Terminal RPG
+# Leyendas de Valdumbra
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.11.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.12.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
-**TextRPG** es un juego de rol por turnos con sprites pixel art (personajes 64×64 y enemigos 32×32) con rampas de color y contorno, fondos multicapa con atmósfera animada (nubes, haces de luz, niebla, partículas y luces), animaciones de combate con poses, partículas, cámara de impacto y sombras, y versión web en Blazor WebAssembly.
+**Leyendas de Valdumbra** (antes TextRPG) es un juego de rol por turnos con sprites pixel art (personajes 64×64 y enemigos 32×32) con rampas de color y contorno, fondos multicapa con atmósfera animada (nubes, haces de luz, niebla, partículas y luces), animaciones de combate con poses, partículas, cámara de impacto y sombras, y versión web en Blazor WebAssembly.
 
 ---
 
@@ -265,6 +265,14 @@ La versión 1.8.0 saca el movimiento del combate y lo lleva al resto del juego, 
 - **Verificación** — `node --check` al canvas y prueba de humo en Node con canvas simulado (132 escenarios y 31 860 fotogramas sin errores); sin cambios en C# y recursos versionados (`?v=180`).
 
 ---
+
+## Leyendas de Valdumbra (1.12.0)
+
+La 1.12.0 cambia el nombre del juego y el tono de sus textos; las reglas, las cifras y los botones no cambian:
+
+- **Nombre nuevo.** El juego se llama «Leyendas de Valdumbra» («Legends of Valdumbra» en inglés), con el lema «Forja tu leyenda antes de que caiga la noche.». En la pantalla de título se lee «LEYENDAS DE» sobre «VALDUMBRA» para que quepa en un móvil de 320 px; cambian también la pestaña del navegador, la página de carga y la ventana de escritorio.
+- **Textos con más peso.** Valdumbra es el reino donde ocurre todo. Se reescriben, en español e inglés, la pantalla de título, la creación de personaje y las tres clases, las descripciones de las seis localizaciones (mazmorra incluida), el inicio de combate, la victoria, la derrota, las tres misiones y el final.
+- **Lo que no cambia.** El repositorio y sus direcciones, los proyectos `TextRPG.*` y las claves de guardado (`TextRPG_save` en el navegador y la carpeta `TextRPG` en escritorio): las partidas guardadas siguen cargando.
 
 ## El escritorio también por piezas (1.11.0)
 

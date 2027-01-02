@@ -1,6 +1,6 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.11.0
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.12.0
 
 Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
 
@@ -260,6 +260,17 @@ Implementada en la rama `feat/title-enemy-motion-v1.8.0`: el movimiento real del
 - **Captura y documentación:** nueva captura `docs/capturas/titulo.webp` (título con el mago invocando su orbe) usada en `README.md` (sección "Vida en todo el juego (1.8.0)") y en la galería del portfolio.
 
 - **Verificación:** `node --check` y prueba de humo en Node (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# (123 tests de dominio y 16 bUnit siguen vigentes) y recursos versionados (`?v=180`). El escritorio conserva la coreografía 1.6.0.
+
+## Iteración 1.12.0 — Leyendas de Valdumbra
+
+Cambio de nombre y de textos; ni reglas ni cifras ni etiquetas de botones.
+
+- **Nombre:** «TEXTRPG / RPG de Texto Premium» pasa a «LEYENDAS DE VALDUMBRA / Forja tu leyenda antes de que caiga la noche.» (`LEGENDS OF VALDUMBRA` en inglés) en `TitleScreen.razor`, el lienzo (`canvasRenderer.js`), `index.html`, `404.html`, `App.razor`, `MainLayout.razor`, `WebRenderer`, y en escritorio `GameRenderer.DrawTitle`, `Menus.ShowTitle` y el título de la ventana. El título va en dos líneas (`.game-title-top`) y la pestaña toma el nombre del idioma activo.
+- **Textos:** 32 frases reescritas en español con su entrada inglesa (`Loc.T` usa el español como clave): título, creación y clases, seis localizaciones, inicio de combate, victoria, derrota, tres misiones y final. Los nombres de lugares, misiones, enemigos y objetos no cambian.
+- **Compatibilidad:** se conservan las claves `TextRPG_*` de `localStorage`, la carpeta de guardado `TextRPG` del escritorio, los nombres de archivo de la copia de seguridad, los espacios de nombres y el objeto `window.TextRPG`.
+- **Tests:** `LocalizationTests` comprueba el nombre y el lema en inglés y la misión reescrita → 152 tests de dominio y 21 bUnit en verde.
+- **Verificación:** compilación publicada probada en el navegador en español e inglés: título a 320 px y en escritorio (sin desbordes), creación de personaje, panel de viaje con las seis descripciones, inicio de combate, victoria y misión completada, y una partida guardada antes del cambio que sigue cargando. Título y panel de ubicación del escritorio revisados en capturas del renderizador real, en los dos idiomas. No se han visto en pantalla la derrota ni el final (solo sus cadenas y traducciones).
+- **Pendiente:** el lienzo web recorta la descripción del lugar a unos 21 caracteres (ya pasaba con los textos anteriores).
 
 ## Iteración 1.11.0 — el escritorio también por piezas
 

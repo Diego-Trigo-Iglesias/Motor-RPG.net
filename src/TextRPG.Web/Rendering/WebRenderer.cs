@@ -87,8 +87,8 @@ public sealed class WebRenderer
     public void PrintTitle()
     {
         CurrentScreen = Screen.Title;
-        Title = "TextRPG";
-        Messages.Add(Loc.T("RPG de Texto Premium"));
+        Title = "Leyendas de Valdumbra";
+        Messages.Add(Loc.T("Forja tu leyenda antes de que caiga la noche."));
         Messages.Add(Loc.T("Creado con .NET 8 + Blazor WASM."));
     }
 
@@ -126,7 +126,7 @@ public sealed class WebRenderer
         EnemyIntent = enemy.IntentText;
         HasPoison = player.PoisonTurnsRemaining > 0;
 
-        Messages.Add(Loc.F("¡Encuentras a {0}!", enemy.Name));
+        Messages.Add(Loc.F("¡{0} te cierra el paso!", enemy.Name));
         if (enemy.Behavior != EnemyBehavior.Normal)
             Messages.Add(GetBehaviorDescription(enemy.Behavior) + ".");
     }
@@ -201,13 +201,13 @@ public sealed class WebRenderer
         EnemyIntent = "";
         HasPoison = false;
         EffectSprite = SpriteData.FromPixelSprite(EffectSprites.Victory);
-        Messages.Add(Loc.F("¡Venciste a {0}! +{1} EXP  +{2} Oro", enemy.Name, exp, gold));
+        Messages.Add(Loc.F("¡{0} cae ante ti! +{1} EXP  +{2} Oro", enemy.Name, exp, gold));
     }
 
     public void PrintDefeat()
     {
         CurrentScreen = Screen.Defeat;
-        Messages.Add(Loc.T("Has sido derrotado..."));
+        Messages.Add(Loc.T("Has caído... y la noche avanza sobre Valdumbra."));
     }
 
     public void PrintLevelUp(Player p)
@@ -228,7 +228,7 @@ public sealed class WebRenderer
         Messages.Add(Loc.F("Batallas: {0} | Victorias: {1}", state.TotalBattles, state.TotalVictories));
         Messages.Add(Loc.F("Semilla: {0}", state.Seed) + (state.IsDailyChallenge ? Loc.T(" (reto diario)") : ""));
         if (state.HasWon)
-            Messages.Add(Loc.T("¡HAS COMPLETADO EL JUEGO!"));
+            Messages.Add(Loc.T("¡VALDUMBRA ESTÁ A SALVO!"));
         if (state.IsInDungeon)
             Messages.Add(Loc.F("EN MAZMORRA — Piso {0} | Antorcha: {1}/{2} | Sala: {3}", state.DungeonFloor, state.DungeonTorch, GameConstants.MaxTorch, GameActions.GetRoomName(state.DungeonRoom)));
         Messages.Add(Loc.F("Misiones completadas: {0}/{1}", player.CompletedQuests.Count, QuestCatalog.All.Length));
@@ -271,7 +271,7 @@ public sealed class WebRenderer
     public void PlayClassSelectionAnimation(CharacterClass cls)
     {
         PlayerSprite = SpriteData.FromPixelSprite(PlayerSprites.ForClass(cls));
-        Messages.Add(Loc.T("¡Has elegido a tu héroe!"));
+        Messages.Add(Loc.T("Tu héroe está listo. Valdumbra aguarda."));
     }
 
     // UI State

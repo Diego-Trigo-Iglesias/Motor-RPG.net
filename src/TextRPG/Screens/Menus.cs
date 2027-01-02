@@ -18,8 +18,8 @@ public static class Menus
     public static void ShowTitle(GameRenderer r)
     {
         r.ClearMsgs();
-        r.AddMsg("TEXTRPG");
-        r.AddMsg(Loc.T("RPG de Texto Premium"));
+        r.AddMsg(Loc.T("LEYENDAS DE VALDUMBRA"));
+        r.AddMsg(Loc.T("Forja tu leyenda antes de que caiga la noche."));
         r.AddMsg("");
         r.AddMsg(Loc.T("[ENTER] Comenzar"));
     }
@@ -131,7 +131,7 @@ public static class Menus
 
         // Estado de mazmorra
         if (gs != null && gs.HasWon)
-            r.AddMsg(Loc.T("[VERDE] ¡HAS COMPLETADO EL JUEGO! [/]"));
+            r.AddMsg(Loc.T("[VERDE] ¡VALDUMBRA ESTÁ A SALVO! [/]"));
         else if (gs != null && gs.IsInDungeon)
             r.AddMsg(Loc.F("[ROJO] EN MAZMORRA — Piso {0} | Antorcha: {1}/{2} | Sala: {3} [/]", gs.DungeonFloor, gs.DungeonTorch, GameConstants.MaxTorch, GameActions.GetRoomName(gs.DungeonRoom)));
 
@@ -272,7 +272,7 @@ public static class Menus
         r.ClearMsgs();
         r.AddMsg("╔═══════════════════════════════════╗");
         r.AddMsg("║                                   ║");
-        r.AddMsg(Loc.T("║      ¡HAS GANADO EL JUEGO!        ║"));
+        r.AddMsg(Loc.T("║   ¡EL ALBA VUELVE A VALDUMBRA!    ║"));
         r.AddMsg("║                                   ║");
         r.AddMsg("╚═══════════════════════════════════╝");
         r.AddMsg("");
