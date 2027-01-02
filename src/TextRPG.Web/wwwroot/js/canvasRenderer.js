@@ -2114,9 +2114,10 @@
     function enemyKind() {
         const n = String((state && state.enemyName) || '').toLowerCase();
         if (/\brat/.test(n)) return 'rat';   // «Rata gigante» y «Giant Rat»
-        if (/goblin|trasgo/.test(n)) return 'goblin';
-        if (n.indexOf('skelet') >= 0 || n.indexOf('esquelet') >= 0) return 'skeleton';
-        if (/\borc/.test(n)) return 'orc';
+        // Los enemigos de mazmorra se mueven como la criatura cuyo sprite usan (EnemySprites.ForName).
+        if (/goblin|trasgo|escudado|shieldbearer/.test(n)) return 'goblin';
+        if (/skelet|esquelet|araña|spider/.test(n)) return 'skeleton';
+        if (/\borc|berserker/.test(n)) return 'orc';
         if (n.indexOf('drag') >= 0 || n.indexOf('dragón') >= 0 || n.indexOf('dragon') >= 0) return 'dragon';
         return 'beast';
     }

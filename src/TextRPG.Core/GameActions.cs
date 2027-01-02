@@ -37,6 +37,8 @@ public static class GameActions
     /// <summary>Intenta curar al jugador en el curandero.</summary>
     public static HealResult Heal(Player p)
     {
+        if (p.CurrentHp >= p.MaxHp)
+            return new HealResult(false, Loc.T("Ya tienes el HP al máximo."));
         if (p.Gold < GameConstants.HealCost)
             return new HealResult(false, Loc.F("Necesitas {0} oro.", GameConstants.HealCost));
 
@@ -65,6 +67,8 @@ public static class GameActions
         var potion = p.Inventory.FirstOrDefault(item => item.HealAmount > 0);
         if (potion == null)
             return (false, Loc.T("No tienes pociones en el inventario."), null);
+        if (p.CurrentHp >= p.MaxHp)
+            return (false, Loc.T("Ya tienes el HP al máximo."), null);
 
         p.Heal(potion.HealAmount);
         p.Inventory.Remove(potion);
@@ -109,6 +113,8 @@ public static class GameActions
 
         if (item.HealAmount > 0)
         {
+            if (p.CurrentHp >= p.MaxHp)
+                return new CombatItemResult(false, Loc.T("Ya tienes el HP al máximo."), 0);
             p.Heal(item.HealAmount);
             p.Inventory.Remove(item);
             return new CombatItemResult(true, Loc.F("Usas {0}: +{1} HP.", item.Name, item.HealAmount), 0);
@@ -176,6 +182,7 @@ public static class GameActions
         gs.DungeonFloor = 1;
         gs.DungeonTorch = GameConstants.MaxTorch;
         gs.DungeonRoom = DungeonRoomType.Normal;
+        gs.DungeonCombatPending = true;
         if (gs.DungeonBestFloor < 1) gs.DungeonBestFloor = 1;
         gs.Player.ClearStatusEffects();
     }
@@ -193,6 +200,7 @@ public static class GameActions
         }
 
         gs.DungeonFloor++;
+        gs.DungeonCombatPending = true;
         gs.DungeonRoom = DungeonRoomType.Normal;
         gs.DungeonTorch = Math.Max(0, gs.DungeonTorch - GameConstants.TorchPerFloor);
         if (gs.DungeonFloor > gs.DungeonBestFloor)
@@ -273,6 +281,15 @@ public static class GameActions
         gs.Player.ClearStatusEffects();
     }
 
+    /// <summary>Recrea el enemigo de un combate de mazmorra que quedó a medias al guardar.
+    /// Devuelve antes la antorcha que ese combate ya gastó, para que retomarlo no la cobre dos veces.</summary>
+    public static Enemy ResumeDungeonEnemy(GameState gs)
+    {
+        gs.DungeonTorch = Math.Min(GameConstants.MaxTorch, gs.DungeonTorch + GameConstants.TorchPerCombat);
+        gs.Player.SkillUsesRemaining = GameConstants.SkillUsesPerCombat;
+        return CreateDungeonEnemy(gs);
+    }
+
     /// <summary>Crea el enemigo correspondiente al piso y la sala actuales de la mazmorra.
     /// Descuenta antorcha por combate y activa la oscuridad si se agota; en sala de élite escala el enemigo.</summary>
     public static Enemy CreateDungeonEnemy(GameState gs)
@@ -335,6 +352,7 @@ public static class GameActions
     public static BattleReward ResolveVictory(GameState gs, Enemy enemy, Random? rng = null)
     {
         gs.TotalVictories++;
+        gs.DungeonCombatPending = false;
 
         int gold = enemy.GoldReward;
         int exp = enemy.ExpReward;

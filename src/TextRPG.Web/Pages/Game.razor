@@ -35,7 +35,9 @@
                            SeedTextChanged="OnSeedChanged"
                            IsDailyChallenge="_isDailyChallenge"
                            DailySeed="GameActions.GetDailySeed(DateTime.Now)"
-                           OnSelectClass="OnCharacterCreate" />
+                           OnSelectClass="OnCharacterCreate"
+                           HasSavedGame="_hasSavedGame"
+                           OnBack="BackToTitle" />
     }
 
     @* Main menu *@
@@ -226,6 +228,7 @@
     private string _saveJson = "";
     private string _backupMessage = "";
     private bool _sfxMuted = false;
+    private bool _saveFailureShown = false;
 
     private List<Item> GetPlayerInventory() => _player?.Inventory ?? [];
     private List<Item> GetEquippedItems() => _player?.GetEquippedItems() ?? [];
@@ -258,12 +261,37 @@
     private async Task AutoSave()
     {
         if (_state == null) return;
+        bool saved = false;
         try
         {
             var json = System.Text.Json.JsonSerializer.Serialize(_state);
-            await JS.InvokeVoidAsync("TextRPG.Renderer.saveGame", json);
+            saved = await JS.InvokeAsync<bool>("TextRPG.Renderer.saveGame", json);
         }
-        catch { /* Silently fail - save is non-critical */ }
+        catch { }
+        if (saved || _saveFailureShown) return;
+        // Se avisa una vez: con el almacenamiento bloqueado o lleno, una sesión entera se perdía en silencio.
+        _saveFailureShown = true;
+        Renderer.MarkupLine(Loc.T("No se pudo guardar la partida en este navegador. Usa «Copia de seguridad» para no perderla."));
+    }
+
+    /// <summary>Coloca una partida recién cargada dentro de la mazmorra: retoma el combate pendiente
+    /// o, si el piso ya estaba ganado, muestra la elección de la sala siguiente.</summary>
+    private void EnterLoadedDungeon()
+    {
+        if (_state == null) return;
+        Renderer.DungeonFloor = _state.DungeonFloor;
+        if (!_state.DungeonCombatPending)
+        {
+            Renderer.SetScreen(WebRenderer.Screen.DungeonFloor);
+            Renderer.MarkupLine(Loc.F("Estás en el piso {0} de la Mazmorra Profunda.", _state.DungeonFloor));
+            return;
+        }
+        // El enemigo no se guarda: sin retomar el combate, recargar la página regalaba el piso.
+        _currentEnemy = GameActions.ResumeDungeonEnemy(_state);
+        Renderer.MarkupLine(Loc.F("PISO {0} — {1}", _state.DungeonFloor, GameActions.GetDungeonFloorName(_state.DungeonFloor)));
+        Renderer.MarkupLine(Loc.T("Retomas el combate donde lo dejaste."));
+        PrintDungeonAtmosphere();
+        Renderer.PrintCombatHeader(_state.Player, _currentEnemy);
     }
 
     private async Task RecordScore(string label)
@@ -312,10 +340,7 @@
             }
             else if (_state.IsInDungeon)
             {
-                // Se guardó en la mazmorra: se retoma en el piso donde estaba el héroe.
-                Renderer.DungeonFloor = _state.DungeonFloor;
-                Renderer.SetScreen(WebRenderer.Screen.DungeonFloor);
-                Renderer.MarkupLine(Loc.F("Estás en el piso {0} de la Mazmorra Profunda.", _state.DungeonFloor));
+                EnterLoadedDungeon();
             }
             else if (_currentLocation.IsDungeon)
             {
@@ -450,9 +475,14 @@
         switch (key)
         {
             case "1":
+                await DoStartNewGame();
+                break;
             case "Enter":
             case " ":
-                await DoStartNewGame();
+                // Con partida guardada, la tecla por defecto continúa: antes abría «nueva partida»
+                // y al elegir clase se pisaba la guardada.
+                if (_hasSavedGame) await DoContinueGame();
+                else await DoStartNewGame();
                 break;
             case "2":
                 await DoContinueGame();
@@ -540,7 +570,15 @@
             case "1": await DoCreateCharacter(CharacterClass.Warrior); break;
             case "2": await DoCreateCharacter(CharacterClass.Mage); break;
             case "3": await DoCreateCharacter(CharacterClass.Rogue); break;
+            case "Escape" or "B" or "b": await BackToTitle(); break;
         }
+    }
+
+    private async Task BackToTitle()
+    {
+        Renderer.Clear();
+        Renderer.PrintTitle();
+        await PushRenderState();
     }
 
     private async Task HandleInventoryKey(string key)
@@ -1193,10 +1231,7 @@
             if (_state.HasWon)
                 Renderer.SetScreen(WebRenderer.Screen.Title);
             else if (_state.IsInDungeon)
-            {
-                Renderer.DungeonFloor = _state.DungeonFloor;
-                Renderer.SetScreen(WebRenderer.Screen.DungeonFloor);
-            }
+                EnterLoadedDungeon();
             else if (_currentLocation.IsDungeon)
                 Renderer.SetScreen(WebRenderer.Screen.DungeonEntrance);
             else

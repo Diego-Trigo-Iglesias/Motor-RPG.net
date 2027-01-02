@@ -34,6 +34,10 @@ public class GameState
     /// <summary>Sala elegida para el piso actual de la mazmorra.</summary>
     public DungeonRoomType DungeonRoom { get; set; } = DungeonRoomType.Normal;
 
+    /// <summary>True mientras el combate del piso actual no se ha ganado. El enemigo no se guarda:
+    /// al cargar con esto a true se retoma el combate en vez de dar el piso por superado.</summary>
+    public bool DungeonCombatPending { get; set; } = false;
+
     /// <summary>Piso más profundo alcanzado en la mazmorra.</summary>
     public int DungeonBestFloor { get; set; } = 0;
 
@@ -51,6 +55,7 @@ public class GameState
         DungeonFloor = 0;
         DungeonTorch = 0;
         DungeonRoom = DungeonRoomType.Normal;
+        DungeonCombatPending = false;
         if (Player != null) Player.IsInDarkness = false;
     }
 }
