@@ -318,15 +318,17 @@ public sealed class WebRenderer
         {
             screen,
             location = LocationId,
-            titleSprites = new[]
-            {
-                SpriteData.FromPixelSprite(PlayerSprites.Warrior),
-                SpriteData.FromPixelSprite(PlayerSprites.Mage),
-                SpriteData.FromPixelSprite(PlayerSprites.Rogue)
-            },
+            // Solo donde se dibujan: son 12.000 píxeles que antes viajaban a JS en cada acción del juego.
+            titleSprites = CurrentScreen is Screen.Title or Screen.CreateCharacter
+                ? new[]
+                {
+                    SpriteData.FromPixelSprite(PlayerSprites.Warrior),
+                    SpriteData.FromPixelSprite(PlayerSprites.Mage),
+                    SpriteData.FromPixelSprite(PlayerSprites.Rogue)
+                }
+                : null,
             playerSprite = PlayerSprite,
             enemySprite = screen == "Combat" || screen == "Victory" ? EnemySprite : null,
-            effectSprite = EffectSprite,
             locationSprite = LocationSprite,
             hpBar = player != null ? new { current = player.CurrentHp, max = player.MaxHp } : null,
             playerHpBar = PlayerHp,

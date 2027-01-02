@@ -69,8 +69,9 @@ public sealed class CombatEngine : ICombatEngine
             else
             {
                 // Embestida: golpe seguro sin crítico que aturde al enemigo un turno.
+                // Pasa por el escudo como cualquier golpe: el registro ya decía «daño reducido».
                 isCritical = false;
-                playerDamage = ApplyDarkness(rawPlayerDamage, player);
+                playerDamage = enemy.ApplyDefense(ApplyDarkness(rawPlayerDamage, player));
                 enemyStunned = true;
             }
         }
@@ -94,8 +95,10 @@ public sealed class CombatEngine : ICombatEngine
         int enemyDamage = enemyStunned ? 0 : (playerDodge ? 0 : rawEnemyDamage);
 
         //  4. Veneno del enemigo (Venomous) 
+        // Un enemigo que cae con este golpe no llega a morder (misma regla que en ApplyRound).
+        bool enemyFalls = enemy.CurrentHp - playerDamage <= 0;
         enemy.AppliedPoisonThisTurn = false;
-        if (enemy.Behavior == EnemyBehavior.Venomous && !playerDodge && !enemyStunned)
+        if (enemy.Behavior == EnemyBehavior.Venomous && !playerDodge && !enemyStunned && !enemyFalls)
         {
             player.PoisonTurnsRemaining = GameConstants.PoisonDuration;
             player.PoisonDamagePerTurn = GameConstants.PoisonDamagePerTurn;
@@ -158,6 +161,8 @@ public sealed class CombatEngine : ICombatEngine
     {
         enemy.CurrentHp -= round.PlayerDamage;
         if (enemy.CurrentHp < 0) enemy.CurrentHp = 0;
+        // Con el daño ya aplicado: así la furia y su aviso de intención valen desde la ronda siguiente.
+        enemy.CheckEnrage();
 
         // Un enemigo que cae con este golpe no llega a contraatacar.
         if (enemy.CurrentHp > 0)

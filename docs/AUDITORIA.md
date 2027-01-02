@@ -1,6 +1,6 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.9.0
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.9.1
 
 Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
 
@@ -260,6 +260,24 @@ Implementada en la rama `feat/title-enemy-motion-v1.8.0`: el movimiento real del
 - **Captura y documentación:** nueva captura `docs/capturas/titulo.webp` (título con el mago invocando su orbe) usada en `README.md` (sección "Vida en todo el juego (1.8.0)") y en la galería del portfolio.
 
 - **Verificación:** `node --check` y prueba de humo en Node (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# (123 tests de dominio y 16 bUnit siguen vigentes) y recursos versionados (`?v=180`). El escritorio conserva la coreografía 1.6.0.
+
+## Iteración 1.9.1 — arreglos de la auditoría de código
+
+Sin contenido nuevo. Cerrado en esta versión:
+
+| Hallazgo | Arreglo |
+|---|---|
+| Recargar en un combate de mazmorra saltaba el piso | `GameState.DungeonCombatPending`; al cargar se retoma el combate (`GameActions.ResumeDungeonEnemy`) |
+| «Iniciar Aventura» pisaba la única partida sin avisar | Enter continúa si hay partida; aviso y botón «Volver» en la creación de personaje |
+| Un guardado fallido no se notaba | `saveGame` devuelve su resultado y el registro avisa una vez |
+| Escritorio: ESC cerraba sin guardar | ESC solo sale desde el título; autoguardado al cerrar fuera de la mazmorra |
+| Furia una ronda tarde, Embestida contra escudo, veneno de un enemigo muerto | `CombatEngine`, con tests en `SaveAndCombatFixesTests` |
+| Poción y curandero cobraban con la vida llena; recargar rellenaba la antorcha | `GameActions` y `SaveMigrations` |
+| Enemigos de mazmorra con sprite de goblin en la web | `EnemySprites.ForName` y `enemyKind()` |
+| Los héroes del título viajaban a JS en cada acción | `titleSprites` solo en título y creación |
+| El despliegue no ejecutaba los tests de componentes | `gh-pages.yml` |
+
+Sigue pendiente de esa auditoría: el azar sembrado por completo (la semilla solo fija las salas), unificar el texto de ronda entre escritorio y web, y el código sin uso que lista el informe.
 
 ## Iteración 1.9.0 (píxel nítido, movimiento articulado y fondos detallados)
 

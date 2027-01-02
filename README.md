@@ -2,7 +2,7 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.9.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.9.1-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
@@ -265,6 +265,15 @@ La versión 1.8.0 saca el movimiento del combate y lo lleva al resto del juego, 
 
 ---
 
+## Partidas a salvo y reglas que cuadran (1.9.1)
+
+La 1.9.1 corrige lo que encontró la auditoría del código, sin contenido nuevo:
+
+- **Guardado.** Recargar la página en mitad de un combate de mazmorra retoma ese combate en vez de dar el piso por superado. En el título, Enter continúa la partida guardada; crear un personaje nuevo avisa de que la sustituye y tiene botón de volver. Si el navegador no deja guardar, el juego lo dice.
+- **Combate.** La furia del Berserker y del jefe empieza en la ronda siguiente al golpe que la provoca. La Embestida gasta el escudo como cualquier golpe. Un enemigo venenoso que muere en esa ronda ya no envenena. Pociones y curandero no se cobran con la vida llena. La antorcha no se rellena al recargar.
+- **Mazmorra web.** La Araña y el Berserker tienen su propio sprite y movimiento en lugar del goblin.
+- **Escritorio.** ESC es «Volver» y solo cierra el juego desde el título; al cerrar se autoguarda fuera de la mazmorra. Tres slots de guardado fijos y la carga abre la partida que se elige.
+
 ## Píxel nítido, movimiento articulado y fondos detallados (1.9.0)
 
 La versión 1.9.0 rehace cómo se dibuja y se mueve todo lo que aparece en el lienzo:
@@ -290,7 +299,7 @@ La versión 1.9.0 rehace cómo se dibuja y se mueve todo lo que aparece en el li
 ## Documentación
 
 - [Auditoría](docs/AUDITORIA.md): bugs críticos y altos encontrados, correcciones, optimizaciones y trabajo pendiente.
-- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.9.0).
+- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.9.1).
 
 ---
 

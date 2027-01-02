@@ -108,6 +108,7 @@ internal static class LocEnglishDesktop
         ["[JEFE FINAL]"] = "[FINAL BOSS]",
         ["Has huido de la mazmorra. Progreso perdido."] = "You fled the dungeon. Progress lost.",
         ["(No hay partidas guardadas)"] = "(No saved games)",
+        ["(vacío)"] = "(empty)",
         ["Partida guardada correctamente."] = "Game saved successfully.",
         ["Esa partida no existe."] = "That save does not exist.",
         ["La partida está dañada y no se puede cargar."] = "The save is corrupted and cannot be loaded.",

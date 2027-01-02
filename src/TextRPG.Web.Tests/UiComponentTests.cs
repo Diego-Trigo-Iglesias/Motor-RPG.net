@@ -278,4 +278,19 @@ public sealed class UiComponentTests : TestContext
         Assert.DoesNotContain("Jugar una aventura concreta", cut.Markup);
         Assert.DoesNotContain("seed-input", cut.Markup);
     }
+
+    [Fact]
+    public void CharacterCreation_WithSavedGame_WarnsAndOffersAWayBack()
+    {
+        bool back = false;
+        var cut = RenderComponent<CharacterCreation>(p => p
+            .Add(c => c.HasSavedGame, true)
+            .Add(c => c.OnBack, () => { back = true; }));
+
+        Assert.Contains("Ya hay una partida guardada", cut.Markup);
+        cut.Find("button.back-btn").Click();
+        Assert.True(back);
+
+        Assert.DoesNotContain("Ya hay una partida guardada", RenderComponent<CharacterCreation>().Markup);
+    }
 }

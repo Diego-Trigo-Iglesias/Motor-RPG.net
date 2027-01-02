@@ -25,6 +25,8 @@ jobs:
         run: |
           dotnet test src/TextRPG.Tests/TextRPG.Tests.csproj \
             -c Release
+          dotnet test src/TextRPG.Web.Tests/TextRPG.Web.Tests.csproj \
+            -c Release
 
       - name: Publish Blazor WASM
         run: |

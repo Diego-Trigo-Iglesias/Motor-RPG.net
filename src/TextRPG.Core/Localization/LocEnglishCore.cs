@@ -93,6 +93,7 @@ internal static class LocEnglishCore
         ["Necesitas {0} oro."] = "You need {0} gold.",
         ["HP completamente restaurado."] = "HP fully restored.",
         ["Ya estás en {0}."] = "You are already in {0}.",
+        ["Ya tienes el HP al máximo."] = "Your HP is already full.",
         ["Ese destino no existe."] = "That destination does not exist.",
         ["Viajando a {0}..."] = "Travelling to {0}...",
         ["No tienes pociones en el inventario."] = "You have no potions in your inventory.",

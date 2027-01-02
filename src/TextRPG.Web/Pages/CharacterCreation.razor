@@ -31,7 +31,7 @@
                     <span class="seed-toggle-track" aria-hidden="true"><span class="seed-toggle-thumb"></span></span>
                     <span class="seed-toggle-text"><Icon Name="dice" Size="15" /> @Loc.T("Jugar una aventura concreta (opcional)")</span>
                 </label>
-                <p class="seed-help">@Loc.T("Cada partida usa un número secreto, la semilla, para decidir sus enemigos y su mazmorra. Si escribes aquí una semilla, jugarás exactamente esa aventura las veces que quieras. Déjalo desactivado para una partida nueva al azar.")</p>
+                <p class="seed-help">@Loc.T("Cada partida usa un número secreto, la semilla, que decide las salas de su mazmorra. Si escribes aquí una semilla, encontrarás las mismas salas las veces que quieras. Déjalo desactivado para una partida nueva al azar.")</p>
                 @if (_useCustomSeed)
                 {
                     <div class="seed-input-row">
@@ -43,6 +43,16 @@
                     </div>
                     <p class="seed-hint">@SeedHint</p>
                 }
+            </div>
+        }
+
+        @if (HasSavedGame)
+        {
+            <div class="daily-note">
+                <Icon Name="info" Size="18" />
+                <div class="daily-note-text">
+                    <span>@Loc.T("Ya hay una partida guardada: al elegir clase se sustituirá por la nueva.")</span>
+                </div>
             </div>
         }
 
@@ -75,6 +85,8 @@
             }
         </div>
 
+        <button type="button" class="menu-btn back-btn" @onclick="OnBack">@Loc.T("[B] Volver")</button>
+
         @if (IsDailyChallenge)
         {
             <div class="help-bar">@Loc.T("Reto diario activo · Elige tu clase con [1], [2] o [3]")</div>
@@ -94,6 +106,8 @@
     [Parameter] public bool IsDailyChallenge { get; set; }
     [Parameter] public int DailySeed { get; set; }
     [Parameter] public EventCallback<CharacterClass> OnSelectClass { get; set; }
+    [Parameter] public bool HasSavedGame { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
 
     private ElementReference _root;
     private bool _useCustomSeed;

@@ -273,6 +273,9 @@ public static class EnemySprites
         string n when n.Contains("Esqueleto") || n.Contains("Skeleton") => Skeleton,
         string n when n.Contains("Orco") || n.Contains("Orc") => Orc,
         string n when n.Contains("Dragon") || n.Contains("Dragón") => Dragon,
+        // Enemigos de mazmorra: mismo reparto que el cliente de escritorio.
+        string n when n.Contains("Araña") || n.Contains("Spider") => Skeleton,
+        string n when n.Contains("Berserker") => Orc,
         _ => Goblin
     };
 }

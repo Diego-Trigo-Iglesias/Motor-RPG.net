@@ -30,7 +30,8 @@ public static class SaveMigrations
         gs.DungeonFloor = Math.Clamp(gs.DungeonFloor, 0, GameConstants.DungeonFloorCount);
         gs.DungeonBestFloor = Math.Clamp(Math.Max(gs.DungeonBestFloor, gs.DungeonFloor), 0, GameConstants.DungeonFloorCount);
 
-        if (gs.IsInDungeon && gs.DungeonTorch <= 0)
+        // Solo partidas anteriores a la antorcha: en las actuales, recargar la rellenaba y anulaba la oscuridad.
+        if (gs.SchemaVersion < GameState.CurrentSchemaVersion && gs.IsInDungeon && gs.DungeonTorch <= 0)
             gs.DungeonTorch = GameConstants.MaxTorch;
         gs.DungeonTorch = Math.Clamp(gs.DungeonTorch, 0, GameConstants.MaxTorch);
         if (!gs.IsInDungeon)

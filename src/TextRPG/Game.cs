@@ -50,6 +50,8 @@ public sealed class Game : IDisposable
     private string _pName = "";
     private string _saveMsg = "";
     private string[] _saveSlots = [];
+    private string[] _slotNames = []; // archivo real de cada línea del menú de guardar/cargar
+    private static readonly string[] FixedSlots = ["slot_1", "slot_2", "slot_3"];
     private string _pendingTravelDest = "";
 
     public Game()
@@ -65,6 +67,7 @@ public sealed class Game : IDisposable
     {
         SetConfigFlags(ConfigFlags.Msaa4xHint | ConfigFlags.VSyncHint);
         InitWindow(SW, SH, "TextRPG - Terminal RPG");
+        SetExitKey(KeyboardKey.Null); // ESC es «Volver»: sin esto Raylib cierra la ventana por su cuenta
         SetTargetFPS(60);
         _ren.Init(SW, SH);
         Menus.ShowTitle(_ren);
@@ -76,9 +79,19 @@ public sealed class Game : IDisposable
             if (_scr != Scr.CreateChar && _inp.WasMPressedThisFrame) _sfx.ToggleMute();
             Update(GetFrameTime());
             BeginDrawing(); ClearBackground(new Color(12, 16, 30, 255)); Draw(); EndDrawing();
-            if (IsKeyPressed(KeyboardKey.Escape)) _running = false;
+            if (_scr == Scr.Title && IsKeyPressed(KeyboardKey.Escape)) _running = false;
         }
+        AutoSaveOnExit();
         CloseWindow();
+    }
+
+    /// <summary>Al cerrar la ventana guarda en el slot «autosave» lo jugado desde el último guardado manual.</summary>
+    private void AutoSaveOnExit()
+    {
+        // shortcut: solo fuera de la mazmorra; guardarla a medias exige retomar el combate al cargar, como hace la web.
+        if (_gs == null || _gs.IsInDungeon || _gs.Player.CurrentHp <= 0) return;
+        try { _saveManager.Save(_gs, "autosave"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private void Update(float dt)
@@ -238,7 +251,8 @@ public sealed class Game : IDisposable
     private void HandleCreateCharInput()
     {
         int key = GetCharPressed();
-        while (key > 0) { if (_pName.Length < GameConstants.MaxNameLength && key >= 32 && key <= 126) _pName += (char)key; key = GetCharPressed(); }
+        // 1, 2 y 3 eligen clase: si además se escribieran, el héroe acabaría llamándose «Ana2».
+        while (key > 0) { if (_pName.Length < GameConstants.MaxNameLength && key >= 32 && key <= 126 && (key < '1' || key > '3')) _pName += (char)key; key = GetCharPressed(); }
         if (IsKeyPressed(KeyboardKey.Backspace) && _pName.Length > 0) _pName = _pName[..^1];
         if (_inp.WasNumberPressed(1)) Crear(CharacterClass.Warrior);
         else if (_inp.WasNumberPressed(2)) Crear(CharacterClass.Mage);
@@ -247,14 +261,16 @@ public sealed class Game : IDisposable
 
     private void HandleMainInput()
     {
-        if (_inp.WasNumberPressed(1) && (_loc?.HasEnemies ?? false) && !_gs!.IsInDungeon) IniciarCombate();
+        // En la Mazmorra «Explorar» abre la entrada: antes salía un enemigo de superficie al azar.
+        if (_inp.WasNumberPressed(1) && (_loc?.IsDungeon ?? false) && !_gs!.IsInDungeon) { _scr = Scr.DungeonEntrance; Menus.ShowDungeonEntrance(_ren, _gs!); }
+        else if (_inp.WasNumberPressed(1) && (_loc?.HasEnemies ?? false) && !_gs!.IsInDungeon) IniciarCombate();
         else if (_inp.WasNumberPressed(2)) IniciarViaje();
         else if (_inp.WasNumberPressed(3) && (_loc?.HasShop ?? false)) IrTienda();
         else if (_inp.WasNumberPressed(4) && (_loc?.HasHealer ?? false)) Curar();
         else if (_inp.WasNumberPressed(5)) MostrarInventario();
         else if (_inp.WasNumberPressed(6) && (_pl != null && GameActions.HasUsablePotion(_pl))) UsarPocion();
-        else if (_inp.WasSPressedThisFrame) { _scr = Scr.Save; _saveMsg = ""; _saveSlots = []; CargarSlotsGuardado(); Menus.ShowSave(_ren, _saveSlots, _saveMsg); }
-        else if (_inp.WasLPressedThisFrame) { _scr = Scr.Load; _saveMsg = ""; _saveSlots = []; CargarSlotsGuardado(); Menus.ShowLoad(_ren, _saveSlots, _saveMsg); }
+        else if (_inp.WasSPressedThisFrame) { _scr = Scr.Save; _saveMsg = ""; _saveSlots = []; CargarSlotsGuardado(true); Menus.ShowSave(_ren, _saveSlots, _saveMsg); }
+        else if (_inp.WasLPressedThisFrame) { _scr = Scr.Load; _saveMsg = ""; _saveSlots = []; CargarSlotsGuardado(false); Menus.ShowLoad(_ren, _saveSlots, _saveMsg); }
     }
 
     private void HandleCombatInput()
@@ -553,31 +569,45 @@ public sealed class Game : IDisposable
     //   GUARDADO / CARGA
     // ══════════════════════════════════════════════════
 
-    private void CargarSlotsGuardado()
+    /// <summary>Prepara el menú: al guardar, tres slots fijos; al cargar, las partidas que existen (autoguardado incluido).
+    /// <c>_slotNames</c> guarda el archivo de cada línea para que la tecla pulsada abra justo esa partida.</summary>
+    private void CargarSlotsGuardado(bool forSaving)
     {
         var saves = _saveManager.ListSaves();
+        static string Info(SaveInfo s) => s.PlayerInfo + "  (" + s.LastSavedAt.ToString("yyyy-MM-dd HH:mm") + ")";
+
+        if (forSaving)
+        {
+            _slotNames = FixedSlots;
+            _saveSlots = FixedSlots.Select((slot, i) =>
+            {
+                var existing = saves.FirstOrDefault(s => s.Slot == slot);
+                return "[" + (i + 1) + "] " + (existing != null ? Info(existing) : Loc.T("(vacío)"));
+            }).ToArray();
+            return;
+        }
+
+        _slotNames = saves.Select(s => s.Slot).ToArray();
         _saveSlots = saves.Count > 0
-            ? saves.Select((s, i) => "[" + (i + 1) + "] " + s.PlayerInfo + "  (" + s.LastSavedAt.ToString("yyyy-MM-dd HH:mm") + ")").ToArray()
+            ? saves.Select((s, i) => "[" + (i + 1) + "] " + Info(s)).ToArray()
             : [Loc.T("(No hay partidas guardadas)")];
     }
 
     private void EjecutarGuardado(int index)
     {
-        if (_gs == null) return;
-        var slotName = "slot_" + (index + 1);
-        _saveManager.Save(_gs, slotName);
+        if (_gs == null || index >= _slotNames.Length) return;
+        _saveManager.Save(_gs, _slotNames[index]);
         _saveMsg = Loc.T("Partida guardada correctamente.");
-        CargarSlotsGuardado();
+        CargarSlotsGuardado(true);
         Menus.ShowSave(_ren, _saveSlots, _saveMsg);
     }
 
     private void EjecutarCarga(int index)
     {
-        var slotName = "slot_" + (index + 1);
         GameState? loaded = null;
         try
         {
-            loaded = _saveManager.Load(slotName);
+            if (index < _slotNames.Length) loaded = _saveManager.Load(_slotNames[index]);
             if (loaded == null) _saveMsg = Loc.T("Esa partida no existe.");
         }
         catch (InvalidDataException) { _saveMsg = Loc.T("La partida está dañada y no se puede cargar."); }
