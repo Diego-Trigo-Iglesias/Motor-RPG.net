@@ -31,7 +31,7 @@
     @if (Renderer.CurrentScreen == WebRenderer.Screen.CreateCharacter)
     {
         <CharacterCreation @bind-HeroName="_heroName"
-                           SeedText="_seedInput"
+                           SeedText="@_seedInput"
                            SeedTextChanged="OnSeedChanged"
                            IsDailyChallenge="_isDailyChallenge"
                            DailySeed="GameActions.GetDailySeed(DateTime.Now)"

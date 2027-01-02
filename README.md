@@ -273,6 +273,7 @@ La 1.10.0 rehace cómo se mueven héroes y monstruos en el lienzo web; las regla
 - **Golpes con peso.** Cada ataque arma el brazo hacia atrás, descarga pasándose de largo y recupera. El guerrero tala de arriba abajo con zancada, el mago alza el bastón y lo voltea entero en el conjuro pesado, y el pícaro da dos estocadas alternas y cruza las dagas al defender. Al recibir un golpe la cabeza y los brazos acusan el impacto.
 - **Monstruos con gesto propio.** La rata se encabrita y muerde, el goblin clava la daga desde arriba, el esqueleto (al que le castañetea la mandíbula) y el orco dan un tajo de molinete por encima de la cabeza, y el dragón abre las alas al cargar y adelanta la cabeza al soplar. Al morir se desarman: sueltan el arma y dejan caer cabeza y brazos.
 - **La magia sale del bastón.** El orbe, las chispas y el rayo del mago nacen de la punta del bastón, que ahora se mueve.
+- **Semilla opcional.** Al crear personaje, la casilla de «aventura concreta» ya no aparece marcada con el texto `_seedInput`.
 
 ## Confirmación antes de sustituir la partida y furia a tiempo (1.9.2)
 
