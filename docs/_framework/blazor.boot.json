@@ -1,7 +1,7 @@
 {
   "mainAssemblyName": "TextRPG.Web",
   "resources": {
-    "hash": "sha256-hVWA+8WQZD8+MQY9ZecaAF/ihPkVbDQ0D3Z9GYQqJYs=",
+    "hash": "sha256-2G3R4Z/4pnX0fnOG7Io6tKaHk7+XcWo+lyx3fEfzx78=",
     "jsModuleNative": {
       "dotnet.native.js": "sha256-Uc+HxggmSGuU1CkPjbVFhBiqRQ6cUsH1lnQ1keONjkE="
     },
@@ -48,8 +48,8 @@
       "System.Text.Json.wasm": "sha256-JaUNU+/R3zsnEfcYT57IcxxBZ6TWod8X4cRxH6ynkO4=",
       "System.Text.RegularExpressions.wasm": "sha256-FXBXkn/q1pFmHogSZMtQaq4KOiaoaFdnEqINt9pxTeQ=",
       "System.Threading.wasm": "sha256-+xz9UiODD84+PEkIhb1EUS108ybzxSSKNkr+0Ju5pr0=",
-      "TextRPG.Core.wasm": "sha256-EGCfNDNlBtXsFuP/e+rqECBByHz9snXdozrbSaXiaEs=",
-      "TextRPG.Web.wasm": "sha256-NqFbXlUYVweIGcmoxDnkk7hH+lfLtwMqF6iu1x7hFes="
+      "TextRPG.Core.wasm": "sha256-KHyvkAGkHdyiIJ3XgweQDmCZKie4pZYg1IXZXKoD538=",
+      "TextRPG.Web.wasm": "sha256-6wXIvImqH3Z1b4XEBXKlhNk74Bbn8LhHKhbCo4Xg/3g="
     }
   },
   "cacheBootResources": true,
