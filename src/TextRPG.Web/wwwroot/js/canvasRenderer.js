@@ -239,6 +239,17 @@
         drawIconOn(offCtx, name, cx, cy, size, r, g, b, a);
     }
 
+    // Parte un texto por palabras para que cada línea quepa en maxW con la fuente activa
+    function wrapLines(text, maxW) {
+        const lines = [];
+        for (const word of text.split(' ')) {
+            const joined = lines.length ? lines[lines.length - 1] + ' ' + word : word;
+            if (lines.length && offCtx.measureText(joined).width <= maxW) lines[lines.length - 1] = joined;
+            else lines.push(word);
+        }
+        return lines;
+    }
+
     function textShadow(text, x, y, color, shadow) {
         offCtx.fillStyle = shadow || 'rgba(0,0,0,0.7)';
         offCtx.fillText(text, x + 1, y + 1);
@@ -970,21 +981,23 @@
             offCtx.fillText(Math.max(0, state.hpBar.current) + '/' + state.hpBar.max + ' HP', 120, 255);
         }
 
-        // Emblema de localización en panel enmarcado
-        offCtx.fillStyle = rgb(8, 10, 22, 0.58);
-        offCtx.fillRect(W - 152, 14, 140, 62);
+        // Emblema, nombre y descripción de la localización en panel enmarcado
+        offCtx.textAlign = 'left';
+        offCtx.font = 'bold 14px monospace';
+        const nameLines = wrapLines(state.locationName || '', 134);
+        offCtx.font = '11px monospace';
+        const descLines = wrapLines(state.locationDesc || '', 134);
+        const descTop = 92 + nameLines.length * 16;
+        const panelH = descTop + descLines.length * 13 - 20;
+        offCtx.fillStyle = rgb(8, 10, 22, 0.75);
+        offCtx.fillRect(W - 152, 14, 140, panelH);
         offCtx.strokeStyle = rgb(96, 114, 152, 0.55);
         offCtx.lineWidth = 1;
-        offCtx.strokeRect(W - 152.5, 14.5, 140, 62);
+        offCtx.strokeRect(W - 152.5, 14.5, 140, panelH);
         if (state.locationSprite) drawSprite(state.locationSprite, W - 130, 21, 96, 48);
-
+        descLines.forEach((line, i) => textShadow(line, W - 148, descTop + i * 13, rgb(160, 170, 194)));
         offCtx.font = 'bold 14px monospace';
-        offCtx.textAlign = 'left';
-        textShadow(state.locationName || '', W - 148, 92, rgb(255, 210, 90));
-        offCtx.font = '11px monospace';
-        let desc = state.locationDesc || '';
-        if (desc.length > 60) desc = desc.substring(0, 60) + '...';
-        textShadow(desc, W - 148, 108, rgb(160, 170, 194));
+        nameLines.forEach((line, i) => textShadow(line, W - 148, 92 + i * 16, rgb(255, 210, 90)));
 
         // Panel de estadísticas
         offCtx.fillStyle = rgb(8, 10, 22, 0.55);
