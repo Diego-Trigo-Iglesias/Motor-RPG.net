@@ -264,6 +264,12 @@
         window.addEventListener('resize', fitCanvas);
         console.assert(snapPose({ rot: 0.012 }, 64, 64).rot === 0, 'el reposo no debe girar el sprite');
         console.assert(snapPose({ sx: 1.006 }, 64, 64).sx === 1 && snapPose({ sy: 0.9 }, 32, 32).sy === 29 / 32, 'el estirón va en texels enteros');
+        // Cada pose de reposo y cada pieza madre o parche nombra piezas que su esqueleto tiene
+        for (const n in RIGS) {
+            const r = RIGS[n], has = function (k) { return !k || k in r.parts; };
+            console.assert(Object.keys(r.idle(0)).every(has) && Object.keys(r.parts).every(function (k) { return has(r.parts[k].parent); })
+                && (r.patch || []).every(function (q) { return has(q[6]); }), 'esqueleto mal armado: ' + n);
+        }
 
         lastTime = performance.now();
         requestAnimationFrame(loop);
@@ -1262,7 +1268,8 @@
             if (fx.acc >= every) {
                 fx.acc = 0;
                 if (fx.cls === 'mage') {
-                    spawnParticles(px + 52, 122, reduceMotion ? 1 : 3, [fx.pal.light, fx.pal.main, [255, 255, 255]], 52, 0.42, -60);
+                    const orb = mageOrb(fx, t);
+                    spawnParticles(orb.x, orb.y, reduceMotion ? 1 : 3, [fx.pal.light, fx.pal.main, [255, 255, 255]], 52, 0.42, -60);
                 } else if (fx.cls === 'warrior') {
                     spawnParticles(px + 18, 214, reduceMotion ? 1 : 3, [[180, 160, 134], [120, 104, 90], [255, 200, 130]], 42, 0.36, -30);
                 } else {
@@ -1798,7 +1805,7 @@
     function mageProjectile(fx) {
         const castAt = fx.castAt || (fx.action === 'heavy' ? 0.40 : 0.42);
         const travel = Math.max(0.06, fx.hitAt - castAt);
-        const start = { x: COMBAT_LAYOUT.px + 52, y: 122 };
+        const start = mageOrb(fx, castAt + 0.08);   // el bastón ya apunta al soltar el conjuro
         const end = { x: COMBAT_LAYOUT.ex - 6, y: 124 };
         const lift = fx.action === 'heavy' ? 34 : 10;
         return {
@@ -1811,30 +1818,143 @@
     }
 
     // ── Sprite articulado en la rejilla del propio píxel art ──────────────────
-    // La pose se compone a la resolución nativa del sprite (filas, piernas y arma por separado)
-    // y se amplía por un factor entero: sin píxeles girados ni tamaños mezclados, nada «baila».
-    // Rectángulos [x, y, ancho, alto] en texels del sprite; pivot = punto desde el que gira la pieza.
+    // La pose se compone a la resolución nativa del sprite: el cuerpo por filas y cada pieza (cabeza,
+    // brazos, arma, piernas, alas, cola) girando desde su articulación; luego se amplía por un factor
+    // entero: sin píxeles girados ni tamaños mezclados, nada «baila».
+    // parts va en orden de recorte (la primera se queda los texels que comparta con otra) y se pinta al
+    // revés, así que la primera queda encima. rects = [x, y, ancho, alto] en texels del sprite;
+    // pivot = articulación; parent = pieza de la que cuelga; back = va detrás del cuerpo.
+    // patch = [x, y, ancho, alto, colorX, colorY, pieza]: tapa el hueco que deja un recorte con el color
+    // de ese texel (la capa, la túnica), para que al mover la pieza no se vea el fondo a través del cuerpo.
+    // idle(tm) = vida en reposo de cada pieza; los ataques se suman encima (heroLimbs / enemyLimbs).
     const RIGS = {
         warrior: {
-            legs: 47, eyes: [[27, 14, 3, 2], [35, 14, 3, 2]], skin: [27, 16],
+            size: 64, hip: 47, eyes: [[27, 14, 3, 2], [35, 14, 3, 2]], skin: [27, 16],
             parts: {
-                shield: { rects: [[0, 31, 16, 25]], pivot: [8, 43] },
-                weapon: { rects: [[57, 0, 7, 36], [52, 36, 12, 4], [56, 40, 8, 11]], pivot: [59, 43] }
+                weapon: { parent: 'armR', pivot: [59, 43], rects: [[56, 0, 7, 9], [57, 9, 5, 27], [58, 36, 6, 1], [52, 37, 12, 3], [58, 40, 6, 7], [57, 47, 6, 3], [56, 50, 6, 1]] },
+                shield: { pivot: [9, 43], rects: [[5, 31, 9, 3], [2, 34, 14, 4], [0, 38, 17, 11], [2, 49, 14, 4], [4, 53, 10, 3]] },
+                armR: { pivot: [51, 32], rects: [[47, 33, 11, 12], [50, 45, 8, 6]] },
+                head: { pivot: [32, 20], rects: [[17, 0, 31, 19], [20, 19, 24, 2]] },
+                legL: { pivot: [23, 47], rects: [[18, 47, 10, 8], [16, 55, 12, 4], [13, 59, 15, 4]] },
+                legR: { pivot: [41, 47], rects: [[36, 47, 10, 8], [36, 55, 12, 4], [36, 59, 15, 4]] }
+            },
+            patch: [[47, 33, 7, 18, 49, 53], [8, 31, 9, 14, 54, 36], [8, 45, 9, 11, 49, 53], [20, 17, 24, 4, 30, 22], [16, 47, 12, 14, 31, 52], [36, 47, 12, 14, 31, 52]],
+            idle: function (tm) {
+                const a = Math.sin(tm * 1.7) * 0.07;
+                return { armR: { rot: a }, weapon: { rot: Math.sin(tm * 1.1) * 0.05 - a }, shield: { dy: Math.sin(tm * 1.7 + 1) > 0.5 ? -1 : 0 } };
             }
         },
         mage: {
-            legs: 999, hem: true,
-            parts: { weapon: { rects: [[47, 4, 14, 16], [52, 20, 5, 39]], pivot: [54, 44] } }
-        },
-        rogue: {
-            legs: 51, eyes: [[27, 17, 4, 2], [33, 17, 4, 2]], skin: [28, 19],
+            size: 64, hem: true,
             parts: {
-                offhand: { rects: [[6, 27, 12, 14], [5, 41, 14, 19]], pivot: [13, 30] },
-                weapon: { rects: [[45, 27, 12, 14], [44, 41, 15, 19]], pivot: [50, 30] }
+                weapon: { parent: 'armR', pivot: [54, 44], rects: [[49, 4, 13, 15], [52, 17, 5, 8], [53, 25, 4, 37], [52, 53, 1, 3]] },
+                armR: { pivot: [46, 27], rects: [[42, 25, 11, 15], [44, 40, 9, 9]] },
+                armL: { pivot: [17, 27], rects: [[8, 25, 14, 18], [10, 43, 9, 7]] },
+                head: { pivot: [32, 21], rects: [[14, 0, 35, 20], [24, 20, 16, 6], [26, 26, 13, 6], [29, 32, 8, 5]] }
+            },
+            patch: [[42, 25, 11, 24, 40, 45], [8, 25, 14, 25, 24, 45], [24, 20, 16, 17, 40, 45]],
+            idle: function (tm) {
+                const a = Math.sin(tm * 1.3) * 0.07;
+                return { armR: { rot: a }, weapon: { rot: Math.sin(tm * 0.9) * 0.06 - a }, armL: { rot: Math.sin(tm * 1.3 + 2) * 0.08 }, head: { rot: Math.sin(tm * 0.8) * 0.05 } };
             }
         },
-        biped: { legs: 24, parts: {} },
-        none: { legs: 999, parts: {} }
+        rogue: {
+            size: 64, hip: 50, eyes: [[27, 17, 4, 2], [33, 17, 4, 2]], skin: [28, 19],
+            parts: {
+                weapon: { parent: 'armR', pivot: [54, 45], rects: [[51, 46, 8, 2], [52, 48, 6, 13]] },
+                offhand: { parent: 'armL', pivot: [9, 45], rects: [[5, 46, 8, 2], [6, 48, 6, 13]] },
+                armR: { pivot: [50, 29], rects: [[45, 27, 11, 14], [48, 41, 9, 5]] },
+                armL: { pivot: [13, 29], rects: [[8, 27, 11, 14], [7, 41, 9, 5]] },
+                head: { pivot: [32, 23], rects: [[17, 0, 31, 21], [22, 21, 24, 3]] },
+                legL: { pivot: [22, 50], rects: [[18, 50, 10, 5], [16, 55, 12, 4], [12, 59, 17, 4]] },
+                legR: { pivot: [41, 50], rects: [[36, 50, 10, 5], [36, 55, 12, 4], [35, 59, 17, 4]] }
+            },
+            patch: [[22, 21, 24, 3, 30, 24], [16, 50, 12, 10, 31, 52], [36, 50, 12, 10, 31, 52]],
+            idle: function (tm) {
+                const a = Math.sin(tm * 2.2) * 0.09;
+                return { armR: { rot: -a }, armL: { rot: a }, weapon: { rot: Math.sin(tm * 2.2 + 1) * 0.16 + a }, offhand: { rot: -Math.sin(tm * 2.2 + 1) * 0.16 - a } };
+            }
+        },
+        rat: {
+            size: 32,
+            parts: {
+                tail: { pivot: [27, 19], rects: [[27, 12, 5, 8], [26, 16, 1, 3]] },
+                head: { pivot: [13, 16], rects: [[5, 2, 14, 9], [0, 11, 14, 10], [2, 21, 3, 1]] },
+                legL: { pivot: [9, 27], rects: [[5, 27, 8, 4]] },
+                legR: { pivot: [19, 27], rects: [[15, 27, 8, 4]] }
+            },
+            patch: [[0, 11, 14, 10, 18, 24]],
+            idle: function (tm) {
+                const s = Math.sin(tm * 6.4);
+                return { tail: { rot: Math.sin(tm * 3.1) * 0.4 }, head: { rot: Math.sin(tm * 3.2) * 0.08, dy: s > 0.7 ? 1 : 0 }, legL: { dy: s > 0.5 ? -1 : 0 }, legR: { dy: s < -0.5 ? -1 : 0 } };
+            }
+        },
+        goblin: {
+            size: 32,
+            parts: {
+                weapon: { pivot: [28, 21], rects: [[27, 4, 3, 13], [26, 13, 1, 4], [25, 17, 7, 2], [26, 19, 4, 6]] },
+                armL: { pivot: [8, 18], rects: [[4, 17, 6, 13]] },
+                head: { pivot: [16, 16], rects: [[0, 2, 27, 15], [29, 4, 3, 4]] },
+                legL: { pivot: [13, 28], rects: [[9, 28, 7, 4]] },
+                legR: { pivot: [19, 28], rects: [[16, 28, 7, 4]] }
+            },
+            patch: [[27, 5, 2, 4, 31, 6, 'head']],   // el trozo de oreja que tapaba la daga
+            idle: function (tm) {
+                const s = Math.sin(tm * 3.3);
+                return { weapon: { rot: Math.sin(tm * 3.3 + 0.6) * 0.16 }, armL: { rot: 0.2 + Math.sin(tm * 3.3 + 1.2) * 0.3 }, head: { rot: Math.sin(tm * 1.65) * 0.08 }, legL: { dy: s > 0.5 ? -1 : 0 }, legR: { dy: s < -0.5 ? -1 : 0 } };
+            }
+        },
+        skeleton: {
+            size: 32,
+            parts: {
+                weapon: { parent: 'armR', pivot: [27, 23], rects: [[25, 6, 5, 10], [26, 16, 3, 4], [26, 20, 5, 2], [26, 22, 4, 3]] },
+                jaw: { parent: 'head', pivot: [16, 13], rects: [[9, 13, 15, 3]] },
+                armR: { pivot: [23, 18], rects: [[21, 16, 5, 6], [22, 22, 4, 3], [22, 25, 6, 3]] },
+                armL: { pivot: [8, 18], rects: [[5, 16, 6, 6], [5, 22, 5, 7]] },
+                head: { pivot: [16, 15], rects: [[7, 0, 18, 16]] },
+                legL: { pivot: [14, 28], rects: [[11, 28, 5, 4]] },
+                legR: { pivot: [18, 28], rects: [[16, 28, 6, 4]] }
+            },
+            patch: [[9, 13, 15, 3, 12, 8, 'head']],
+            idle: function (tm) {
+                const a = Math.sin(tm * 2.1 + 2) * 0.1;
+                return {
+                    head: { rot: Math.sin(tm * 4.2) * 0.08 }, jaw: { dy: Math.sin(tm * 1.3) > 0.5 && Math.sin(tm * 19) > 0 ? 1 : 0 },
+                    armL: { rot: Math.sin(tm * 2.1) * 0.24 }, armR: { rot: a }, weapon: { rot: Math.sin(tm * 1.4) * 0.09 - a }
+                };
+            }
+        },
+        orc: {
+            size: 32,
+            parts: {
+                weapon: { parent: 'armR', pivot: [28, 25], rects: [[22, 4, 7, 2], [24, 6, 8, 7], [28, 13, 1, 14]] },
+                armR: { pivot: [26, 22], rects: [[24, 23, 6, 9]] },
+                armL: { pivot: [5, 22], rects: [[1, 23, 7, 9]] },
+                head: { pivot: [16, 17], rects: [[7, 2, 17, 13], [10, 15, 13, 3], [11, 18, 2, 1], [20, 18, 2, 1]] },
+                legL: { pivot: [12, 27], rects: [[8, 27, 8, 5]] },
+                legR: { pivot: [19, 27], rects: [[16, 27, 8, 5]] }
+            },
+            // El mango del hacha va detrás del brazo y solo asoma un texel: se engorda y se tapa su hueco
+            patch: [[27, 13, 1, 14, 28, 14, 'weapon'], [28, 23, 1, 4, 26, 24, 'armR'], [28, 13, 1, 10, 26, 18], [10, 15, 13, 4, 12, 20]],
+            idle: function (tm) {
+                const b = Math.sin(tm * 1.9);
+                return { head: { dy: b > 0.4 ? 1 : 0 }, armL: { rot: b * 0.12 }, armR: { rot: -b * 0.08 }, weapon: { rot: b * 0.08 + Math.sin(tm * 0.9) * 0.07 } };
+            }
+        },
+        dragon: {
+            size: 32,
+            parts: {
+                tail: { pivot: [24, 28], rects: [[30, 16, 2, 5], [26, 21, 6, 4], [26, 25, 5, 2], [24, 27, 6, 1], [22, 28, 7, 3]] },
+                head: { pivot: [16, 15], rects: [[7, 0, 19, 11], [9, 11, 15, 1], [10, 12, 13, 1], [11, 13, 11, 1], [12, 14, 9, 1], [13, 15, 7, 1]] },
+                wingL: { back: true, pivot: [12, 15], rects: [[0, 3, 13, 13], [1, 16, 10, 7]] },
+                wingR: { back: true, pivot: [20, 15], rects: [[20, 3, 12, 13], [22, 16, 9, 1], [26, 17, 5, 4]] }
+            },
+            idle: function (tm) {
+                const f = Math.sin(tm * 4.2 + Math.sin(tm * 4.2) * 0.6);   // baja el ala más deprisa de lo que la sube
+                return { wingL: { rot: f * 0.32 }, wingR: { rot: -f * 0.32 }, tail: { rot: Math.sin(tm * 2.1 + 1) * 0.22 }, head: { rot: Math.sin(tm * 1.05) * 0.06, dy: Math.sin(tm * 4.2 + 2) > 0.4 ? 1 : 0 } };
+            }
+        },
+        none: { parts: {}, idle: function () { return {}; } }
     };
 
     const _rigLayers = new Map();
@@ -1850,10 +1970,25 @@
         for (const name in rig.parts) {
             const pc = blank(), pg = pc.getContext('2d');
             for (const r of rig.parts[name].rects) {
-                pg.drawImage(src, r[0], r[1], r[2], r[3], r[0], r[1], r[2], r[3]);
+                pg.drawImage(body, r[0], r[1], r[2], r[3], r[0], r[1], r[2], r[3]);
                 bc.clearRect(r[0], r[1], r[2], r[3]);
             }
             parts[name] = pc;
+        }
+        // Parche = silueta original dentro del rectángulo, teñida, y pintada solo donde la capa quedó vacía
+        const tmp = blank(), tg = tmp.getContext('2d');
+        for (const q of rig.patch || []) {
+            const col = sprite.pixels[q[5] * sprite.width + q[4]];
+            tg.globalCompositeOperation = 'source-over';
+            tg.clearRect(0, 0, tmp.width, tmp.height);
+            tg.drawImage(src, q[0], q[1], q[2], q[3], q[0], q[1], q[2], q[3]);
+            tg.globalCompositeOperation = 'source-in';
+            tg.fillStyle = rgb(col.r, col.g, col.b);
+            tg.fillRect(q[0], q[1], q[2], q[3]);
+            const dst = (q[6] ? parts[q[6]] : body).getContext('2d');
+            dst.globalCompositeOperation = 'destination-over';
+            dst.drawImage(tmp, 0, 0);
+            dst.globalCompositeOperation = 'source-over';
         }
         if (_rigLayers.size >= 48) _rigLayers.delete(_rigLayers.keys().next().value);
         layers = { body: body, parts: parts };
@@ -1880,16 +2015,20 @@
         if (!sw || !sh || !getSpriteCanvas(sprite)) return;
         const p = pose || {}, o = opts || {};
         const px = Math.max(1, Math.round(w / sw));           // píxeles de pantalla por texel: siempre entero
-        const rigName = (RIGS[p.rig] && (sw === 64 || p.rig === 'biped')) ? p.rig : 'none', rig = RIGS[rigName];
+        const rigName = (RIGS[p.rig] && RIGS[p.rig].size === sw) ? p.rig : 'none', rig = RIGS[rigName];
         const layers = getRigLayers(sprite, rigName);
         const q = snapPose(p, sw, sh);
+        // Con rodillas, encogerse es flexionarlas: baja el torso y se acortan las piernas, en vez de aplastar el sprite entero
+        const legLen = rig.hip ? sh - 2 - rig.hip : 0;
+        const crouch = rig.hip && q.sy < 1 ? Math.min(Math.round((1 - q.sy) * sh * 0.5), Math.floor(legLen / 3)) : 0;
+        if (rig.hip && q.sy < 1) { q.sx = 1; q.sy = 1; }
         const M = sw, AW = sw + 2 * M, AH = sh + 2 * M, S = Math.max(sw, sh) * 3, half = S >> 1;
         const A = _stageA, B = _stageB;
         if (A.width < AW || A.height < AH) { A.width = Math.max(A.width, AW); A.height = Math.max(A.height, AH); }
         if (B.width < S) { B.width = S; B.height = S; }
         const a = A.getContext('2d'), b = B.getContext('2d');
 
-        // Paso 1: filas, piernas y piezas con desplazamientos enteros (copia exacta, sin remuestreo)
+        // Paso 1: filas del cuerpo con desplazamientos enteros (copia exacta) y piezas desde su articulación
         a.setTransform(1, 0, 0, 1, 0, 0);
         a.clearRect(0, 0, AW, AH);
         a.imageSmoothingEnabled = false;
@@ -1903,36 +2042,40 @@
             if (wAmp) dx += Math.sin(wave - u * 4.6) * wAmp * (rig.hem ? Math.max(0, (u - 0.78) / 0.22) : Math.sin(u * Math.PI));
             return Math.round(dx);
         };
-        const chest = Math.round(sh * 0.58), br = p.breathe ? 1 : 0;
-        const wk = clamp01(p.walkAmp || 0), ph = p.walk || 0, legTop = rig.legs, mid = sw >> 1;
-        const sn = Math.sin(ph), fwd = wk ? Math.round(Math.cos(ph) * 2 * wk) : 0;
-        const liftL = wk ? Math.round(Math.max(0, sn) * 2 * wk) : 0, liftR = wk ? Math.round(Math.max(0, -sn) * 2 * wk) : 0;
-        for (let y = sh - 1; y >= 0; y--) {
-            const dx = M + rowDx(y);
-            if (y >= legTop) {
-                // Paso alterno: una pierna sube y avanza mientras la otra apoya y retrocede
-                a.drawImage(layers.body, 0, y, mid, 1, dx + fwd, M + y - liftL, mid, 1);
-                a.drawImage(layers.body, mid, y, sw - mid, 1, dx + mid - fwd, M + y - liftR, sw - mid, 1);
-            } else {
-                a.drawImage(layers.body, 0, y, sw, 1, dx, M + y + (y < chest ? br : 0), sw, 1);
-            }
-        }
-        if (rig.eyes && ((animTime + (p.seed || 0) * 1.7) % 3.7) < 0.13) {
-            const sk = sprite.pixels[rig.skin[1] * sw + rig.skin[0]];
-            if (sk) {
-                a.fillStyle = rgb(sk.r, sk.g, sk.b);
-                for (const e of rig.eyes) a.fillRect(M + rowDx(e[1]) + e[0], M + e[1] + br, e[2], e[3]);
-            }
-        }
-        for (const name in rig.parts) {
-            const pv = rig.parts[name].pivot, t = (p.parts && p.parts[name]) || {};
-            const r = Math.round((t.rot || 0) * 16) / 16;
-            a.save();
-            a.translate(M + rowDx(pv[1]) + Math.round(t.dx || 0) + pv[0] + 0.5, M + (pv[1] < chest ? br : 0) + Math.round(t.dy || 0) + pv[1] + 0.5);
+        const chest = Math.round(sh * 0.58), br = p.breathe ? 1 : 0, hip = rig.hip || sh;
+        const rowDy = function (y) { return (y < chest ? br : 0) + (y < hip ? crouch : 0); };
+        const tp = p.parts || rig.idle(animTime + (p.seed || 0));
+        // Zancada: cada pierna gira desde la cadera y se levanta al adelantarse
+        const wk = rig.parts.legL ? clamp01(p.walkAmp || 0) : 0, ph = p.walk || 0;
+        const stride = -Math.sin(ph) * 0.6 * wk, lift = Math.cos(ph) * 2 * wk;
+        // Deja el lienzo en el sistema de la pieza: primero el de aquella de la que cuelga
+        const place = function (name) {
+            const def = rig.parts[name], pv = def.pivot, t = tp[name] || {}, leg = name === 'legL' ? 1 : (name === 'legR' ? -1 : 0);
+            if (def.parent) place(def.parent); else a.translate(M + rowDx(pv[1]), M + rowDy(pv[1]));
+            const r = Math.round(((t.rot || 0) + leg * stride) * 16) / 16;
+            a.translate(pv[0] + 0.5 + Math.round(t.dx || 0), pv[1] + 0.5 + Math.round((t.dy || 0) - (leg ? Math.max(0, leg * lift) : 0)) + (leg ? crouch : 0));
             if (r) a.rotate(r);
-            a.drawImage(layers.parts[name], -pv[0] - 0.5, -pv[1] - 0.5);
-            a.restore();
-        }
+            if (leg && crouch) a.scale(1, (legLen - crouch) / legLen);
+            a.translate(-pv[0] - 0.5, -pv[1] - 0.5);
+        };
+        const blink = rig.eyes && ((animTime + (p.seed || 0) * 1.7) % 3.7) < 0.13;
+        const paint = function (back) {
+            for (const name of Object.keys(rig.parts).reverse()) {
+                if (!!rig.parts[name].back !== back) continue;
+                a.save();
+                place(name);
+                a.drawImage(layers.parts[name], 0, 0);
+                if (blink && name === 'head') {
+                    const sk = sprite.pixels[rig.skin[1] * sw + rig.skin[0]];
+                    a.fillStyle = rgb(sk.r, sk.g, sk.b);
+                    for (const e of rig.eyes) a.fillRect(e[0], e[1], e[2], e[3]);
+                }
+                a.restore();
+            }
+        };
+        paint(true);
+        for (let y = sh - 1; y >= 0; y--) a.drawImage(layers.body, 0, y, sw, 1, M + rowDx(y), M + y + rowDy(y), sw, 1);
+        paint(false);
 
         // Paso 2: giro y estirón del conjunto, todavía en texels
         b.setTransform(1, 0, 0, 1, 0, 0);
@@ -1986,16 +2129,87 @@
     // Ataque de exhibición (título, selección y miniaturas) con la misma articulación que el combate:
     // el guerrero descarga la espada, el mago alza el bastón y el pícaro lanza las dos dagas.
     function showcasePose(ci, seed, strike, lunge) {
-        const pose = idlePose(seed);
-        pose.rig = HERO_RIGS[ci];
+        const pose = idlePose(seed), late = Math.max(0, strike - 0.25) / 0.75;
+        const parts = pose.parts = RIGS[pose.rig = HERO_RIGS[ci]].idle(animTime + seed);
         pose.lean = 6 * strike;
         pose.walk = lunge * 0.35;
         pose.walkAmp = strike > 0.03 && ci !== 1 ? 1 : 0;
         if (strike > 0.03) pose.breathe = false;
-        pose.parts = ci === 0 ? { weapon: { rot: 2.1 * strike }, shield: { dx: -2 * strike, dy: 2 * strike } }
-            : ci === 1 ? { weapon: { dy: -5 * strike } }
-            : { weapon: { rot: -1.8 * strike }, offhand: { rot: -1.6 * Math.max(0, strike - 0.25) / 0.75 } };
+        if (ci === 0) { wield(parts, 'armR', 'weapon', -0.9 * strike, 1.9 * strike); limb(parts, 'shield', 0.3 * strike, -3 * strike, strike); }
+        else if (ci === 1) { wield(parts, 'armR', 'weapon', -1.1 * strike, 0.5 * strike); limb(parts, 'armL', 1.6 * strike); }
+        else { wield(parts, 'armR', 'weapon', -1.45 * strike, -1.5 * strike); wield(parts, 'armL', 'offhand', -1.3 * late, -1.5 * late); }
         return pose;
+    }
+
+    // Centro en pantalla del orbe del bastón del mago, siguiendo brazo y arma: de ahí nace su magia.
+    // Hombro en (46,27), empuñadura a (8,17) de él y orbe 32 texels por encima; el sprite se pinta a 2 px por texel.
+    function mageOrb(fx, t) {
+        const p = playerPoseAt(fx, t), a = p.parts.armR.rot, w = a + p.parts.weapon.rot;
+        const x = 46 + 8 * Math.cos(a) - 17 * Math.sin(a) + 32 * Math.sin(w), y = 27 + 8 * Math.sin(a) + 17 * Math.cos(a) - 32 * Math.cos(w);
+        return { x: COMBAT_LAYOUT.px - 64 + 2 * x + p.dx, y: 72 + 2 * y + p.dy };
+    }
+
+    // Suma un giro (rad) y un desplazamiento (texels) a una pieza de la pose
+    function limb(parts, name, rot, dx, dy) {
+        const q = parts[name] || (parts[name] = {});
+        q.rot = (q.rot || 0) + rot; q.dx = (q.dx || 0) + (dx || 0); q.dy = (q.dy || 0) + (dy || 0);
+    }
+    // Brazo y arma con ángulos absolutos (0 = como en el sprite): el arma cuelga de la mano y gira lo que le falte
+    function wield(parts, arm, weapon, armRot, bladeRot) { limb(parts, arm, armRot); limb(parts, weapon, bladeRot - armRot); }
+
+    // Brazos, arma, cabeza y piernas del héroe, sumados a su reposo: anticipación (up), descarga con rebote (hold)
+    // y recogida. Giro negativo = el brazo sube por delante, hacia el enemigo.
+    function heroLimbs(p, fx, t, hurt) {
+        const cls = fx.cls, action = fx.action, hitAt = fx.hitAt;
+        const parts = p.parts = RIGS[cls].idle(animTime + p.seed);
+        if (action === 'defend') {
+            const k = p.charge;
+            if (cls === 'warrior') { limb(parts, 'shield', -0.12 * k, 9 * k, -5 * k); wield(parts, 'armR', 'weapon', -0.2 * k, 0.6 * k); limb(parts, 'head', 0, k, 2 * k); }
+            else if (cls === 'rogue') { wield(parts, 'armR', 'weapon', 0.8 * k, 2.5 * k); wield(parts, 'armL', 'offhand', -0.8 * k, -2.5 * k); limb(parts, 'head', 0, 0, 2 * k); }
+            else { wield(parts, 'armR', 'weapon', -0.7 * k, 0.15 * k); limb(parts, 'armL', -0.9 * k); limb(parts, 'head', 0.06 * k, 0, k); }
+            limb(parts, 'legL', 0.18 * k); limb(parts, 'legR', -0.18 * k);
+        } else if (cls === 'mage') {
+            const castAt = fx.castAt, s = easeOutBack(phase(t, castAt - 0.05, 0.12));
+            const up = easeOut(phase(t, 0, castAt)) * (1 - Math.min(1, s)), hold = s * (1 - easeInOut(phase(t, hitAt + 0.1, 0.3)));
+            if (action === 'skill') {            // canaliza con los dos brazos en alto y descarga el bastón
+                wield(parts, 'armR', 'weapon', -2.3 * up - 1.1 * hold, -0.25 * up + 0.9 * hold);
+                limb(parts, 'armL', 2.3 * up + 0.7 * hold);
+            } else if (action === 'heavy') {     // voltea el bastón antes de lanzar el orbe por alto
+                const spin = easeInOut(phase(t, 0.04, castAt - 0.08));
+                wield(parts, 'armR', 'weapon', -1.4 * up - 1.2 * hold, (spin < 1 ? spin * Math.PI * 2 : 0) + 0.8 * hold);
+                limb(parts, 'armL', 1.2 * up - 0.9 * hold);
+            } else {                             // recoge el bastón y lo lanza apuntando con el orbe
+                wield(parts, 'armR', 'weapon', -0.9 * up - 1.1 * hold, -0.35 * up + 0.8 * hold);
+                limb(parts, 'armL', 0.5 * up - hold);
+            }
+            limb(parts, 'head', -0.1 * up + 0.08 * hold, 0, hold - up);
+        } else {
+            const heavy = action === 'heavy', s = easeOutBack(phase(t, hitAt - 0.07, 0.1));
+            const up = easeOut(phase(t, 0, heavy ? 0.16 : 0.1)) * (1 - Math.min(1, s)), hold = s * (1 - easeInOut(phase(t, hitAt + 0.2, 0.28)));
+            if (cls === 'rogue') {
+                const dir = action === 'attack' ? 1 : -1;      // el golpe por la espalda apuñala hacia la izquierda
+                const hold2 = easeOutBack(phase(t, hitAt + 0.02, 0.08)) * (1 - easeInOut(phase(t, hitAt + 0.2, 0.28)));
+                wield(parts, 'armR', 'weapon', dir * (0.5 * up - 1.45 * hold), -dir * 1.5 * hold);
+                wield(parts, 'armL', 'offhand', dir * (0.7 * up - 1.3 * hold2), -dir * 1.5 * hold2);
+            } else if (action === 'skill') {     // embestida con la espada en ristre y el escudo por delante
+                wield(parts, 'armR', 'weapon', -0.3 * up - 1.3 * hold, 0.9 * up + 1.57 * hold);
+                limb(parts, 'shield', 0, 4 * (up + hold), -3 * (up + hold));
+            } else {                             // tajo desde encima de la cabeza
+                wield(parts, 'armR', 'weapon', -(heavy ? 3.0 : 2.6) * up - 0.8 * hold, -(heavy ? 1.1 : 0.7) * up + (heavy ? 1.7 : 1.9) * hold);
+                limb(parts, 'shield', 0.3 * hold, 2 * up - 3 * hold, hold - 2 * up);
+            }
+            limb(parts, 'head', 0, 2 * hold - up, hold);
+            // Salto del golpe pesado del guerrero: rodillas recogidas en el aire; al descargar, zancada a fondo
+            const air = heavy && cls === 'warrior' ? phase(t, 0.16, 0.08) * (1 - phase(t, hitAt - 0.04, 0.06)) : 0;
+            limb(parts, 'legL', 0.45 * hold + 0.5 * air, 0, -3 * air);
+            limb(parts, 'legR', -0.4 * hold - 0.35 * air, 0, -2 * air);
+        }
+        if (hurt) {      // el golpe le echa atrás la cabeza y le abre los brazos
+            limb(parts, 'head', -0.22 * hurt, -2 * hurt);
+            limb(parts, 'armR', -0.5 * hurt);
+            limb(parts, cls === 'warrior' ? 'shield' : 'armL', 0.4 * hurt, -2 * hurt);
+            limb(parts, 'legL', 0.25 * hurt);
+        }
     }
 
     function playerPoseAt(fx, t) {
@@ -2082,33 +2296,15 @@
             const k = phase(t, fx.hitPlayerAt - 0.10, 0.4);
             if (k > 0 && k < 1) { const s = Math.sin(k * Math.PI); p.dx -= 70 * s; p.dy -= 40 * s; p.rot -= 0.42 * s; p.lean -= 10 * s; }
         }
-        // Articulación real: el arma gira desde la mano, el escudo se alza y el bastón sube al conjurar
-        const parts = p.parts = {};
-        if (action === 'defend') {
-            const k = p.charge;
-            if (cls === 'warrior') { parts.shield = { dx: 6 * k, dy: -5 * k }; parts.weapon = { rot: -0.3 * k }; }
-            else if (cls === 'rogue') { parts.weapon = { rot: 0.75 * k }; parts.offhand = { rot: -0.75 * k }; }
-            else parts.weapon = { dy: -4 * k };
-        } else if (cls === 'mage') {
-            parts.weapon = { dy: -5 * p.charge };
-        } else if (hitAt >= 0) {
-            const wind = easeOut(phase(t, 0, 0.12)), swing = easeOut(phase(t, hitAt - 0.07, 0.09)), rec = easeInOut(phase(t, hitAt + 0.2, 0.26));
-            if (cls === 'warrior') {
-                parts.weapon = { rot: -0.65 * wind + 2.45 * swing - 1.8 * rec };
-                parts.shield = { dx: -2 * swing * (1 - rec), dy: 2 * swing * (1 - rec) };
-            } else {
-                const second = easeOut(phase(t, hitAt + 0.02, 0.09));
-                parts.weapon = { rot: 0.5 * wind - 2.0 * swing + 1.5 * rec };
-                parts.offhand = { rot: 0.35 * wind - 1.75 * second + 1.4 * rec };
-            }
-        }
+        // Encaja el golpe: retrocede y se dobla (menos si se cubría); la sacudida y el destello van aparte
+        const hurt = fx.hitPlayerAt >= 0 && !fx.flags.playerDodged && t >= fx.hitPlayerAt
+            ? (1 - easeOut(phase(t, fx.hitPlayerAt, 0.42))) * (fx.flags.defending ? 0.45 : 1) : 0;
+        p.dx -= 10 * hurt; p.lean -= 8 * hurt; p.rot -= 0.07 * hurt;
         p.breathe = !p.charge && idlePose(0.6).breathe;
         p.seed = 0.6;
+        heroLimbs(p, fx, t, hurt);
         return p;
     }
-
-    // Qué criaturas andan sobre dos piernas (dan pasos al embestir); el resto salta, repta o vuela
-    const ENEMY_RIGS = { goblin: 'biped', skeleton: 'biped', orc: 'biped' };
 
     // ── Personalidad de movimiento por enemigo (1.8.0) ────────────────────────
     function enemyKind() {
@@ -2119,44 +2315,69 @@
         if (/skelet|esquelet|araña|spider/.test(n)) return 'skeleton';
         if (/\borc|berserker/.test(n)) return 'orc';
         if (n.indexOf('drag') >= 0 || n.indexOf('dragón') >= 0 || n.indexOf('dragon') >= 0) return 'dragon';
-        return 'beast';
+        return 'goblin';   // el sprite por defecto de EnemySprites.ForName
     }
 
-    // Sello de cada criatura: saltitos de rata, rebote de goblin, traqueteo de esqueleto,
-    // respiración pesada de orco o aleteo del dragón. Se atenúa mientras la criatura ataca.
+    // Sello de cada criatura en el cuerpo: saltitos de rata, rebote de goblin, traqueteo de esqueleto, vaivén
+    // de orco o vuelo del dragón (sube con cada aletazo). Se atenúa mientras ataca. Cola, alas, mandíbula y
+    // brazos los mueve el idle de su rig: el sprite ya no se estira entero como una sola pieza.
     function applyEnemyKind(pose, kind) {
-        if (!pose) return pose;
-        const tm = animTime;
-        const act = 1 - Math.min(1, Math.max(0, pose.charge || 0)) * 0.75;
+        const tm = animTime, act = 1 - clamp01(pose.charge || 0) * 0.75;
         if (kind === 'rat') {
-            const hop = Math.abs(Math.sin(tm * 6.4 + 0.5));
-            pose.dy += -hop * 3.2 * act;
-            pose.sy *= 1 + Math.sin(tm * 12.8) * 0.035 * act;
-            pose.sx *= 1 - Math.sin(tm * 12.8) * 0.02 * act;
+            pose.dy -= Math.abs(Math.sin(tm * 6.4 + 0.5)) * 3.2 * act;
             pose.bend += Math.sin(tm * 8.1) * 2.2 * act;
         } else if (kind === 'goblin') {
-            const hop = Math.abs(Math.sin(tm * 3.3 + 0.3));
-            pose.dy += -hop * 3.4 * act;
-            pose.sx *= 1 + (hop - 0.5) * 0.05 * act;
-            pose.sy *= 1 - (hop - 0.5) * 0.05 * act;
+            pose.dy -= Math.abs(Math.sin(tm * 3.3 + 0.3)) * 3.4 * act;
             pose.bend += Math.sin(tm * 2.6 + 0.8) * 2.6 * act;
         } else if (kind === 'skeleton') {
-            pose.rot += Math.sin(tm * 4.2 + 0.2) * 0.032 * act;
             pose.bend += Math.sin(tm * 6.8) * 2.6 * act;
             pose.step += Math.sin(tm * 4.2 + 0.9) * 2.2 * act;
         } else if (kind === 'orc') {
-            const b = Math.sin(tm * 1.9);
-            pose.sy *= 1 - b * 0.04 * act;
-            pose.sx *= 1 + b * 0.035 * act;
             pose.bend += Math.sin(tm * 1.3 + 0.6) * 3.0 * act;
         } else if (kind === 'dragon') {
-            const hov = Math.sin(tm * 2.1 + 0.4);
-            pose.dy += hov * 4.2;
-            pose.rot += hov * 0.03;
-            pose.sx *= 1 + Math.sin(tm * 4.2) * 0.025;
-            pose.waveAmp = 3.6; pose.wave = tm * 6.2;
+            pose.dy += Math.sin(tm * 4.2 + 1.2) * 3.6;
+            pose.waveAmp = 2.4; pose.wave = tm * 6.2;
         }
         return pose;
+    }
+
+    // Piezas del enemigo durante la ronda, sumadas a su reposo: carga (up), golpe con rebote (hold), encajar (hurt),
+    // aturdimiento (daze) y muerte (limp). Mira a la izquierda: giro negativo = el arma barre hacia el héroe.
+    function enemyLimbs(e, kind, fx, t) {
+        const parts = e.parts = RIGS[kind].idle(animTime + e.seed), F = fx.flags, breath = fx.eType === 'breath';
+        const hit = fx.hitAt >= 0 && t >= fx.hitAt && !F.enemyDodged;
+        const hurt = hit ? (1 - easeOut(phase(t, fx.hitAt, 0.4))) * (fx.crit ? 1.35 : 1) : 0;
+        const daze = hit && F.enemyStunned && !F.enemyDead ? Math.sin(animTime * 6) : 0;
+        const limp = F.enemyDead ? easeInOut(phase(t, Math.max(0, fx.hitAt) + 0.12, 0.4)) : 0;
+        let w = 0, s = 0, r = 0;
+        if (F.enemyActs && t >= fx.enemyStart) {
+            const et = t - fx.enemyStart;
+            w = easeOut(phase(et, 0, breath ? 0.26 : 0.16));
+            s = easeOutBack(phase(et, breath ? 0.28 : fx.eHit - 0.07, 0.1));
+            r = easeInOut(phase(et, breath ? 0.88 : fx.eHit + 0.18, 0.25));
+        }
+        const up = w * (1 - Math.min(1, s)), hold = s * (1 - r);
+        if (kind === 'rat') {            // se encabrita y muerde
+            limb(parts, 'head', 0.2 * up - 0.2 * hold + 0.2 * hurt + 0.12 * daze - 0.25 * limp, 2 * hurt - 3 * hold, 2 * hold - up);
+            limb(parts, 'tail', 0.8 * hurt + 0.9 * limp - 0.6 * (up + hold));
+        } else if (kind === 'goblin') {  // alza la daga y la clava de arriba abajo
+            limb(parts, 'weapon', 0.6 * up - 1.9 * hold + 0.8 * hurt + 1.2 * limp, -3 * hold, 6 * limp - 2 * up);
+            limb(parts, 'armL', 1.1 * up - 0.5 * hold + hurt - 0.6 * limp);
+            limb(parts, 'head', 0.12 * up + 0.3 * hurt + 0.2 * daze - 0.3 * limp, 2 * hurt - 2 * hold, hold + 2 * limp);
+        } else if (kind === 'dragon') {  // alas arriba al cargar, barrido al golpear o soplar, caídas al morir
+            const spread = 0.5 * up - 0.7 * hold + 0.5 * hurt - 0.9 * limp;
+            limb(parts, 'wingL', spread); limb(parts, 'wingR', -spread);
+            limb(parts, 'head', 0.18 * up - 0.15 * hold + 0.25 * hurt + 0.2 * daze, up - 3 * hold + 2 * hurt, 2 * hold - 2 * up + 3 * limp);
+            limb(parts, 'tail', 0.5 * (up + hold) - 0.6 * hurt + 0.8 * limp);
+        } else {                         // esqueleto y orco: tajo por encima de la cabeza; el brazo da la vuelta entera
+            wield(parts, 'armR', 'weapon', (r >= 1 ? 0 : -2.6 * w - 1.7 * s - 1.98 * r) - 0.6 * hurt - 1.4 * limp, 0.5 * up - 1.5 * hold + 1.5 * limp);
+            limb(parts, 'armL', up - 0.4 * hold + 0.9 * hurt + 1.6 * limp, -4 * limp, 6 * limp);
+            limb(parts, 'head', 0.25 * hurt + 0.25 * daze + 0.9 * limp, 2 * hurt - 2 * hold - 6 * limp, hold + 8 * limp - 5 * Math.sin(limp * Math.PI));
+            limb(parts, 'jaw', 0, 0, 2 * Math.max(hurt, up, limp));
+            // Al morir se desarma: cada hueso cae por su lado
+            limb(parts, 'weapon', 0, 4 * limp, 5 * limp); limb(parts, 'legL', 0.9 * limp); limb(parts, 'legR', -0.9 * limp);
+        }
+        if (F.enemyEnraged && !F.enemyDead) limb(parts, parts.armL ? 'armL' : 'head', Math.sin(animTime * 23) * 0.07);   // tiembla de furia
     }
 
     function enemyPoseAt(fx, t) {
@@ -2354,7 +2575,7 @@
             }
         } else if (cls === 'mage') {
             const castAt = fx.castAt || (action === 'skill' ? 0.66 : (action === 'heavy' ? 0.40 : 0.42));
-            const hx = px + 52, hy = 122;
+            const orb = mageOrb(fx, t), hx = orb.x, hy = orb.y;
             const chargeK = phase(t, 0, castAt);
             if (chargeK > 0 && chargeK < 1) {
                 const rMax = action === 'heavy' ? 15 : (action === 'attack' ? 11 : 9);
@@ -2672,8 +2893,9 @@
             ePose = idlePose(1.9);
         }
         pPose.rig = cls;
-        const eKind = enemyKind();
-        ePose.rig = ENEMY_RIGS[eKind] || 'none';
+        const eKind = ePose.rig = enemyKind();
+        ePose.seed = 1.9;
+        if (fx) enemyLimbs(ePose, eKind, fx, t);
         if (!(fx && F.enemyDead) && ePose.vis) applyEnemyKind(ePose, eKind);
         const air = pPose.dy < 0 ? Math.min(1, -pPose.dy / 150) : 0;
 

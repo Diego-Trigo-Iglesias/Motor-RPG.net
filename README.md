@@ -2,7 +2,7 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.9.2-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.10.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
@@ -264,6 +264,16 @@ La versión 1.8.0 saca el movimiento del combate y lo lleva al resto del juego, 
 - **Verificación** — `node --check` al canvas y prueba de humo en Node con canvas simulado (132 escenarios y 31 860 fotogramas sin errores); sin cambios en C# y recursos versionados (`?v=180`).
 
 ---
+
+## Combate articulado (1.10.0)
+
+La 1.10.0 rehace cómo se mueven héroes y monstruos en el lienzo web; las reglas no cambian:
+
+- **Cuerpos por piezas.** Cada sprite se trocea en cabeza, brazos, piernas y arma, y cada pieza gira sobre su articulación (el arma cuelga del brazo). Ya nada se desplaza como un bloque ni se estira como gelatina: al encogerse doblan las rodillas y al andar mueven las piernas desde la cadera.
+- **Golpes con peso.** Cada ataque arma el brazo hacia atrás, descarga pasándose de largo y recupera. El guerrero tala de arriba abajo con zancada, el mago alza el bastón y lo voltea entero en el conjuro pesado, y el pícaro da dos estocadas alternas y cruza las dagas al defender. Al recibir un golpe la cabeza y los brazos acusan el impacto.
+- **Monstruos con gesto propio.** La rata se encabrita y muerde, el goblin clava la daga desde arriba, el esqueleto (al que le castañetea la mandíbula) y el orco dan un tajo de molinete por encima de la cabeza, y el dragón abre las alas al cargar y adelanta la cabeza al soplar. Al morir se desarman: sueltan el arma y dejan caer cabeza y brazos.
+- **La magia sale del bastón.** El orbe, las chispas y el rayo del mago nacen de la punta del bastón, que ahora se mueve.
+- **Semilla opcional.** Al crear personaje, la casilla de «aventura concreta» ya no aparece marcada con el texto `_seedInput`.
 
 ## Confirmación antes de sustituir la partida y furia a tiempo (1.9.2)
 

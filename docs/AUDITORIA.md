@@ -1,6 +1,6 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.9.2
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.10.0
 
 Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
 
@@ -261,6 +261,15 @@ Implementada en la rama `feat/title-enemy-motion-v1.8.0`: el movimiento real del
 
 - **Verificación:** `node --check` y prueba de humo en Node (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# (123 tests de dominio y 16 bUnit siguen vigentes) y recursos versionados (`?v=180`). El escritorio conserva la coreografía 1.6.0.
 
+## Iteración 1.10.0 — combate articulado
+
+Cambia `canvasRenderer.js` y una línea de `Game.razor`; las reglas no cambian.
+
+- **Esqueletos:** `RIGS` describe cada sprite (tres héroes y rata, goblin, esqueleto, orco y dragón) como piezas con sus rectángulos, su articulación y, si cuelgan de otra, su pieza madre; `patch` rellena con un color muestreado el hueco que deja cada corte. `getRigLayers` trocea el sprite una vez y `drawSpriteFlexOn` coloca cada pieza con giro cuantizado a 1/16 rad y desplazamientos en texels enteros. Las piernas giran desde la cadera y el estirón vertical se convierte en flexión de rodillas. Se retiran `ENEMY_RIGS` y el bamboleo del sprite entero.
+- **Coreografía:** `heroLimbs` y `enemyLimbs` suman a la pose de reposo de cada esqueleto una envolvente de anticipación, descarga con sobrepaso y recuperación, más reacción al golpe, aturdimiento y desplome al morir. `mageOrb` calcula la punta del bastón para que orbe, partículas y rayo salgan de ella.
+- **Verificación:** `node --check` y revisión a mano en un banco local con los sprites y estados reales: las tres clases en ataque, ataque pesado, habilidad y defensa; los cinco monstruos en reposo, embestida, golpe recibido, aturdimiento y muerte; aliento del dragón; título, selección de clase y escena principal, sin errores de consola. Una autocomprobación con `console.assert` valida al arrancar que cada esqueleto solo nombra piezas que tiene. Con el SDK de .NET 8 ya en local: `dotnet test` en verde (135 tests de dominio y 21 bUnit) y la compilación publicada de esta versión probada en el navegador (título, creación, viaje, combate y confirmación al sustituir la partida). No se ha probado en un móvil real ni se ha medido el rendimiento. El escritorio conserva la coreografía 1.6.0.
+- **Semilla opcional:** `Game.razor` pasaba a `CharacterCreation` el texto literal `_seedInput` en lugar del valor del campo (faltaba la `@`), así que la casilla de «aventura concreta» salía marcada y con ese texto. Corregido; la partida siempre usó la semilla correcta.
+
 ## Iteración 1.9.2 — lo que la 1.9.1 dejó a medias
 
 Sin contenido nuevo. Repaso de cinco hallazgos de la auditoría contra el código de la 1.9.1:
@@ -275,7 +284,7 @@ Sin contenido nuevo. Repaso de cinco hallazgos de la auditoría contra el códig
 
 Sigue pendiente: en escritorio, cerrar la ventana dentro de la mazmorra no autoguarda (falta retomar el combate al cargar, como hace la web).
 
-- **Verificación:** recarga en mazmorra, aviso de guardado fallido y sprite de la Araña comprobados a mano en el navegador sobre la compilación 1.9.1 desplegada, servida en local. Los cambios de esta versión no se han compilado ni ejecutado en local (no hay SDK de .NET): quedan a cargo de GitHub Actions.
+- **Verificación:** recarga en mazmorra, aviso de guardado fallido y sprite de la Araña comprobados a mano en el navegador sobre la compilación 1.9.1 desplegada, servida en local. Los cambios de esta versión se compilaron y probaron después, junto con la 1.10.0.
 
 ## Iteración 1.9.1 — arreglos de la auditoría de código
 
