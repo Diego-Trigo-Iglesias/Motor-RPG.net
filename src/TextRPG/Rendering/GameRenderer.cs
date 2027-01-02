@@ -112,11 +112,12 @@ public sealed class GameRenderer : IDisposable
 
         int pw = 520, ph = 360, px = CX - pw / 2, py = 80;
         UIElements.DrawPanel(px, py, pw, ph, C(60, 75, 110));
-        DrawLineH(px + 20, py + 60, pw - 40, C(255, 200, 50));
+        DrawLineH(px + 20, py + 74, pw - 40, C(255, 200, 50)); // bajo el título, no a través de él
         DrawLineH(px + 20, py + 300, pw - 40, C(60, 75, 110));
 
-        DrawTC("TEXTRPG", CX, 110, 48, C(255, 200, 50));
-        DrawTC(Loc.T("RPG de Texto Premium"), CX, 165, 18, C(130, 140, 165));
+        DrawTC(Loc.T("LEYENDAS DE"), CX, 90, 16, C(255, 226, 150));
+        DrawTC("VALDUMBRA", CX, 110, 48, C(255, 200, 50));
+        DrawTC(Loc.T("Forja tu leyenda antes de que caiga la noche."), CX, 165, 18, C(130, 140, 165));
 
         int spriteW = 100, gap = 40;
         int totalW = 3 * spriteW + 2 * gap;

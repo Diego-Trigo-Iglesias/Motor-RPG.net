@@ -21,7 +21,7 @@ public static class Actions
         loc = gs.CurrentLocation;
         r.SetPlayer(gs.Player);
         r.SetLocation(gs.CurrentLocationId, loc.Name, loc.Description);
-        r.AddMsg(Loc.F("Bienvenido, {0}! Tu aventura comienza...", gs.Player.Name));
+        r.AddMsg(Loc.F("Bienvenido a Valdumbra, {0}. Tu leyenda comienza...", gs.Player.Name));
         r.AddMsg(Loc.F("Te encuentras en la {0}.", loc.Name));
         r.AddMsg(Loc.F("Semilla de la partida: {0}.", gs.Seed));
         r.ShowGame();
@@ -36,7 +36,7 @@ public static class Actions
         r.ClearMsgs();
         r.UpdateState(gs.Player, enemy);
         r.AddMsg(Loc.T("Te adentras en la oscuridad..."));
-        r.AddMsg(Loc.F("Un {0} aparece ante ti!", enemy.Name));
+        r.AddMsg(Loc.F("¡{0} surge de las sombras!", enemy.Name));
         Menus.ShowCombat(r, enemy);
     }
 
@@ -52,7 +52,7 @@ public static class Actions
         r.AddMsg(Loc.F("Antorcha: {0}/{1} · Sala: {2}", gs.DungeonTorch, GameConstants.MaxTorch, GameActions.GetRoomName(gs.DungeonRoom)));
         if (gs.Player.IsInDarkness)
             r.AddMsg(Loc.T("La antorcha se ha apagado: luchas a oscuras (-25% de daño)."));
-        r.AddMsg(Loc.F("Un {0} bloquea tu camino!", enemy.Name));
+        r.AddMsg(Loc.F("¡{0} te cierra el paso!", enemy.Name));
         if (enemy.Behavior != EnemyBehavior.Normal)
             r.AddMsg(Loc.F("Alerta: {0}", GetBehaviorDescription(enemy.Behavior)));
         Menus.ShowCombat(r, enemy);
@@ -328,7 +328,7 @@ public static class Actions
         foreach (var quest in quests)
             r.AddMsg("  " + Loc.F("¡Misión completada! {0}", quest.Name));
         r.AddMsg("");
-        r.AddMsg(Loc.T("¡Gracias por jugar TextRPG!"));
+        r.AddMsg(Loc.T("¡Gracias por jugar a Leyendas de Valdumbra!"));
         r.ClearMenu();
     }
 

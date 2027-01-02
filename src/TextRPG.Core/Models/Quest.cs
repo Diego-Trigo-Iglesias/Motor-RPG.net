@@ -15,21 +15,21 @@ public static class QuestCatalog
     public static Quest FirstBlood => new(
         "first_blood",
         Loc.T("Primera sangre"),
-        Loc.T("Gana tu primer combate."),
+        Loc.T("Vence en tu primer combate por Valdumbra."),
         gs => gs.TotalVictories >= 1,
         GoldReward: 25);
 
     public static Quest DungeonCrawler => new(
         "dungeon_crawler",
         Loc.T("Explorador de la mazmorra"),
-        Loc.T("Alcanza el piso 3 de la Mazmorra Profunda."),
+        Loc.T("Desciende hasta el piso 3 de la Mazmorra Profunda."),
         gs => gs.DungeonBestFloor >= 3,
         ItemRewardId: "potion_large");
 
     public static Quest DragonSlayer => new(
         "dragon_slayer",
         Loc.T("Cazador de dragones"),
-        Loc.T("Derrota al Dragón Ancestral."),
+        Loc.T("Libra a Valdumbra del Dragón Ancestral."),
         gs => gs.HasWon,
         GoldReward: 200);
 

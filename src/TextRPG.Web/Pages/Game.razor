@@ -190,7 +190,7 @@
     {
         <div class="menu-overlay">
             <div class="menu-box victory-final-box">
-                <div class="menu-title victory-text">@Loc.T("¡HAS GANADO EL JUEGO!")</div>
+                <div class="menu-title victory-text">@Loc.T("¡EL ALBA VUELVE A VALDUMBRA!")</div>
                 <div class="victory-stats">
                     <p>@Loc.F("{0} ha purificado la Mazmorra Profunda.", _state.Player.Name)</p>
                     <p>@Loc.F("Nivel: {0} | Clase: {1}", _state.Player.Level, _state.Player.Class)</p>
@@ -336,7 +336,7 @@
             if (_state.HasWon)
             {
                 Renderer.SetScreen(WebRenderer.Screen.Title);
-                Renderer.MarkupLine(Loc.T("¡HAS COMPLETADO EL JUEGO!"));
+                Renderer.MarkupLine(Loc.T("¡VALDUMBRA ESTÁ A SALVO!"));
             }
             else if (_state.IsInDungeon)
             {
@@ -823,9 +823,9 @@
                 Renderer.MarkupLine(Loc.F("¡Misión completada! {0}: {1}", quest.Name, quest.Description));
             _currentEnemy = null;
             Renderer.DungeonFloor = 0;
-            Renderer.MarkupLine(Loc.T("╔══ ¡HAS GANADO EL JUEGO! ══╗"));
+            Renderer.MarkupLine(Loc.T("╔══ ¡EL ALBA VUELVE A VALDUMBRA! ══╗"));
             Renderer.SetScreen(WebRenderer.Screen.Title);
-            await RecordScore(Loc.T("¡Has ganado el juego!"));
+            await RecordScore(Loc.T("¡Valdumbra salvada!"));
             await PlaySfx("victory");
             await AutoSave();
             await PushRenderState();
@@ -881,7 +881,7 @@
         {
             Renderer.PrintStatus(_state.Player);
             Renderer.PrintLocation(_state.CurrentLocation);
-            Renderer.MarkupLine(Loc.T("Despiertas en la aldea, maltrecho pero vivo."));
+            Renderer.MarkupLine(Loc.T("Despiertas en Piedragrís, maltrecho pero vivo. Tu leyenda no acaba aquí."));
         }
         Renderer.SetScreen(WebRenderer.Screen.MainMenu);
         await PushRenderState();
@@ -1137,7 +1137,7 @@
             if (_state.HasWon)
             {
                 // Mostrar pantalla de victoria
-                Renderer.MarkupLine(Loc.T("¡HAS GANADO EL JUEGO!"));
+                Renderer.MarkupLine(Loc.T("¡EL ALBA VUELVE A VALDUMBRA!"));
                 Renderer.SetScreen(WebRenderer.Screen.Title);
                 return;
             }

@@ -6,7 +6,7 @@
 <div class="menu-overlay">
     <div class="menu-box character-box" @ref="_root">
         <div class="menu-title"><Icon Name="star" Size="18" /> @Loc.T("Crea tu personaje")</div>
-        <p class="character-subtitle">@Loc.T("Escribe tu nombre y elige cómo quieres jugar.")</p>
+        <p class="character-subtitle">@Loc.T("Da nombre a tu héroe y elige su camino.")</p>
 
         <div class="input-label">@Loc.T("Nombre del héroe")</div>
         @* Sin stopPropagation, escribir 1, 2 o 3 en el nombre elegiría una clase *@
@@ -117,9 +117,9 @@
 
     private static readonly ClassInfo[] Classes =
     [
-        new(CharacterClass.Warrior, "Guerrero", "Tanque y resistencia", "Aguanta más que nadie en primera línea: mucha vida, buena defensa y un golpe que aturde al enemigo.", "warrior-card", Player.Create("", CharacterClass.Warrior)),
-        new(CharacterClass.Mage, "Mago", "Alto daño, frágil", "El mayor daño del juego a distancia. Ignora escudos y defensas, pero aguanta poco.", "mage-card", Player.Create("", CharacterClass.Mage)),
-        new(CharacterClass.Rogue, "Pícaro", "Equilibrado, evasión", "Equilibrado y difícil de golpear: combina ataque, defensa y evasión, y su puñalada nunca falla.", "rogue-card", Player.Create("", CharacterClass.Rogue)),
+        new(CharacterClass.Warrior, "Guerrero", "Tanque y resistencia", "Un muro de acero en primera línea: mucha vida, buena defensa y una embestida que aturde al enemigo.", "warrior-card", Player.Create("", CharacterClass.Warrior)),
+        new(CharacterClass.Mage, "Mago", "Alto daño, frágil", "El mayor daño del reino, a distancia. Su magia atraviesa escudos y defensas, pero aguanta poco.", "mage-card", Player.Create("", CharacterClass.Mage)),
+        new(CharacterClass.Rogue, "Pícaro", "Equilibrado, evasión", "Una sombra difícil de alcanzar: equilibra ataque, defensa y evasión, y su puñalada nunca falla.", "rogue-card", Player.Create("", CharacterClass.Rogue)),
     ];
 
     protected override void OnParametersSet()

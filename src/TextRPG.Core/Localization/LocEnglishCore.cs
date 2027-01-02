@@ -5,6 +5,10 @@ internal static class LocEnglishCore
 {
     public static readonly Dictionary<string, string> Strings = new(StringComparer.Ordinal)
     {
+        // Nombre del juego
+        ["LEYENDAS DE"] = "LEGENDS OF",
+        ["LEYENDAS DE VALDUMBRA"] = "LEGENDS OF VALDUMBRA",
+
         // Objetos
         ["Poción pequeña"] = "Small Potion",
         ["Restaura 30 HP"] = "Restores 30 HP",
@@ -26,25 +30,25 @@ internal static class LocEnglishCore
 
         // Misiones
         ["Primera sangre"] = "First Blood",
-        ["Gana tu primer combate."] = "Win your first battle.",
+        ["Vence en tu primer combate por Valdumbra."] = "Win your first battle for Valdumbra.",
         ["Explorador de la mazmorra"] = "Dungeon Crawler",
-        ["Alcanza el piso 3 de la Mazmorra Profunda."] = "Reach floor 3 of the Deep Dungeon.",
+        ["Desciende hasta el piso 3 de la Mazmorra Profunda."] = "Descend to floor 3 of the Deep Dungeon.",
         ["Cazador de dragones"] = "Dragon Slayer",
-        ["Derrota al Dragón Ancestral."] = "Defeat the Ancient Dragon.",
+        ["Libra a Valdumbra del Dragón Ancestral."] = "Rid Valdumbra of the Ancient Dragon.",
 
         // Localizaciones
         ["Aldea de Piedragrís"] = "Greystone Village",
-        ["Un tranquilo pueblo en el borde del bosque. El olor a pan recién hecho llena el aire."] = "A quiet village at the edge of the forest. The smell of freshly baked bread fills the air.",
+        ["El último refugio de Valdumbra. Mientras arda su forja, aún queda esperanza."] = "The last refuge of Valdumbra. While its forge still burns, hope remains.",
         ["Bosque Sombrío"] = "Gloomy Forest",
-        ["Árboles retorcidos bloquean la luz del sol. Crujidos extraños resuenan entre las ramas."] = "Twisted trees block out the sunlight. Strange creaks echo among the branches.",
+        ["Árboles retorcidos devoran la luz. Algo antiguo acecha entre las ramas, y no duerme."] = "Twisted trees devour the light. Something ancient lurks among the branches, and it does not sleep.",
         ["Cueva de los Ecos"] = "Cave of Echoes",
-        ["Estalactitas gotean agua helada. Tus pasos resuenan en la oscuridad."] = "Stalactites drip icy water. Your footsteps echo in the dark.",
+        ["Agua helada gotea en la negrura. Cada paso despierta un eco... y algo más."] = "Icy water drips in the blackness. Every step wakes an echo... and something else.",
         ["Ruinas del Antiguo Reino"] = "Ruins of the Old Kingdom",
-        ["Columnas caídas y estatuas rotas testimonian una civilización perdida."] = "Fallen columns and broken statues bear witness to a lost civilisation.",
+        ["Columnas caídas y reyes de piedra sin rostro. Aquí cayó la vieja Valdumbra."] = "Fallen columns and faceless kings of stone. Here the old Valdumbra fell.",
         ["Delta del Ocaso"] = "Sunset Delta",
-        ["Ciénagas brumosas donde los árboles retorcidos se reflejan en aguas oscuras. Las luces danzantes extravían a los viajeros."] = "Misty marshes where twisted trees are mirrored in dark waters. Dancing lights lead travellers astray.",
+        ["Ciénagas de bruma donde muere el sol. Luces danzantes arrastran al fango a los incautos."] = "Misty marshes where the sun goes to die. Dancing lights drag the unwary into the mire.",
         ["Mazmorra Profunda"] = "Deep Dungeon",
-        ["El corazón de la oscuridad. Solo los más fuertes sobreviven aquí."] = "The heart of darkness. Only the strongest survive here.",
+        ["El corazón oscuro de Valdumbra. Muchos bajaron; casi nadie volvió."] = "The dark heart of Valdumbra. Many went down; almost none came back.",
 
         // Clases y habilidades
         ["Embestida"] = "Charge",
@@ -133,7 +137,7 @@ internal static class LocEnglishCore
         ["Piso {0}"] = "Floor {0}",
 
         // Derrota
-        ["Has caído en combate... Despiertas en la aldea con las fuerzas recuperadas. Pierdes {0} de oro."] = "You have fallen in battle... You wake up in the village with your strength restored. You lose {0} gold.",
+        ["Has caído en combate... Piedragrís te recoge y cura tus heridas. Pierdes {0} de oro."] = "You have fallen in battle... Greystone takes you in and heals your wounds. You lose {0} gold.",
 
         // Tienda
         ["[{0}] {1} ({2} oro) {3}"] = "[{0}] {1} ({2} gold) {3}",

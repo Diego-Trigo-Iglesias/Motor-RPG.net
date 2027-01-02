@@ -2,9 +2,9 @@
 
 <div class="menu-overlay">
     <div class="menu-box title-box" style="text-align:center;">
-        <div class="game-title">TEXTRPG</div>
-        <div class="game-subtitle">@Loc.T("RPG de Texto Premium")</div>
-        <p class="title-intro">@Loc.T("Tu próxima aventura empieza aquí.")</p>
+        <div class="game-title"><span class="game-title-top">@Loc.T("LEYENDAS DE")</span>VALDUMBRA</div>
+        <div class="game-subtitle">@Loc.T("Forja tu leyenda antes de que caiga la noche.")</div>
+        <p class="title-intro">@Loc.T("La noche cae sobre Valdumbra. Alguien debe alzarse.")</p>
         <button class="menu-btn start-btn" @onclick="OnStartNewGame"><Icon Name="play" /> @Loc.T("[1] Iniciar Aventura")</button>
         @if (HasSavedGame)
         {
@@ -17,7 +17,7 @@
         {
             <div class="records-line"><Icon Name="trophy" /> @BestRecord</div>
         }
-        <div class="daily-hint"><Icon Name="info" Size="14" /> @Loc.T("Un RPG por turnos en pixel art. Empieza una aventura nueva o acepta el reto diario: la misma mazmorra para todos durante todo el día.")</div>
+        <div class="daily-hint"><Icon Name="info" Size="14" /> @Loc.T("Defiende el reino turno a turno. Emprende una aventura nueva o acepta el reto diario: la misma mazmorra para todos los héroes, solo por hoy.")</div>
         <div class="help-bar">@Loc.T("[1-4] Seleccionar · [L] Idioma")</div>
     </div>
 </div>
