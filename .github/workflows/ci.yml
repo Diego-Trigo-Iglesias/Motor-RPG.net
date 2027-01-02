@@ -20,5 +20,7 @@ jobs:
         run: dotnet test TextRPG.sln -c Release
       - name: Ejecuta los tests de componentes web (bUnit)
         run: dotnet test src/TextRPG.Web.Tests/TextRPG.Web.Tests.csproj -c Release
+      - name: Compila el escritorio # dotnet test solo compila los proyectos de test
+        run: dotnet build src/TextRPG/TextRPG.csproj -c Release
       - name: Compila la demo web # no forma parte de TextRPG.sln
         run: dotnet build src/TextRPG.Web/TextRPG.Web.csproj -c Release

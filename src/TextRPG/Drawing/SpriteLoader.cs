@@ -7,6 +7,7 @@
 
 using Raylib_cs;
 using TextRPG.Core.PixelArt;
+using TextRPG.Core.Rendering;
 using static Raylib_cs.Raylib;
 
 namespace TextRPG.Drawing;
@@ -19,7 +20,16 @@ public static class SpriteLoader
     public static Dictionary<string, Texture2D> LoadAll()
     {
         var dict = new Dictionary<string, Texture2D>();
-        void L(string k, PixelSprite s) { if (s.Width > 0) dict[k] = Load(s); }
+        void L(string k, PixelSprite s)
+        {
+            if (s.Width == 0) return;
+            dict[k] = Load(s);
+            // Con esqueleto, además una textura por pieza para RigDraw: "clave/body" y "clave/pieza"
+            if (SpriteRig.For(k) is not { } rig || rig.Size != s.Width) return;
+            var (body, parts) = rig.Cut(s);
+            dict[k + "/body"] = Load(body);
+            foreach (var (name, layer) in parts) dict[k + "/" + name] = Load(layer);
+        }
         L("warrior", PlayerSprites.Warrior); L("mage", PlayerSprites.Mage); L("rogue", PlayerSprites.Rogue);
         L("rat", EnemySprites.Rat); L("goblin", EnemySprites.Goblin); L("skeleton", EnemySprites.Skeleton);
         L("orc", EnemySprites.Orc); L("dragon", EnemySprites.Dragon);

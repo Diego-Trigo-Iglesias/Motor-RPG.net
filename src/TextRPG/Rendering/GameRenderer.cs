@@ -123,8 +123,7 @@ public sealed class GameRenderer : IDisposable
         int sx = CX - totalW / 2;
         foreach (var k in new[] { "warrior", "mage", "rogue" })
         {
-            if (_tex.TryGetValue(k, out var t))
-                DrawTexturePro(t, new(0, 0, t.Width, t.Height), new(sx, 200, spriteW, spriteW), default, 0, C(225, 230, 240));
+            RigDraw.Draw(_tex, k, sx + spriteW / 2f, 200 + spriteW / 2f, spriteW, 0, 1, 1, null, C(225, 230, 240));
             sx += spriteW + gap;
         }
 
@@ -151,8 +150,7 @@ public sealed class GameRenderer : IDisposable
         int sx = CX - totalW / 2;
         foreach (var k in new[] { "warrior", "mage", "rogue" })
         {
-            if (_tex.TryGetValue(k, out var t))
-                DrawTexturePro(t, new(0, 0, t.Width, t.Height), new(sx, py + 110, spriteW, spriteW), default, 0, C(225, 230, 240));
+            RigDraw.Draw(_tex, k, sx + spriteW / 2f, py + 110 + spriteW / 2f, spriteW, 0, 1, 1, null, C(225, 230, 240));
             sx += spriteW + gap;
         }
 
@@ -232,29 +230,24 @@ public sealed class GameRenderer : IDisposable
         float ecyDyn = ecy + ePose.dy + sy * 0.5f;
         int pcx = px + (int)(pPose.dx - sx * 0.5f);
         float pcyDyn = pcy + pPose.dy;
+        // Zancada: la fase sale de la distancia recorrida y la fuerza de la velocidad, solo con los pies en el suelo
+        static float Stride(float dx, float prevDx, float dy) => dy > -6 ? Math.Clamp(MathF.Abs(dx - prevDx) * 60 / 190f, 0, 1) : 0;
+        float eStride = Stride(ePose.dx, _fx.GetEnemyPose(fxT - 1 / 60f).dx, ePose.dy);
+        float pStride = Stride(pPose.dx, _fx.GetPlayerPose(fxT - 1 / 60f).dx, pPose.dy);
 
         // Enemigo (derecha)
         if (ePose.vis && ePose.alpha > 0.02f)
         {
             DrawEllipse(ex + (int)(ePose.dx * 0.9f), ey + spriteSize - 2, (int)(46 * ePose.alpha), 10, C(0, 0, 0, (byte)(110 * ePose.alpha)));
             DrawCircle(ex, ey + spriteSize / 2, 68, C(255, 90, 70, (byte)((e.IsEnraged ? 70 : 18) * ePose.alpha)));
-            if (_tex.TryGetValue(_eKey, out var et))
-            {
-                Color eColor = e.IsEnraged ? C(255, 60, 60) : C(225, 230, 240);
-                eColor = C(eColor.R, eColor.G, eColor.B, (byte)(255 * ePose.alpha));
-                float w = spriteSize * ePose.sx, h = spriteSize * ePose.sy;
-                float rot = ePose.rot * 180f / MathF.PI;
-                var src = new Rectangle(0, 0, et.Width, et.Height);
-                var dst = new Rectangle(ecx, ecyDyn, w, h);
-                var origin = new System.Numerics.Vector2(w / 2f, h / 2f);
-                DrawTexturePro(et, src, dst, origin, rot, eColor);
-                float flash = _fx.EnemyFlash(fxT);
-                if (flash > 0.02f)
-                {
-                    Color fc = _fx.Crit ? C(255, 232, 140, (byte)(255 * flash)) : C(255, 255, 255, (byte)(255 * flash));
-                    DrawTexturePro(et, src, dst, origin, rot, fc);
-                }
-            }
+            Color eColor = e.IsEnraged ? C(255, 60, 60) : C(225, 230, 240);
+            eColor = C(eColor.R, eColor.G, eColor.B, (byte)(255 * ePose.alpha));
+            var eLimbs = _fx.GetEnemyLimbs(fxT, _eKey);
+            void DrawEnemy(Color col) => RigDraw.Draw(_tex, _eKey, ecx, ecyDyn, spriteSize, ePose.rot, ePose.sx, ePose.sy, eLimbs, col, ePose.dx * 0.12f, eStride);
+            DrawEnemy(eColor);
+            float flash = _fx.EnemyFlash(fxT);
+            if (flash > 0.02f)
+                DrawEnemy(_fx.Crit ? C(255, 232, 140, (byte)(255 * flash)) : C(255, 255, 255, (byte)(255 * flash)));
         }
         // Nombre del enemigo y barra de vida
         string eNameDisplay = _eName + (e.IsEnraged ? "!" : "");
@@ -273,7 +266,7 @@ public sealed class GameRenderer : IDisposable
             DrawEllipse(px + (int)(pPose.dx * 0.9f), py + spriteSize - 2, (int)(46 * (1 - 0.3f * (pPose.dy < -10 ? 1 : 0))), 10, C(0, 0, 0, 110));
             DrawCircle(px, py + spriteSize / 2, 68, C(255, 205, 130, 16));
         }
-        if (_tex.TryGetValue(_pClass, out var pt))
+        if (_tex.ContainsKey(_pClass))
         {
             if (pPose.ghosts > 0 && _fx.FxDur > 0 && _fx.FxClass != "mage")
             {
@@ -286,27 +279,19 @@ public sealed class GameRenderer : IDisposable
                     if (!gp.vis) continue;
                     float ga = (0.30f - g * 0.055f) * Math.Max(pPose.ghosts, 0.4f);
                     if (ga <= 0.01f) continue;
-                    var gdst = new Rectangle(px + (int)(gp.dx - sx * 0.5f), pcy + gp.dy, spriteSize, spriteSize);
-                    DrawTexturePro(pt, new Rectangle(0, 0, pt.Width, pt.Height), gdst,
-                        new System.Numerics.Vector2(spriteSize / 2f, spriteSize / 2f),
-                        gp.rot * 180f / MathF.PI, C(gCol.R, gCol.G, gCol.B, (byte)(255 * ga)));
+                    RigDraw.Draw(_tex, _pClass, px + (int)(gp.dx - sx * 0.5f), pcy + gp.dy, spriteSize, gp.rot, 1, 1,
+                        _fx.GetPlayerLimbs(tp, _pClass), C(gCol.R, gCol.G, gCol.B, (byte)(255 * ga)), gp.dx * 0.12f, pStride);
                 }
             }
             if (pPose.vis && pPose.alpha > 0.02f)
             {
                 float breath = _fx.FxActive || _fx.FxDur == 0 ? MathF.Sin(t * 2.5f) * 2f : 0;
                 float pShake = _fx.HitAnim > 0 ? MathF.Sin(_fx.HitAnim * 46) * 6 : 0;
-                float w = spriteSize * pPose.sx, h = spriteSize * pPose.sy;
-                var dst = new Rectangle(pcx + pShake, pcyDyn + breath, w, h);
-                var origin = new System.Numerics.Vector2(w / 2f, h / 2f);
-                DrawTexturePro(pt, new Rectangle(0, 0, pt.Width, pt.Height), dst, origin,
-                    pPose.rot * 180f / MathF.PI, C(225, 230, 240, (byte)(255 * pPose.alpha)));
+                var pLimbs = _fx.GetPlayerLimbs(fxT, _pClass);
+                void DrawHero(Color col) => RigDraw.Draw(_tex, _pClass, pcx + pShake, pcyDyn + breath, spriteSize, pPose.rot, pPose.sx, pPose.sy, pLimbs, col, pPose.dx * 0.12f, pStride);
+                DrawHero(C(225, 230, 240, (byte)(255 * pPose.alpha)));
                 if (_fx.HitAnim > 0.02f)
-                {
-                    float ha = Math.Min(1, _fx.HitAnim / 0.5f);
-                    DrawTexturePro(pt, new Rectangle(0, 0, pt.Width, pt.Height), dst, origin,
-                        pPose.rot * 180f / MathF.PI, C(255, 80, 60, (byte)(255 * ha * 0.7f)));
-                }
+                    DrawHero(C(255, 80, 60, (byte)(255 * Math.Min(1, _fx.HitAnim / 0.5f) * 0.7f)));
             }
         }
         float np = 1f + MathF.Sin(t * 2f) * 0.05f;

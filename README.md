@@ -2,7 +2,7 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.10.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.11.0-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
@@ -129,7 +129,7 @@ dotnet test TextRPG.sln
 dotnet test src/TextRPG.Web.Tests/TextRPG.Web.Tests.csproj
 ```
 
-**123 tests de dominio** (xUnit) que cubren:
+**152 tests de dominio** (xUnit) que cubren:
 - **Combate**: simulación de rondas, victoria/derrota y comportamientos de los enemigos (escudo, veneno, furia, ciclo del jefe)
 - **Reglas**: un enemigo que cae no contraataca, el escudo no gasta turnos con esquivas, el Ataque Fuerte no se esquiva, pasivas de clase e intención del jefe
 - **Habilidades**: Embestida aturde y gasta el uso, sin usos actúa como ataque normal, Misil arcano ignora escudo con daño fijo, Puñalada trapera critica siempre ignorando escudo, oscuridad −25 %
@@ -142,10 +142,11 @@ dotnet test src/TextRPG.Web.Tests/TextRPG.Web.Tests.csproj
 - **Semilla y puntuación**: reto diario determinista, puntuación creciente
 - **Localización es/en**: catálogo inglés de objetos, misiones, localizaciones, habilidades, enemigos, intenciones y acciones; normalización de códigos de idioma, evento de cambio y vuelta al español
 - **Pixel art**: personajes 64×64 y enemigos 32×32 con detalle, contorno y paleta rica, diseños distintos por clase/enemigo, mapeo bilingüe de enemigos, efectos multicolor y mezcla de color
+- **Esqueletos**: cada esqueleto nombra solo piezas que tiene y, en reposo, sus piezas recomponen el sprite original
 
 **12 tests de componentes Razor** (bUnit): título con reto diario/marca/copia, panel de combate con habilidad y objetos (y sin habilidad si no quedan usos), inventario con misiones y equipar/desequipar, tienda con compra/venta, panel de copia de seguridad, título/combate en inglés, iconos SVG sin emojis, creación de personaje con tres clases y miniaturas animadas, selección de clase, semilla opcional que solo acepta dígitos y reto diario con la semilla de hoy.
 
-GitHub Actions ejecuta ambos proyectos en cada push a `master` y en cada pull request.
+GitHub Actions ejecuta ambos proyectos y compila el escritorio y la demo web en cada push a `master` y en cada pull request.
 
 ---
 
@@ -264,6 +265,15 @@ La versión 1.8.0 saca el movimiento del combate y lo lleva al resto del juego, 
 - **Verificación** — `node --check` al canvas y prueba de humo en Node con canvas simulado (132 escenarios y 31 860 fotogramas sin errores); sin cambios en C# y recursos versionados (`?v=180`).
 
 ---
+
+## El escritorio también por piezas (1.11.0)
+
+La 1.11.0 lleva el combate articulado de la web a la aplicación de escritorio (Raylib); las reglas no cambian:
+
+- **Mismos cuerpos y mismos golpes.** Héroes y monstruos se mueven por piezas con la coreografía de la 1.10.0: brazo armado hacia atrás, descarga y recuperación, rodillas que se doblan, piernas que dan zancadas al cargar, reacción al golpe y desplome al morir. También respiran por piezas en el título y en la creación de personaje.
+- **El escritorio vuelve a compilar.** Un error de tipos de la 1.6.0 impedía compilarlo y la integración continua no lo veía porque no lo compilaba; ahora lo hace en cada cambio.
+- **Enemigo nuevo a la vista.** Tras matar a un enemigo, el siguiente ya no aparecía hasta el primer golpe.
+- **Diferencias con la web.** En escritorio los giros no se ajustan a la rejilla de píxeles, no hay parpadeo ni balanceo del torso y la magia del mago no sigue la punta del bastón.
 
 ## Combate articulado (1.10.0)
 

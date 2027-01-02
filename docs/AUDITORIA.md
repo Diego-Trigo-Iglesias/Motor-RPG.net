@@ -1,6 +1,6 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.10.0
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.11.0
 
 Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
 
@@ -261,6 +261,18 @@ Implementada en la rama `feat/title-enemy-motion-v1.8.0`: el movimiento real del
 
 - **Verificación:** `node --check` y prueba de humo en Node (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# (123 tests de dominio y 16 bUnit siguen vigentes) y recursos versionados (`?v=180`). El escritorio conserva la coreografía 1.6.0.
 
+## Iteración 1.11.0 — el escritorio también por piezas
+
+Lleva la animación de la 1.10.0 a la aplicación Raylib; las reglas y la web no cambian.
+
+- **Esqueletos en el núcleo:** `SpriteRig` (en `TextRPG.Core`) describe las mismas piezas, articulaciones, parches y poses de reposo que `RIGS` en `canvasRenderer.js`, y `Cut` trocea un sprite en cuerpo y piezas. Son dos copias de los mismos datos: quien cambie una debe cambiar la otra.
+- **Dibujo:** `SpriteLoader` carga una textura por pieza y `RigDraw` las compone con la pila de matrices de rlgl: giro en la articulación, el arma colgada del brazo, piernas que giran desde la cadera y el encogimiento vertical convertido en flexión de rodillas. `GameRenderer` lo usa en el título, la creación de personaje y el combate (sprites, estelas y destellos de golpe).
+- **Coreografía:** `Effects.GetPlayerLimbs` y `GetEnemyLimbs` reproducen `heroLimbs` y `enemyLimbs` sobre la línea de tiempo que el escritorio ya tenía. No se portan el ajuste de giros a la rejilla de píxeles, el balanceo por filas, el parpadeo, el salto propio de cada monstruo ni el origen de la magia en la punta del bastón.
+- **El escritorio no compilaba:** desde la 1.6.0 `Effects.cs` pasaba un `float` a `DrawCircle` donde va un `int`. La CI no lo veía porque `dotnet test` sobre la solución solo compila los proyectos de test y sus dependencias; se añade un paso que compila el escritorio.
+- **Estado entre combates:** la línea de tiempo del último golpe seguía viva al empezar otro combate y el enemigo nuevo heredaba la muerte del anterior (invisible hasta el primer ataque). Poner `CombatRound` a 0 ahora la reinicia.
+- **Tests:** `SpriteRigTests` (17 casos) comprueba que cada esqueleto nombra solo piezas que tiene y que, en reposo, cuerpo y piezas recomponen el sprite → **152 tests de dominio + 21 bUnit**.
+- **Verificación:** solución compilada y tests en verde en local. El dibujo se revisó en capturas del renderizador real del escritorio, sacadas con un arnés fuera del repositorio que lo ejecuta en una ventana oculta: las tres clases en ataque, ataque pesado, habilidad y defensa; rata, goblin, esqueleto, orco y dragón embistiendo, recibiendo y muriendo; aliento del dragón; título y creación de personaje; y un combate nuevo tras una muerte. No se ha jugado una partida entera en la ventana real ni se ha medido el rendimiento.
+
 ## Iteración 1.10.0 — combate articulado
 
 Cambia `canvasRenderer.js` y una línea de `Game.razor`; las reglas no cambian.
@@ -339,4 +351,4 @@ Implementada en la rama `feat/pixel-art-fondos-v1.9.0`, solo en la web (`canvasR
 | Píxel nítido, movimiento articulado y fondos detallados | **Hecho en 1.9.0** | Escala entera, piezas articuladas, pasos reales, seis fondos en píxel art con capas animadas y viaje andando; detalle en [COMPARATIVA.md](COMPARATIVA.md) §12 |
 | Pruebas visuales automatizadas (capturas del canvas) | **Pendiente** | `PixelArtTests` cubre el arte procedural; falta comparar capturas reales del render (no hay navegador controlable en este entorno) |
 
-*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **123 tests de dominio** (`TextRPG.Tests`, 13 de localización y 13 de pixel art) y los **16 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo. Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente sprites, animaciones, atmósfera, idioma, audio, copia de seguridad y salas de mazmorra). En la 1.7.0 el canvas de combate sí se revisó visualmente en un banco de pruebas local determinista con los sprites y estados reales; el resto de pantallas sigue pendiente de esa pasada humana.*
+*Nota de verificación: `dotnet test` se ejecuta en GitHub Actions (workflow CI) sobre la solución completa; pasan los **123 tests de dominio** (`TextRPG.Tests`, 13 de localización y 13 de pixel art) y los **16 tests bUnit** (`TextRPG.Web.Tests`), y la demo web y el escritorio se compilan en el mismo flujo (el escritorio, de verdad, desde la 1.11.0). Las pruebas manuales de interfaz (escritorio Raylib y navegador) no se han podido ejecutar en el entorno de desarrollo por no haber SDK .NET local ni navegador controlable; se recomienda una pasada manual tras el despliegue de GitHub Pages (especialmente sprites, animaciones, atmósfera, idioma, audio, copia de seguridad y salas de mazmorra). En la 1.7.0 el canvas de combate sí se revisó visualmente en un banco de pruebas local determinista con los sprites y estados reales; el resto de pantallas sigue pendiente de esa pasada humana.*

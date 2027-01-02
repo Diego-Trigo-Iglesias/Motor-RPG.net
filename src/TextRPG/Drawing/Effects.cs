@@ -10,7 +10,9 @@ using Raylib_cs;
 using TextRPG.Core;
 using TextRPG.Core.Engine;
 using TextRPG.Core.Models;
+using TextRPG.Core.Rendering;
 using static Raylib_cs.Raylib;
+using static TextRPG.Core.Rendering.SpriteRig;
 
 namespace TextRPG.Drawing;
 
@@ -24,7 +26,13 @@ public sealed class Effects
     public float AtkAnim { get; private set; }
     public bool AtkIsCrit { get; private set; }
     public float HitAnim { get; private set; }
-    public int CombatRound { get; set; }
+    private int _combatRound;
+    /// <summary>Ponerla a 0 es empezar un combate: se olvida la ronda anterior, o el enemigo nuevo heredaría la muerte del último y no se vería.</summary>
+    public int CombatRound
+    {
+        get => _combatRound;
+        set { _combatRound = value; if (value == 0) { FxDur = 0; FxT = 0; FxActive = false; } }
+    }
 
     private const float AtkDur = 0.3f, HitDur = 0.5f;
 
@@ -515,6 +523,149 @@ public sealed class Effects
         return Math.Clamp(f, 0, 1);
     }
 
+    // ── Combate articulado (1.11.0): la misma coreografía por piezas que heroLimbs / enemyLimbs en la web ──
+
+    /// <summary>
+    /// Brazos, arma, cabeza y piernas del héroe en el instante t, sumados a su reposo: anticipación (up),
+    /// descarga con rebote (hold) y recogida. Giro negativo = el brazo sube por delante, hacia el enemigo.
+    /// </summary>
+    public Dictionary<string, Limb> GetPlayerLimbs(float t, string cls)
+    {
+        var rig = SpriteRig.For(cls);
+        if (rig == null) return new();
+        var parts = rig.Idle((float)GetTime() + 0.6f);
+        if (FxDur <= 0 || cls != FxClass) return parts;
+        float hitAt = _hitAt;
+
+        if (FxAction == "defend")
+        {
+            // La guardia se suelta al acabar la ronda
+            float k = EaseOut(Phase(t, 0.02f, 0.2f)) * (1 - EaseInOut(Phase(t, FxDur - 0.2f, 0.2f)));
+            if (cls == "warrior") { Add(parts, "shield", -0.12f * k, 9 * k, -5 * k); Wield(parts, "armR", "weapon", -0.2f * k, 0.6f * k); Add(parts, "head", 0, k, 2 * k); }
+            else if (cls == "rogue") { Wield(parts, "armR", "weapon", 0.8f * k, 2.5f * k); Wield(parts, "armL", "offhand", -0.8f * k, -2.5f * k); Add(parts, "head", 0, 0, 2 * k); }
+            else { Wield(parts, "armR", "weapon", -0.7f * k, 0.15f * k); Add(parts, "armL", -0.9f * k); Add(parts, "head", 0.06f * k, 0, k); }
+            Add(parts, "legL", 0.18f * k); Add(parts, "legR", -0.18f * k);
+        }
+        else if (cls == "mage")
+        {
+            float castAt = FxAction == "skill" ? 0.62f : (FxAction == "heavy" ? 0.34f : 0.22f);
+            float s = EaseOutBack(Phase(t, castAt - 0.05f, 0.12f));
+            float up = EaseOut(Phase(t, 0, castAt)) * (1 - MathF.Min(1, s)), hold = s * (1 - EaseInOut(Phase(t, hitAt + 0.1f, 0.3f)));
+            if (FxAction == "skill")
+            {   // canaliza con los dos brazos en alto y descarga el bastón
+                Wield(parts, "armR", "weapon", -2.3f * up - 1.1f * hold, -0.25f * up + 0.9f * hold);
+                Add(parts, "armL", 2.3f * up + 0.7f * hold);
+            }
+            else if (FxAction == "heavy")
+            {   // voltea el bastón antes de lanzar el orbe
+                float spin = EaseInOut(Phase(t, 0.04f, castAt - 0.08f));
+                Wield(parts, "armR", "weapon", -1.4f * up - 1.2f * hold, (spin < 1 ? spin * MathF.PI * 2 : 0) + 0.8f * hold);
+                Add(parts, "armL", 1.2f * up - 0.9f * hold);
+            }
+            else
+            {   // recoge el bastón y lo lanza apuntando con el orbe
+                Wield(parts, "armR", "weapon", -0.9f * up - 1.1f * hold, -0.35f * up + 0.8f * hold);
+                Add(parts, "armL", 0.5f * up - hold);
+            }
+            Add(parts, "head", -0.1f * up + 0.08f * hold, 0, hold - up);
+        }
+        else
+        {
+            bool heavy = FxAction == "heavy";
+            float s = EaseOutBack(Phase(t, hitAt - 0.07f, 0.1f));
+            float up = EaseOut(Phase(t, 0, 0.1f)) * (1 - MathF.Min(1, s)), hold = s * (1 - EaseInOut(Phase(t, hitAt + 0.2f, 0.28f)));
+            if (cls == "rogue")
+            {   // dos estocadas alternas; aquí siempre acaba delante del enemigo, así que apuñala hacia él
+                float hold2 = EaseOutBack(Phase(t, hitAt + 0.02f, 0.08f)) * (1 - EaseInOut(Phase(t, hitAt + 0.2f, 0.28f)));
+                Wield(parts, "armR", "weapon", 0.5f * up - 1.45f * hold, -1.5f * hold);
+                Wield(parts, "armL", "offhand", 0.7f * up - 1.3f * hold2, -1.5f * hold2);
+            }
+            else if (FxAction == "skill")
+            {   // embestida con la espada en ristre y el escudo por delante
+                Wield(parts, "armR", "weapon", -0.3f * up - 1.3f * hold, 0.9f * up + 1.57f * hold);
+                Add(parts, "shield", 0, 4 * (up + hold), -3 * (up + hold));
+            }
+            else
+            {   // tajo desde encima de la cabeza
+                Wield(parts, "armR", "weapon", -(heavy ? 3.0f : 2.6f) * up - 0.8f * hold, -(heavy ? 1.1f : 0.7f) * up + (heavy ? 1.7f : 1.9f) * hold);
+                Add(parts, "shield", 0.3f * hold, 2 * up - 3 * hold, hold - 2 * up);
+            }
+            Add(parts, "head", 0, 2 * hold - up, hold);
+            // Salto del golpe pesado del guerrero: rodillas recogidas en el aire; al descargar, zancada a fondo
+            float air = heavy && cls == "warrior" ? Phase(t, 0.10f, 0.08f) * (1 - Phase(t, hitAt - 0.04f, 0.06f)) : 0;
+            Add(parts, "legL", 0.45f * hold + 0.5f * air, 0, -3 * air);
+            Add(parts, "legR", -0.4f * hold - 0.35f * air, 0, -2 * air);
+        }
+
+        // El golpe recibido le echa atrás la cabeza y le abre los brazos (menos si se cubría)
+        float hurt = _hitPlayerAt >= 0 && !PlayerDodged && t >= _hitPlayerAt
+            ? (1 - EaseOut(Phase(t, _hitPlayerAt, 0.42f))) * (Defending ? 0.45f : 1) : 0;
+        if (hurt > 0)
+        {
+            Add(parts, "head", -0.22f * hurt, -2 * hurt);
+            Add(parts, "armR", -0.5f * hurt);
+            Add(parts, cls == "warrior" ? "shield" : "armL", 0.4f * hurt, -2 * hurt);
+            Add(parts, "legL", 0.25f * hurt);
+        }
+        return parts;
+    }
+
+    /// <summary>
+    /// Piezas del enemigo durante la ronda, sumadas a su reposo: carga (up), golpe con rebote (hold), encajar (hurt),
+    /// aturdimiento (daze) y muerte (limp). Mira a la izquierda: giro negativo = el arma barre hacia el héroe.
+    /// </summary>
+    public Dictionary<string, Limb> GetEnemyLimbs(float t, string kind)
+    {
+        var rig = SpriteRig.For(kind);
+        if (rig == null) return new();
+        float time = (float)GetTime();
+        var parts = rig.Idle(time + 1.9f);
+        if (FxDur <= 0) return parts;
+        bool breath = _eType == "breath";
+        bool hit = _hitAt >= 0 && t >= _hitAt && !EnemyDodged;
+        float hurt = hit ? (1 - EaseOut(Phase(t, _hitAt, 0.4f))) * (Crit ? 1.35f : 1) : 0;
+        float daze = hit && EnemyStunned && !EnemyDead ? MathF.Sin(time * 6) : 0;
+        float limp = EnemyDead ? EaseInOut(Phase(t, MathF.Max(0, _hitAt) + 0.10f, 0.36f)) : 0;
+        float w = 0, s = 0, r = 0;
+        if (EnemyActs && _enemyStart >= 0 && t >= _enemyStart)
+        {
+            float et = t - _enemyStart;
+            w = EaseOut(Phase(et, 0, breath ? 0.2f : 0.14f));
+            s = EaseOutBack(Phase(et, breath ? 0.22f : _eHit - 0.07f, 0.1f));
+            r = EaseInOut(Phase(et, _eHit + (breath ? 0.22f : 0.16f), 0.2f));
+        }
+        float up = w * (1 - MathF.Min(1, s)), hold = s * (1 - r);
+        if (kind == "rat")
+        {   // se encabrita y muerde
+            Add(parts, "head", 0.2f * up - 0.2f * hold + 0.2f * hurt + 0.12f * daze - 0.25f * limp, 2 * hurt - 3 * hold, 2 * hold - up);
+            Add(parts, "tail", 0.8f * hurt + 0.9f * limp - 0.6f * (up + hold));
+        }
+        else if (kind == "goblin")
+        {   // alza la daga y la clava de arriba abajo
+            Add(parts, "weapon", 0.6f * up - 1.9f * hold + 0.8f * hurt + 1.2f * limp, -3 * hold, 6 * limp - 2 * up);
+            Add(parts, "armL", 1.1f * up - 0.5f * hold + hurt - 0.6f * limp);
+            Add(parts, "head", 0.12f * up + 0.3f * hurt + 0.2f * daze - 0.3f * limp, 2 * hurt - 2 * hold, hold + 2 * limp);
+        }
+        else if (kind == "dragon")
+        {   // alas arriba al cargar, barrido al golpear o soplar, caídas al morir
+            float spread = 0.5f * up - 0.7f * hold + 0.5f * hurt - 0.9f * limp;
+            Add(parts, "wingL", spread); Add(parts, "wingR", -spread);
+            Add(parts, "head", 0.18f * up - 0.15f * hold + 0.25f * hurt + 0.2f * daze, up - 3 * hold + 2 * hurt, 2 * hold - 2 * up + 3 * limp);
+            Add(parts, "tail", 0.5f * (up + hold) - 0.6f * hurt + 0.8f * limp);
+        }
+        else
+        {   // esqueleto y orco: tajo por encima de la cabeza; el brazo da la vuelta entera
+            Wield(parts, "armR", "weapon", (r >= 1 ? 0 : -2.6f * w - 1.7f * s - 1.98f * r) - 0.6f * hurt - 1.4f * limp, 0.5f * up - 1.5f * hold + 1.5f * limp);
+            Add(parts, "armL", up - 0.4f * hold + 0.9f * hurt + 1.6f * limp, -4 * limp, 6 * limp);
+            Add(parts, "head", 0.25f * hurt + 0.25f * daze + 0.9f * limp, 2 * hurt - 2 * hold - 6 * limp, hold + 8 * limp - 5 * MathF.Sin(limp * MathF.PI));
+            Add(parts, "jaw", 0, 0, 2 * MathF.Max(hurt, MathF.Max(up, limp)));
+            // Al morir se desarma: cada hueso cae por su lado
+            Add(parts, "weapon", 0, 4 * limp, 5 * limp); Add(parts, "legL", 0.9f * limp); Add(parts, "legR", -0.9f * limp);
+        }
+        if (EnemyEnraged && !EnemyDead) Add(parts, rig.Part("armL") != null ? "armL" : "head", MathF.Sin(time * 23) * 0.07f);   // tiembla de furia
+        return parts;
+    }
+
     private static void Glow(float cx, float cy, float r, Color c, float alpha)
     {
         if (r <= 0 || alpha <= 0) return;
@@ -846,7 +997,7 @@ public sealed class Effects
                 else if (FxAction == "heavy")
                 {
                     float jk = Phase(t, 0.10f, 0.10f);
-                    if (jk > 0 && jk < 1) { DrawCircle(px - 14, floorY, 12 * jk, C(170, 150, 128, A(120 * (1 - jk)))); DrawCircle(px + 16, floorY, 14 * jk, C(150, 136, 120, A(110 * (1 - jk)))); }
+                    if (jk > 0 && jk < 1) { DrawCircle(px - 14, (int)floorY, 12 * jk, C(170, 150, 128, A(120 * (1 - jk)))); DrawCircle(px + 16, (int)floorY, 14 * jk, C(150, 136, 120, A(110 * (1 - jk)))); }
                     SlashArc(ex - 6, ecy - 8, 84, -2.9f, 0.2f, 18, Phase(t, hitAt - 0.12f, 0.18f), wLight, 1);
                     ImpactBurst(ex, ecy + 24, Phase(t, hitAt - 0.04f, 0.46f) * 1.15f, wMain, true);
                 }
