@@ -108,6 +108,7 @@ public static class GameActions
         {
             p.Inventory.Remove(item);
             enemy.CurrentHp = Math.Max(0, enemy.CurrentHp - item.DirectDamage);
+            enemy.CheckEnrage(); // como tras un golpe: la furia y su aviso de intención valen desde ya
             return new CombatItemResult(true, Loc.F("Lanzas {0}: {1} de daño directo a {2}.", item.Name, item.DirectDamage, enemy.Name), item.DirectDamage);
         }
 

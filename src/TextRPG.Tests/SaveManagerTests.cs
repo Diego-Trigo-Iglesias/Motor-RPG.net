@@ -56,6 +56,17 @@ public sealed class SaveManagerTests : IDisposable
     }
 
     [Fact]
+    public void Save_ReportsAnIoError_WhenTheFileCannotBeWritten()
+    {
+        // Una carpeta donde iría el archivo temporal: falla como un disco protegido, y es lo que el escritorio captura para avisar.
+        Directory.CreateDirectory(Path.Combine(_tempDir, "blocked.json.tmp"));
+
+        var error = Record.Exception(() => _saveManager.Save(_testState, "blocked"));
+
+        Assert.True(error is IOException or UnauthorizedAccessException, $"Excepción inesperada: {error}");
+    }
+
+    [Fact]
     public void SaveAndLoad_Roundtrip_ShouldPreserveState()
     {
         _saveManager.Save(_testState, "roundtrip");

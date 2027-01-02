@@ -110,6 +110,7 @@ internal static class LocEnglishDesktop
         ["(No hay partidas guardadas)"] = "(No saved games)",
         ["(vacío)"] = "(empty)",
         ["Partida guardada correctamente."] = "Game saved successfully.",
+        ["No se pudo guardar la partida."] = "The game could not be saved.",
         ["Esa partida no existe."] = "That save does not exist.",
         ["La partida está dañada y no se puede cargar."] = "The save is corrupted and cannot be loaded.",
         ["No se pudo leer el archivo de la partida."] = "Could not read the save file.",

@@ -2,7 +2,7 @@
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-blueviolet?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Raylib-cs](https://img.shields.io/badge/Raylib-5.0-green)](https://github.com/ChrisDill/Raylib-cs)
-[![Version](https://img.shields.io/badge/version-1.9.1-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
+[![Version](https://img.shields.io/badge/version-1.9.2-blue)](https://github.com/diego-trigo-iglesias/Motor-RPG.net/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Jugar Demo](https://img.shields.io/badge/Jugar-Demo-ff5722?logo=githubpages)](https://diego-trigo-iglesias.github.io/Motor-RPG.net/)
 
@@ -265,6 +265,13 @@ La versión 1.8.0 saca el movimiento del combate y lo lleva al resto del juego, 
 
 ---
 
+## Confirmación antes de sustituir la partida y furia a tiempo (1.9.2)
+
+La 1.9.2 cierra lo que la 1.9.1 dejó a medias, sin contenido nuevo:
+
+- **Guardado.** Crear un personaje cuando ya hay una partida guardada pide confirmación antes de sustituirla, con ratón o con teclado. En escritorio, si el guardado manual falla (disco lleno o protegido) el menú lo dice en vez de cerrarse el juego.
+- **Combate.** Una bomba que deja al Berserker o al jefe bajo su umbral los enfurece en el acto: la intención cambia al momento y su siguiente golpe ya pega ×1,5 (antes esa furia llegaba una ronda tarde).
+
 ## Partidas a salvo y reglas que cuadran (1.9.1)
 
 La 1.9.1 corrige lo que encontró la auditoría del código, sin contenido nuevo:
@@ -299,7 +306,7 @@ La versión 1.9.0 rehace cómo se dibuja y se mueve todo lo que aparece en el li
 ## Documentación
 
 - [Auditoría](docs/AUDITORIA.md): bugs críticos y altos encontrados, correcciones, optimizaciones y trabajo pendiente.
-- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.9.1).
+- [Comparativa con otros RPG](docs/COMPARATIVA.md): análisis de juegos de mercado y de GitHub, matriz de características y hoja de ruta (estado tras 1.9.2).
 
 ---
 
