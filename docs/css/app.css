@@ -974,6 +974,14 @@ body {
     filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 16px rgba(255, 200, 70, 0.28));
 }
 
+/* «LEYENDAS DE» pequeño sobre «VALDUMBRA»: el nombre entero en una línea no cabe en móvil */
+.game-title-top {
+    display: block;
+    font-size: 0.4em;
+    letter-spacing: 0.5em;
+    margin-right: -0.5em;
+}
+
 .status-bar {
     background:
         linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 50%),

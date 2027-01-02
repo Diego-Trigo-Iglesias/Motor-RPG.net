@@ -52,6 +52,9 @@
         return getLanguage() === 'en' ? en : es;
     }
 
+    // index.html es estático y va en español: la pestaña toma el nombre del idioma activo
+    document.title = L('Leyendas de Valdumbra — RPG pixel art', 'Legends of Valdumbra — Pixel art RPG');
+
     function rgb(r, g, b, a) {
         if (a !== undefined) return `rgba(${r|0},${g|0},${b|0},${a})`;
         return `rgb(${r|0},${g|0},${b|0})`;
@@ -520,18 +523,20 @@
 
         // Título con degradado, sombra y contorno
         offCtx.textAlign = 'center';
+        offCtx.font = 'bold 17px monospace';
+        textShadow(L('L E Y E N D A S   D E', 'L E G E N D S   O F'), cx, 64, rgb(255, 232, 156));
         offCtx.font = 'bold 52px monospace';
         offCtx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-        offCtx.fillText('TEXTRPG', cx + 4, 112 + 4);
+        offCtx.fillText('VALDUMBRA', cx + 4, 112 + 4);
         let tg = offCtx.createLinearGradient(0, 66, 0, 114);
         tg.addColorStop(0, '#fff6c2');
         tg.addColorStop(0.45, '#ffd440');
         tg.addColorStop(1, '#a86a12');
         offCtx.fillStyle = tg;
-        offCtx.fillText('TEXTRPG', cx, 112);
+        offCtx.fillText('VALDUMBRA', cx, 112);
         offCtx.lineWidth = 1;
         offCtx.strokeStyle = 'rgba(50, 26, 8, 0.75)';
-        offCtx.strokeText('TEXTRPG', cx, 112);
+        offCtx.strokeText('VALDUMBRA', cx, 112);
 
         // Adorno bajo el título
         offCtx.fillStyle = rgb(255, 210, 90, 0.45);
@@ -542,7 +547,7 @@
 
         offCtx.font = '15px monospace';
         offCtx.fillStyle = rgb(184, 194, 222);
-        offCtx.fillText(L('RPG de Texto Premium', 'Premium Text RPG'), cx, 158);
+        offCtx.fillText(L('Forja tu leyenda antes de que caiga la noche.', 'Forge your legend before night falls.'), cx, 158);
 
         // Personajes sobre pedestales de luz: respiran con poses reales y, cada pocos segundos,
         // cada clase ensaya su ataque característico (tajo, orbe arcano o tajo gemelo).
