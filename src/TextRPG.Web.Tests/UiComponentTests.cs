@@ -293,4 +293,54 @@ public sealed class UiComponentTests : TestContext
 
         Assert.DoesNotContain("Ya hay una partida guardada", RenderComponent<CharacterCreation>().Markup);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NewGame_OverAnExistingSave_OnlyReplacesItIfThePlayerConfirms(bool confirms)
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.Setup<bool>("TextRPG.Renderer.hasSave").SetResult(true);
+        JSInterop.Setup<bool>("confirm", _ => true).SetResult(confirms);
+        var cut = RenderComponent<Game>();
+
+        cut.Find("button.start-btn").Click();
+        cut.FindAll("button.class-card")[0].Click();
+
+        JSInterop.VerifyInvoke("confirm");
+        Assert.Equal(confirms ? 1 : 0, JSInterop.Invocations["TextRPG.Renderer.saveGame"].Count);
+        Assert.Equal(!confirms, cut.Markup.Contains("Crea tu personaje"));
+    }
+
+    [Fact]
+    public void FailedSave_IsShownToThePlayer()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.Setup<bool>("TextRPG.Renderer.saveGame", _ => true).SetResult(false);
+        var cut = RenderComponent<Game>();
+
+        cut.Find("button.start-btn").Click();
+        cut.FindAll("button.class-card")[0].Click();
+
+        var drawn = JSInterop.Invocations["TextRPG.Renderer.pushState"].Last().Arguments[0];
+        Assert.Contains("No se pudo guardar la partida", System.Text.Json.JsonSerializer.Serialize(drawn));
+    }
+
+    [Fact]
+    public void Continue_InTheMiddleOfADungeonFight_ResumesIt_InsteadOfClearingTheFloor()
+    {
+        var saved = GameActions.CreatePlayer("Hero", CharacterClass.Warrior);
+        saved.CurrentLocationId = "dungeon";
+        GameActions.EnterDungeon(saved);
+        GameActions.CreateDungeonEnemy(saved);
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.Setup<bool>("TextRPG.Renderer.hasSave").SetResult(true);
+        JSInterop.Setup<string>("TextRPG.Renderer.loadGame").SetResult(System.Text.Json.JsonSerializer.Serialize(saved));
+        var cut = RenderComponent<Game>();
+
+        cut.FindAll("button").First(b => b.TextContent.Contains("Continuar partida")).Click();
+
+        Assert.Contains("Atacar", cut.Markup);
+        Assert.DoesNotContain("SUPERADO", cut.Markup);
+    }
 }

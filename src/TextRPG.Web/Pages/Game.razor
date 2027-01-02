@@ -663,6 +663,10 @@
 
     private async Task DoCreateCharacter(CharacterClass cls)
     {
+        // Solo hay una partida guardada y crear otra la sustituye: se pide confirmación, con ratón o con teclado.
+        if (_hasSavedGame && !await JS.InvokeAsync<bool>("confirm", Loc.T("Ya hay una partida guardada. ¿Sustituirla por una nueva?")))
+            return;
+
         int? seed = null;
         if (_isDailyChallenge)
         {

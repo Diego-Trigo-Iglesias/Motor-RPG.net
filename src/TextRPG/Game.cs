@@ -596,8 +596,13 @@ public sealed class Game : IDisposable
     private void EjecutarGuardado(int index)
     {
         if (_gs == null || index >= _slotNames.Length) return;
-        _saveManager.Save(_gs, _slotNames[index]);
-        _saveMsg = Loc.T("Partida guardada correctamente.");
+        try
+        {
+            _saveManager.Save(_gs, _slotNames[index]);
+            _saveMsg = Loc.T("Partida guardada correctamente.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { _saveMsg = Loc.T("No se pudo guardar la partida."); } // antes, un disco lleno o protegido cerraba el juego con la excepción
         CargarSlotsGuardado(true);
         Menus.ShowSave(_ren, _saveSlots, _saveMsg);
     }

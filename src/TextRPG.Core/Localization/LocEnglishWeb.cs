@@ -126,6 +126,7 @@ internal static class LocEnglishWeb
         ["No se encontró partida guardada."] = "No saved game was found.",
         ["No se pudo guardar la partida en este navegador. Usa «Copia de seguridad» para no perderla."] = "The game could not be saved in this browser. Use \"Backup\" so you don't lose it.",
         ["Ya hay una partida guardada: al elegir clase se sustituirá por la nueva."] = "There is already a saved game: choosing a class will replace it with the new one.",
+        ["Ya hay una partida guardada. ¿Sustituirla por una nueva?"] = "There is already a saved game. Replace it with a new one?",
         ["Retomas el combate donde lo dejaste."] = "You pick the fight back up where you left it.",
         ["Reto diario: semilla {0}. ¡La misma mazmorra para todo el mundo hoy!"] = "Daily challenge: seed {0}. The same dungeon for everyone today!",
         ["Semilla de la partida: {0}. Compártela para repetir la misma aventura."] = "Game seed: {0}. Share it to replay the same adventure.",

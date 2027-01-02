@@ -1,6 +1,6 @@
 # Auditoría de TextRPG (Motor-RPG.net)
 
-Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.9.1
+Fecha: 31 de diciembre de 2026 · Versión auditada: 1.0.0 · Versión tras los cambios: 1.9.2
 
 Esta auditoría revisa el código de `TextRPG.Core`, la versión de escritorio (Raylib), la demo web (Blazor WebAssembly + canvas) y los tests. Cada hallazgo indica lo que pasaba, por qué importa y cómo ha quedado. Los cambios están cubiertos por tests en `src/TextRPG.Tests` y `src/TextRPG.Web.Tests`, y las propuestas de mejora se detallan en [COMPARATIVA.md](COMPARATIVA.md).
 
@@ -260,6 +260,22 @@ Implementada en la rama `feat/title-enemy-motion-v1.8.0`: el movimiento real del
 - **Captura y documentación:** nueva captura `docs/capturas/titulo.webp` (título con el mago invocando su orbe) usada en `README.md` (sección "Vida en todo el juego (1.8.0)") y en la galería del portfolio.
 
 - **Verificación:** `node --check` y prueba de humo en Node (132 escenarios, 31 860 fotogramas) sin errores; sin cambios en C# (123 tests de dominio y 16 bUnit siguen vigentes) y recursos versionados (`?v=180`). El escritorio conserva la coreografía 1.6.0.
+
+## Iteración 1.9.2 — lo que la 1.9.1 dejó a medias
+
+Sin contenido nuevo. Repaso de cinco hallazgos de la auditoría contra el código de la 1.9.1:
+
+| Hallazgo | Estado en 1.9.1 | Cambio en 1.9.2 |
+|---|---|---|
+| Recargar en un combate de mazmorra saltaba el piso | Arreglado | Test de la página completa (`Continue_InTheMiddleOfADungeonFight_ResumesIt_InsteadOfClearingTheFloor`) |
+| «Iniciar Aventura» pisaba la única partida sin avisar | Solo un aviso: elegir clase seguía sustituyéndola sin preguntar | `Game.razor` pide confirmación (`confirm` del navegador) antes de crear el personaje, con ratón o teclado |
+| Un guardado fallido no se notaba | Arreglado en la web; en escritorio el guardado manual lanzaba la excepción y cerraba el juego | `Game.cs` captura el fallo y lo muestra en el menú de guardado; test de la web (`FailedSave_IsShownToThePlayer`) |
+| Furia una ronda tarde | Arreglado tras un golpe; tras una bomba seguía llegando una ronda tarde | `GameActions.UseCombatItem` comprueba la furia y `CombatEngine` la comprueba antes de calcular el golpe del enemigo |
+| Enemigos de mazmorra con sprite de goblin en la web | Arreglado: no hay sprite de araña ni de berserker, así que usan el del Esqueleto y el del Orco | Test de que los cinco pisos muestran sprites distintos |
+
+Sigue pendiente: en escritorio, cerrar la ventana dentro de la mazmorra no autoguarda (falta retomar el combate al cargar, como hace la web).
+
+- **Verificación:** recarga en mazmorra, aviso de guardado fallido y sprite de la Araña comprobados a mano en el navegador sobre la compilación 1.9.1 desplegada, servida en local. Los cambios de esta versión no se han compilado ni ejecutado en local (no hay SDK de .NET): quedan a cargo de GitHub Actions.
 
 ## Iteración 1.9.1 — arreglos de la auditoría de código
 

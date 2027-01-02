@@ -83,6 +83,9 @@ public sealed class CombatEngine : ICombatEngine
         }
 
         //  3. Calcular daño del enemigo 
+        // La furia se comprueba antes de golpear: un enemigo que ya empieza la ronda bajo el umbral
+        // (p. ej. tras una bomba) pega enfurecido en esta, no en la siguiente.
+        enemy.CheckEnrage();
         var rawEnemyDamage = Math.Max(1, enemy.Attack - player.TotalDefense + _rng.Next(-2, 4));
 
         // Aplicar ofensa del enemigo (berserker, boss charge)
@@ -111,17 +114,13 @@ public sealed class CombatEngine : ICombatEngine
         int bossCharge = enemy.BossChargeCounter;
         enemy.AdvanceBossCharge();
 
-        //  6. Verificar enfurecimiento 
-        // (se verifica ANTES de aplicar daño para que el mensaje aparezca este turno)
-        enemy.CheckEnrage();
-
-        //  7. Veneno activo del jugador (daño por turno) 
+        //  6. Veneno activo del jugador (daño por turno)
         int poisonDamage = player.ApplyPoisonDamage();
 
-        //  8. Construir mensaje de comportamiento 
+        //  7. Construir mensaje de comportamiento 
         string behaviorMsg = BuildBehaviorMessage(enemy, bossCharge);
 
-        //  9. Icono de comportamiento 
+        //  8. Icono de comportamiento 
         string behaviorIcon = GetBehaviorIcon(enemy);
 
         return new CombatRound(

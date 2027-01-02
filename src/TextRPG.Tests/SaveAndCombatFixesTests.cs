@@ -75,6 +75,34 @@ public sealed class SaveAndCombatFixesTests
     }
 
     [Fact]
+    public void Berserker_AlreadyUnderHalfHp_HitsEnragedInThatSameRound()
+    {
+        var player = Player.Create("Hero", CharacterClass.Warrior);
+        int calmDamage = _engine.SimulateRound(player, Enemy.CreateDungeonEnemy(4, 1), PlayerAction.Attack).EnemyDamage;
+        var berserker = Enemy.CreateDungeonEnemy(4, 1);
+        berserker.CurrentHp = berserker.MaxHp / 2;
+
+        var round = _engine.SimulateRound(player, berserker, PlayerAction.Attack);
+
+        Assert.True(round.EnemyIsEnraged);
+        Assert.Equal((int)(calmDamage * GameConstants.EnrageAttackMultiplier), round.EnemyDamage);
+    }
+
+    [Fact]
+    public void Bomb_ThatCrossesHalfHp_EnragesTheBerserkerAtOnce()
+    {
+        var player = Player.Create("Hero", CharacterClass.Warrior);
+        player.Inventory.Add(ItemCatalog.Bomb);
+        var berserker = Enemy.CreateDungeonEnemy(4, 1);
+        berserker.CurrentHp = berserker.MaxHp / 2 + 1;
+
+        Assert.True(GameActions.UseCombatItem(player, berserker, ItemCatalog.Bomb.Id).Used);
+
+        Assert.True(berserker.IsAlive);
+        Assert.True(berserker.IsEnraged);
+    }
+
+    [Fact]
     public void WarriorSkill_SpendsTheShield_LikeAnyOtherBlow()
     {
         var player = Player.Create("Hero", CharacterClass.Warrior);
@@ -124,5 +152,14 @@ public sealed class SaveAndCombatFixesTests
         Assert.Same(EnemySprites.Orc, EnemySprites.ForName("Berserker del Abismo"));
         Assert.Same(EnemySprites.Orc, EnemySprites.ForName("Abyssal Berserker"));
         Assert.Same(EnemySprites.Goblin, EnemySprites.ForName("Escudado Maldito"));
+    }
+
+    [Fact]
+    public void EveryDungeonFloor_ShowsADifferentSprite()
+    {
+        var sprites = Enumerable.Range(1, GameConstants.DungeonFloorCount)
+            .Select(floor => EnemySprites.ForName(Enemy.CreateDungeonEnemy(floor, 1).Name));
+
+        Assert.Equal(GameConstants.DungeonFloorCount, sprites.Distinct().Count());
     }
 }
